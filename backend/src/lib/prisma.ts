@@ -4,9 +4,6 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
 
 let connectionString = process.env.DATABASE_URL || '';
-if (connectionString.includes('?')) {
-    connectionString = connectionString.split('?')[0] || ''; 
-}
 
 const pool = new pg.Pool({
     connectionString,
