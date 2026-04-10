@@ -1,19 +1,23 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import CommunityCard from "./CommunityCard";
-import { myCommunitiesData } from "./communityData";
 import { Input } from "@/components/ui/input";
 import { Search, Users, Hash } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import CommunityCard from "./CommunityCard";
 
 const CommunityList = () => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   
-  const filteredCommunities = myCommunitiesData.filter(
-    community => community.name.toLowerCase().includes(searchQuery.toLowerCase())
+  const { data: myCommunities = [] } = useQuery({
+    queryKey: ['myCommunities'],
+    queryFn: async () => await api.get('/dashboard/communities/mine')
+  });
+  
+  const filteredCommunities = myCommunities.filter(
+    (community: any) => community.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const handleNavigate = (communityId: string) => {

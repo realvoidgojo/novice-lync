@@ -25,6 +25,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { useEffect } from "react";
 
 // Types for our data
 type Skill = {
@@ -47,115 +50,51 @@ type PendingRequest = Student & {
 };
 
 const ConnectPage = () => {
-  // Mock data for recommended students
-  const [recommendedStudents, setRecommendedStudents] = useState<Student[]>([
-    {
-      id: "1",
-      name: "John Raymond",
-      avatar: "/lovable-uploads/d100a1dc-da6d-4197-bd43-5c69b2842d8c.png",
-      location: "New York, USA",
-      primarySkill: "Web Development",
-      skills: [
-        { id: "s1", name: "React" },
-        { id: "s2", name: "JavaScript" },
-        { id: "s3", name: "Node.js" }
-      ],
-      timeAgo: "8 minutes ago"
-    },
-    {
-      id: "2",
-      name: "Freddie Holdens",
-      location: "Boston, USA",
-      primarySkill: "Mobile Development",
-      skills: [
-        { id: "s4", name: "React Native" },
-        { id: "s5", name: "Flutter" },
-        { id: "s6", name: "Swift" }
-      ],
-      timeAgo: "22 minutes ago"
-    },
-    {
-      id: "3",
-      name: "George Franklin",
-      location: "Paris, France",
-      primarySkill: "Data Science",
-      skills: [
-        { id: "s7", name: "Python" },
-        { id: "s8", name: "TensorFlow" },
-        { id: "s9", name: "Machine Learning" }
-      ],
-      timeAgo: "45 minutes ago"
-    },
-    {
-      id: "4",
-      name: "Lily Renard",
-      avatar: "/lovable-uploads/d100a1dc-da6d-4197-bd43-5c69b2842d8c.png",
-      location: "New York, USA",
-      primarySkill: "UI/UX Design",
-      skills: [
-        { id: "s10", name: "Figma" },
-        { id: "s11", name: "Adobe XD" },
-        { id: "s12", name: "Sketch" }
-      ],
-      timeAgo: "2 hours ago"
-    },
-    {
-      id: "5",
-      name: "Jessica Folks",
-      location: "London, GB",
-      primarySkill: "Backend Development",
-      skills: [
-        { id: "s13", name: "Java" },
-        { id: "s14", name: "Spring Boot" },
-        { id: "s15", name: "Microservices" }
-      ],
-      timeAgo: "3 hours ago"
-    }
-  ]);
+  const [recommendedStudents, setRecommendedStudents] = useState<Student[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([]);
+  const queryClient = useQueryClient();
 
-  // Mock data for pending requests
-  const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([
-    {
-      id: "6",
-      name: "Alex Johnson",
-      avatar: "/lovable-uploads/d100a1dc-da6d-4197-bd43-5c69b2842d8c.png",
-      location: "Chicago, USA",
-      primarySkill: "Cloud Computing",
-      skills: [
-        { id: "s16", name: "AWS" },
-        { id: "s17", name: "Docker" },
-        { id: "s18", name: "Kubernetes" }
-      ],
-      timeAgo: "1 day ago",
-      type: "incoming"
-    },
-    {
-      id: "7",
-      name: "Emma Wilson",
-      location: "Toronto, Canada",
-      primarySkill: "DevOps",
-      skills: [
-        { id: "s19", name: "CI/CD" },
-        { id: "s20", name: "Jenkins" },
-        { id: "s21", name: "GitLab" }
-      ],
-      timeAgo: "2 days ago",
-      type: "incoming"
-    },
-    {
-      id: "8",
-      name: "Michael Chen",
-      location: "San Francisco, USA",
-      primarySkill: "Blockchain",
-      skills: [
-        { id: "s22", name: "Solidity" },
-        { id: "s23", name: "Web3.js" },
-        { id: "s24", name: "Ethereum" }
-      ],
-      timeAgo: "3 days ago",
-      type: "outgoing"
+  const { data: dbRecommended } = useQuery({
+    queryKey: ['recommendedConnections'],
+    queryFn: async () => await api.get('/dashboard/connections/recommended')
+  });
+
+  const { data: dbPending } = useQuery({
+    queryKey: ['pendingConnections'],
+    queryFn: async () => await api.get('/dashboard/connections/pending')
+  });
+
+  const acceptMutation = useMutation({
+    mutationFn: (requestId: string) => api.post('/dashboard/connections/accept', { requestId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pendingConnections'] });
+      toast.success("Connection request accepted!");
     }
-  ]);
+  });
+
+  const declineMutation = useMutation({
+    mutationFn: (requestId: string) => api.post('/dashboard/connections/decline', { requestId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pendingConnections'] });
+      toast.info("Connection request declined.");
+    }
+  });
+
+  const handleAccept = (id: string) => {
+    acceptMutation.mutate(id);
+  };
+
+  const handleDecline = (id: string) => {
+    declineMutation.mutate(id);
+  };
+
+  useEffect(() => {
+    if (dbRecommended) setRecommendedStudents(dbRecommended);
+  }, [dbRecommended]);
+
+  useEffect(() => {
+    if (dbPending) setPendingRequests(dbPending);
+  }, [dbPending]);
 
   // All available skills for filtering
   const allSkills: Skill[] = [
@@ -191,40 +130,17 @@ const ConnectPage = () => {
   const [activeTab, setActiveTab] = useState("recommended");
 
   // Handler for sending connection request
-  const handleConnect = (studentId: string) => {
-    // In a real app, this would make an API call
-    toast.success("Connection request sent!");
-    
-    // Remove student from recommended list
-    setRecommendedStudents(prev => 
-      prev.filter(student => student.id !== studentId)
-    );
-    
-    // Add to outgoing requests
-    const student = recommendedStudents.find(s => s.id === studentId);
-    if (student) {
-      const outgoingRequest = {
-        ...student,
-        type: "outgoing" as const
-      };
-      setPendingRequests(prev => [...prev, outgoingRequest]);
+  const connectMutation = useMutation({
+    mutationFn: (receiverId: string) => api.post('/dashboard/connections/request', { receiverId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pendingConnections'] });
+      queryClient.invalidateQueries({ queryKey: ['recommendedConnections'] });
+      toast.success("Connection request sent!");
     }
-  };
+  });
 
-  // Handler for accepting connection request
-  const handleAccept = (requestId: string) => {
-    toast.success("Connection accepted!");
-    setPendingRequests(prev => 
-      prev.filter(request => request.id !== requestId)
-    );
-  };
-
-  // Handler for declining connection request
-  const handleDecline = (requestId: string) => {
-    toast.info("Connection declined");
-    setPendingRequests(prev => 
-      prev.filter(request => request.id !== requestId)
-    );
+  const handleConnect = (id: string) => {
+    connectMutation.mutate(id);
   };
 
   // Filter students based on search query and selected skills

@@ -6,21 +6,38 @@ import { Search, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import CommunityCard from "./CommunityCard";
-import { exploreCommunities } from "./communityData";
 import { toast } from "sonner";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { Community } from "./communityTypes";
 
 const CommunityExplore = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState("all");
   
+  const { data: exploreCommunities = [] } = useQuery<Community[]>({
+    queryKey: ['exploreCommunities'],
+    queryFn: async () => await api.get('/dashboard/communities/explore')
+  });
+  
   const filteredCommunities = exploreCommunities.filter(
-    community => community.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
-    (filter === "all" || community.topics.includes(filter))
+    (community) => community.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
+    (filter === "all" || (community.topics && community.topics.includes(filter)))
   );
 
+  const joinMutation = useMutation({
+    mutationFn: (communityId: string) => api.post('/dashboard/communities/join', { communityId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['exploreCommunities'] });
+      queryClient.invalidateQueries({ queryKey: ['myCommunities'] });
+      toast.success(`Welcome to the community!`);
+    }
+  });
+
   const handleJoinCommunity = (communityId: string) => {
-    toast.success(`Request to join community sent!`);
+    joinMutation.mutate(communityId);
   };
 
   const handleNavigate = (communityId: string) => {
@@ -28,7 +45,7 @@ const CommunityExplore = () => {
   };
 
   // Get unique topics for filter
-  const topics = [...new Set(exploreCommunities.flatMap(c => c.topics))];
+  const topics = [...new Set(exploreCommunities.flatMap((c) => c.topics || []))];
 
   return (
     <div className="space-y-6">

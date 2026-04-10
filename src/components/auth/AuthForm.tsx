@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,33 +11,63 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import { api } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+import { Eye, EyeOff } from "lucide-react";
 
 const AuthForm = () => {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { login } = useAuth();
+  const { toast } = useToast();
+  
   const isRegister = searchParams.get("register") === "true";
   const [isLoading, setIsLoading] = useState(false);
-  const [loginType, setLoginType] = useState<"student" | "admin">("student");
+  const [loginType, setLoginType] = useState<"student" | "staff">("student");
+  
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
-  const handleSubmit = async (event: React.FormEvent, userType: "student" | "admin") => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setIsLoading(true);
 
-    // Simulate authentication process
-    setTimeout(() => {
-      if (userType === "admin") {
-        // Store admin login state
-        localStorage.setItem("isLoggedIn", "true");
-        localStorage.setItem("userType", "admin");
-        document.dispatchEvent(new Event("admin-login-success"));
+    try {
+      if (isRegister) {
+        const response = await api.post('/auth/register', { email, password, role: loginType === 'staff' ? 'INSTITUTION' : 'STUDENT' });
+        login(response.token, response.user);
+        toast({ title: 'Registration successful!' });
+        navigate(loginType === 'staff' ? '/admin' : '/dashboard');
       } else {
-        // Store student login state
-        localStorage.setItem("isLoggedIn", "true");
-        localStorage.setItem("userType", "student");
-        document.dispatchEvent(new Event("login-success"));
+        const response = await api.post('/auth/login', { email, password });
+        
+        const userRole = response.user.role;
+        
+        // Enforce tab restrictions
+        if (loginType === 'student' && userRole !== 'STUDENT') {
+          throw new Error('Please use the Staff tab for admin and mentor accounts.');
+        }
+        
+        if (loginType === 'staff' && userRole === 'STUDENT') {
+          throw new Error('Please use the Student tab for student accounts.');
+        }
+
+        login(response.token, response.user);
+        toast({ title: 'Login successful!' });
+        navigate(userRole === 'INSTITUTION' ? '/admin' : '/dashboard');
       }
+    } catch (err: any) {
+      toast({
+        title: 'Error',
+        description: err.message || 'Authentication failed',
+        variant: 'destructive'
+      });
+    } finally {
       setIsLoading(false);
-    }, 1500);
+    }
   };
 
   return (
@@ -53,49 +82,103 @@ const AuthForm = () => {
             : "Select your account type and login"}
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4">
-        <Tabs value={loginType} onValueChange={(value) => setLoginType(value as "student" | "admin")}>
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="student">Student</TabsTrigger>
-            <TabsTrigger value="admin">Admin</TabsTrigger>
-          </TabsList>
-          
-          <TabsContent value="student" className="space-y-4 mt-4">
-            <div className="grid gap-2">
-              <Label htmlFor="student-email">Email</Label>
-              <Input id="student-email" type="email" placeholder="student@university.edu" />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="student-password">Password</Label>
-              <Input id="student-password" type="password" />
-            </div>
-          </TabsContent>
-          
-          <TabsContent value="admin" className="space-y-4 mt-4">
-            <div className="grid gap-2">
-              <Label htmlFor="admin-email">Admin Email</Label>
-              <Input id="admin-email" type="email" placeholder="admin@university.edu" />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="admin-password">Password</Label>
-              <Input id="admin-password" type="password" />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="institution">Institution</Label>
-              <Input id="institution" type="text" placeholder="University Name" />
-            </div>
-          </TabsContent>
-        </Tabs>
-      </CardContent>
-      <CardFooter>
-        <Button 
-          className="w-full" 
-          onClick={(e) => handleSubmit(e, loginType)} 
-          disabled={isLoading}
-        >
-          {isLoading ? "Loading ..." : isRegister ? "Create Account" : `Login as ${loginType === "admin" ? "Admin" : "Student"}`}
-        </Button>
-      </CardFooter>
+      <form onSubmit={handleSubmit}>
+        <CardContent className="grid gap-4">
+          <Tabs value={loginType} onValueChange={(value) => setLoginType(value as "student" | "staff")}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="student">Student</TabsTrigger>
+              <TabsTrigger value="staff">Staff</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="student" className="space-y-4 mt-4">
+              <div className="grid gap-2">
+                <Label htmlFor="student-email">Email</Label>
+                <Input 
+                  id="student-email" 
+                  type="email" 
+                  placeholder="student@university.edu" 
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="student-password">Password</Label>
+                <div className="relative">
+                  <Input 
+                    id="student-password" 
+                    type={showPassword ? "text" : "password"} 
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4 text-muted-foreground" />
+                    ) : (
+                      <Eye className="h-4 w-4 text-muted-foreground" />
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </TabsContent>
+            
+            <TabsContent value="staff" className="space-y-4 mt-4">
+              <div className="grid gap-2">
+                <Label htmlFor="staff-email">Staff Email</Label>
+                <Input 
+                  id="staff-email" 
+                  type="email" 
+                  placeholder="staff@university.edu" 
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="staff-password">Password</Label>
+                <div className="relative">
+                  <Input 
+                    id="staff-password" 
+                    type={showPassword ? "text" : "password"} 
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4 text-muted-foreground" />
+                    ) : (
+                      <Eye className="h-4 w-4 text-muted-foreground" />
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+        <CardFooter>
+          <Button 
+            className="w-full" 
+            type="submit"
+            disabled={isLoading}
+          >
+            {isLoading ? "Loading ..." : isRegister ? "Create Account" : `Login as ${loginType === "staff" ? "Staff" : "Student"}`}
+          </Button>
+        </CardFooter>
+      </form>
     </Card>
   );
 };

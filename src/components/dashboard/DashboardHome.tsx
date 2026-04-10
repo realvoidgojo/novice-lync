@@ -1,4 +1,3 @@
-
 import { format } from "date-fns";
 import { Users, Briefcase, Calendar, Award } from "lucide-react";
 import ActivityCalendar from "./ActivityCalendar";
@@ -6,39 +5,41 @@ import ProjectProgressChart from "./ProjectProgressChart";
 import StatCard from "./StatCard";
 import TeamMembers from "./TeamMembers";
 import StudentProfile from "./StudentProfile";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 
 const DashboardHome = () => {
-  // Sample student data (in a real app, this would come from an API)
+  const { user } = useAuth();
+  
+  const { data: stats } = useQuery({
+    queryKey: ['dashboard', 'stats'],
+    queryFn: () => api.get('/dashboard/stats')
+  });
+
+  const { data: activityList } = useQuery({
+    queryKey: ['dashboard', 'activity'],
+    queryFn: () => api.get('/dashboard/activity')
+  });
+
+  // Calculate studentData based on user
   const studentData = {
-    name: "Alexandra Johnson",
-    profilePic: "/lovable-uploads/35718b0a-d8ec-44fc-909d-67a2b6b3ba04.png", // Using the uploaded image
+    name: user?.name || "Unknown User",
+    profilePic: user?.avatar || "/lovable-uploads/35718b0a-d8ec-44fc-909d-67a2b6b3ba04.png",
     age: 21,
-    college: "Stanford University",
-    degree: "Computer Science",
+    college: user?.location || "University",
+    degree: user?.primarySkill || "Computer Science",
     year: 3,
-    email: "alexandra.j@stanford.edu",
-    id: "STU20230145"
+    email: user?.email || "",
+    id: user?.id || "N/A"
   };
 
-  // Simulate activity data (in a real app, this would come from an API)
+  // Convert array to Record<string, number>
   const activityData: Record<string, number> = {};
-  const now = new Date();
-  
-  // Generate random activity data for the last 365 days
-  for (let i = 0; i < 365; i++) {
-    const date = new Date();
-    date.setDate(now.getDate() - i);
-    const dateStr = format(date, "yyyy-MM-dd");
-    
-    // Random activity level between 0-4, with higher probability for 0
-    const rand = Math.random();
-    let activityLevel = 0;
-    if (rand > 0.7) activityLevel = 1;
-    if (rand > 0.85) activityLevel = 2;
-    if (rand > 0.93) activityLevel = 3;
-    if (rand > 0.97) activityLevel = 4;
-    
-    activityData[dateStr] = activityLevel;
+  if (activityList && Array.isArray(activityList)) {
+    activityList.forEach((item: any) => {
+      activityData[item.date] = item.count;
+    });
   }
 
   return (
@@ -52,31 +53,31 @@ const DashboardHome = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard 
           title="Connected Students" 
-          value="157" 
+          value={stats?.connectedStudents?.toString() || "0"} 
           icon={Users}
           trend={{ value: 12, isPositive: true }}
         />
         <StatCard 
           title="Active Projects" 
-          value="23" 
+          value={stats?.activeProjects?.toString() || "0"} 
           icon={Briefcase}
           trend={{ value: 5, isPositive: true }}
         />
         <StatCard 
-          title="Upcoming Events" 
-          value="7" 
+          title="Activity Score" 
+          value={stats?.activityScore?.toString() || "0"} 
           icon={Calendar}
           trend={{ value: 2, isPositive: true }}
         />
         <StatCard 
           title="Skills Gained" 
-          value="35" 
+          value={stats?.points?.toString() || "0"} 
           icon={Award}
           trend={{ value: 8, isPositive: true }}
         />
       </div>
       
-      {/* Activity Calendar (now full width to accommodate GitHub-style display) */}
+      {/* Activity Calendar */}
       <ActivityCalendar activityData={activityData} />
       
       {/* Charts and data */}

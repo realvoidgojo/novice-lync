@@ -1,54 +1,30 @@
-import { createClient } from '@supabase/supabase-js';
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
-// Setup your Supabase client properly from UI env variables (Vite uses VITE_ prefix)
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+export const api = {
+  get: async <T = any>(url: string): Promise<T> => request<T>(url, { method: 'GET' }),
+  post: async <T = any>(url: string, body: any): Promise<T> => request<T>(url, { method: 'POST', body: JSON.stringify(body) }),
+};
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const token = localStorage.getItem('token');
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers,
+  };
 
-const BASE_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-
-/**
- * Enhanced fetch wrapper that automatically attaches the
- * Supabase Auth JWT token to requests going to the Express backend.
- */
-export async function fetchWithAuth(endpoint: string, options: RequestInit = {}) {
-  // Get current active session natively from Supabase
-  const { data: { session }, error } = await supabase.auth.getSession();
-  
-  if (error) {
-     console.error('API Error: Could not get supabase session:', error);
-  }
-
-  const token = session?.access_token;
-  
-  const headers = new Headers(options.headers || {});
-  headers.set('Content-Type', 'application/json');
-  
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
-
-  const url = `${BASE_API_URL}${endpoint}`;
-
-  const response = await fetch(url, {
+  const response = await fetch(`${BASE_URL}${url}`, {
     ...options,
     headers,
   });
 
   if (!response.ok) {
-    // Optionally parse server errors consistently
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || `Request failed with status ${response.status}`);
+    if (response.status === 401) {
+      localStorage.removeItem('token');
+    }
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.error || `HTTP Error ${response.status}`);
   }
 
   return response.json();
 }
-
-// Example usage to be exported
-export const matchProjectsApi = async (skills: string[], query?: string) => {
-  return fetchWithAuth('/match/projects', {
-    method: 'POST',
-    body: JSON.stringify({ skills, query }),
-  });
-};

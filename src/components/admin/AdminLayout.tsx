@@ -5,23 +5,29 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import AdminSidebar from "./AdminSidebar";
 import { toast } from "sonner";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useAuth } from "@/contexts/AuthContext";
 
 const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
   const { currentTheme } = useTheme();
+  const { user, isLoading: authLoading } = useAuth();
 
   useEffect(() => {
-    const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
-    const userType = localStorage.getItem("userType");
+    const token = localStorage.getItem("token");
     
-    if (!isLoggedIn || userType !== "admin") {
+    if (!token) {
       toast.error("Please login as admin to access this dashboard");
       navigate("/auth");
-    } else {
-      setIsLoading(false);
+    } else if (!authLoading) {
+      if (!user || user.role !== "INSTITUTION") {
+        toast.error("Unauthorized admin access");
+        navigate("/dashboard");
+      } else {
+        setIsLoading(false);
+      }
     }
-  }, [navigate]);
+  }, [navigate, user, authLoading]);
 
   if (isLoading) {
     return (

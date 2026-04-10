@@ -5,15 +5,22 @@ import { Button } from "@/components/ui/button";
 import { Plus, Trophy, FileCheck, Users } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import StudentProfile from "@/components/dashboard/StudentProfile";
-import { currentStudentData, sampleStudents } from "./sampleData";
+import { sampleStudents } from "./sampleData";
 import CertificationList from "./CertificationList";
 import AddCertificationForm from "./AddCertificationForm";
 import PointsOverview from "./PointsOverview";
 import StudentRankings from "./StudentRankings";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 
 const AchievementsPage = () => {
   const [isAddingCertification, setIsAddingCertification] = useState(false);
   const [isAdminView, setIsAdminView] = useState(false);
+
+  const { data: studentData, isLoading } = useQuery({
+    queryKey: ['achievements'],
+    queryFn: async () => await api.get('/dashboard/achievements')
+  });
 
   return (
     <div className="space-y-6">
@@ -47,59 +54,67 @@ const AchievementsPage = () => {
 
       {!isAdminView ? (
         <>
-          <StudentProfile student={currentStudentData} />
-          
-          {isAddingCertification ? (
-            <AddCertificationForm onCancel={() => setIsAddingCertification(false)} />
+          {isLoading ? (
+            <div className="flex h-40 items-center justify-center font-medium">Loading achievements...</div>
+          ) : !studentData ? (
+            <div className="flex h-40 items-center justify-center font-medium text-destructive">Failed to load achievements</div>
           ) : (
-            <Tabs defaultValue="all">
-              <TabsList>
-                <TabsTrigger value="all" className="gap-2">
-                  <Trophy className="h-4 w-4" />
-                  All Achievements
-                </TabsTrigger>
-                <TabsTrigger value="approved" className="gap-2">
-                  <FileCheck className="h-4 w-4" />
-                  Approved
-                </TabsTrigger>
-                <TabsTrigger value="pending">Pending</TabsTrigger>
-                <TabsTrigger value="rejected">Rejected</TabsTrigger>
-              </TabsList>
+            <>
+              <StudentProfile student={studentData} />
+              
+              {isAddingCertification ? (
+                <AddCertificationForm onCancel={() => setIsAddingCertification(false)} />
+              ) : (
+                <Tabs defaultValue="all">
+                  <TabsList>
+                    <TabsTrigger value="all" className="gap-2">
+                      <Trophy className="h-4 w-4" />
+                      All Achievements
+                    </TabsTrigger>
+                    <TabsTrigger value="approved" className="gap-2">
+                      <FileCheck className="h-4 w-4" />
+                      Approved
+                    </TabsTrigger>
+                    <TabsTrigger value="pending">Pending</TabsTrigger>
+                    <TabsTrigger value="rejected">Rejected</TabsTrigger>
+                  </TabsList>
 
-              <TabsContent value="all" className="mt-6">
-                <CertificationList certifications={currentStudentData.certifications} />
-              </TabsContent>
+                  <TabsContent value="all" className="mt-6">
+                    <CertificationList certifications={studentData.certifications} />
+                  </TabsContent>
+                  
+                  <TabsContent value="approved" className="mt-6">
+                    <CertificationList 
+                      certifications={studentData.certifications.filter(
+                        (cert: any) => cert.status === "approved"
+                      )} 
+                    />
+                  </TabsContent>
+                  
+                  <TabsContent value="pending" className="mt-6">
+                    <CertificationList 
+                      certifications={studentData.certifications.filter(
+                        (cert: any) => cert.status === "pending"
+                      )} 
+                    />
+                  </TabsContent>
+                  
+                  <TabsContent value="rejected" className="mt-6">
+                    <CertificationList 
+                      certifications={studentData.certifications.filter(
+                        (cert: any) => cert.status === "rejected"
+                      )} 
+                    />
+                  </TabsContent>
+                </Tabs>
+              )}
               
-              <TabsContent value="approved" className="mt-6">
-                <CertificationList 
-                  certifications={currentStudentData.certifications.filter(
-                    cert => cert.status === "approved"
-                  )} 
-                />
-              </TabsContent>
-              
-              <TabsContent value="pending" className="mt-6">
-                <CertificationList 
-                  certifications={currentStudentData.certifications.filter(
-                    cert => cert.status === "pending"
-                  )} 
-                />
-              </TabsContent>
-              
-              <TabsContent value="rejected" className="mt-6">
-                <CertificationList 
-                  certifications={currentStudentData.certifications.filter(
-                    cert => cert.status === "rejected"
-                  )} 
-                />
-              </TabsContent>
-            </Tabs>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <PointsOverview student={studentData} />
+                <StudentRankings />
+              </div>
+            </>
           )}
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <PointsOverview student={currentStudentData} />
-            <StudentRankings />
-          </div>
         </>
       ) : (
         <AdminView />

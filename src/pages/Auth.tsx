@@ -1,40 +1,17 @@
-
 import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AuthForm from "@/components/auth/AuthForm";
 import { GraduationCap } from "lucide-react";
-
-// Custom event handlers for login success
-const handleLoginSuccess = () => {
-  localStorage.setItem("isLoggedIn", "true");
-  localStorage.setItem("userType", "student");
-  window.location.href = "/dashboard";
-};
-
-const handleAdminLoginSuccess = () => {
-  localStorage.setItem("isLoggedIn", "true");
-  localStorage.setItem("userType", "admin");
-  window.location.href = "/admin";
-};
-
-// Add event listeners for the custom login events
-document.addEventListener("login-success", handleLoginSuccess);
-document.addEventListener("admin-login-success", handleAdminLoginSuccess);
 
 const Auth = () => {
   const navigate = useNavigate();
   
   // Check if already logged in
   useEffect(() => {
-    const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
-    const userType = localStorage.getItem("userType");
+    const token = localStorage.getItem("token");
     
-    if (isLoggedIn) {
-      if (userType === "admin") {
-        navigate("/admin");
-      } else {
-        navigate("/dashboard");
-      }
+    if (token) {
+      navigate("/dashboard");
     }
   }, [navigate]);
 
@@ -96,22 +73,6 @@ const Auth = () => {
         <div className="w-full lg:w-1/2 flex items-center justify-center">
           <div className="w-full max-w-md p-8">
             <AuthForm />
-            
-            {/* For demo purposes - temporary login buttons */}
-            <div className="mt-4 text-center space-y-2">
-              <button 
-                onClick={handleLoginSuccess}
-                className="block w-full text-sm text-primary hover:underline"
-              >
-                Demo Student Login
-              </button>
-              <button 
-                onClick={handleAdminLoginSuccess}
-                className="block w-full text-sm text-secondary hover:underline"
-              >
-                Demo Admin Login
-              </button>
-            </div>
           </div>
         </div>
       </main>

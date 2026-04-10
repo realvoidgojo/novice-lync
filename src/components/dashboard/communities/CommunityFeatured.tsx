@@ -2,9 +2,10 @@
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { featuredCommunities } from "./communityData";
 import { Sparkles, Users, Clock, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 
 const CommunityFeatured = () => {
   const navigate = useNavigate();
@@ -17,10 +18,17 @@ const CommunityFeatured = () => {
     navigate(`/dashboard/communities/${communityId}`);
   };
 
+  const { data: exploreCommunities = [] } = useQuery({
+    queryKey: ['exploreCommunities'],
+    queryFn: async () => await api.get('/dashboard/communities/explore')
+  });
+
+  const featuredCommunities = exploreCommunities.slice(0, 2);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-6">
-        {featuredCommunities.map((community, index) => (
+        {featuredCommunities.map((community: any, index: number) => (
           <Card key={community.id} className={`overflow-hidden ${index === 0 ? 'border-primary/20' : ''}`}>
             <div className="md:flex">
               <div 

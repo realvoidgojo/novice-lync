@@ -11,12 +11,10 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
   const [isLoading, setIsLoading] = useState(true);
   const { currentTheme } = useTheme();
 
-  // Simulate auth check
   useEffect(() => {
-    // Check if user is logged in (would use actual auth in a real app)
-    const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+    const token = localStorage.getItem("token");
     
-    if (!isLoggedIn) {
+    if (!token) {
       toast.error("Please login to access the dashboard");
       navigate("/auth");
     } else {

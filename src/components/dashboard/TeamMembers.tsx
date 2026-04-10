@@ -1,70 +1,55 @@
-
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 
-const teamMembers = [
-  {
-    id: 1,
-    name: "Alex Johnson",
-    role: "Frontend Developer",
-    avatar: null,
-    status: "online",
-    initials: "AJ",
-  },
-  {
-    id: 2,
-    name: "Samantha Lee",
-    role: "UI/UX Designer",
-    avatar: null,
-    status: "offline",
-    initials: "SL",
-  },
-  {
-    id: 3,
-    name: "David Kim",
-    role: "Backend Developer",
-    avatar: null,
-    status: "online",
-    initials: "DK",
-  },
-  {
-    id: 4,
-    name: "Maria Garcia",
-    role: "Project Manager",
-    avatar: null,
-    status: "online",
-    initials: "MG",
-  },
-];
-
 const TeamMembers = () => {
+  const { data: myTeams = [] } = useQuery({
+    queryKey: ['myTeams'],
+    queryFn: async () => await api.get('/dashboard/teams/mine')
+  });
+
+  // Flatten all members from all teams the user is in
+  const allMembers = myTeams.flatMap((team: any) => 
+    team.members.map((m: any) => ({
+      ...m.user,
+      teamName: team.name
+    }))
+  );
+
+  // Filter unique members by ID
+  const uniqueMembers = Array.from(new Map(allMembers.map((m: any) => [m.id, m])).values());
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-lg">Team Members</CardTitle>
+        <CardTitle className="text-lg">Team Network</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          {teamMembers.map((member) => (
-            <div key={member.id} className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <Avatar>
-                  <AvatarImage src={member.avatar || undefined} />
-                  <AvatarFallback className="bg-primary/10 text-primary">
-                    {member.initials}
-                  </AvatarFallback>
-                </Avatar>
-                <div>
-                  <p className="font-medium leading-none">{member.name}</p>
-                  <p className="text-sm text-muted-foreground">{member.role}</p>
+          {uniqueMembers.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">Join a team to see your colleagues.</p>
+          ) : (
+            uniqueMembers.map((member: any) => (
+              <div key={member.id} className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Avatar>
+                    <AvatarImage src={member.avatar || undefined} />
+                    <AvatarFallback className="bg-primary/10 text-primary">
+                      {member.name.substring(0, 2).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <p className="font-medium leading-none">{member.name}</p>
+                    <p className="text-xs text-muted-foreground">{member.primarySkill || "Team Member"}</p>
+                  </div>
                 </div>
+                <Badge variant="default" className="text-[10px]">
+                  Online
+                </Badge>
               </div>
-              <Badge variant={member.status === "online" ? "default" : "outline"}>
-                {member.status === "online" ? "Online" : "Offline"}
-              </Badge>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </CardContent>
     </Card>

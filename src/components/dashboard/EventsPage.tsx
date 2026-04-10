@@ -70,6 +70,9 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { useEffect } from "react";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -186,84 +189,33 @@ const SKILLS = [
   "PyTorch",
 ];
 
-// Mock events data
-const mockEvents: EventType[] = [
-  {
-    id: "1",
-    name: "DEV Hackathon 2025",
-    location: "Campus Center",
-    date: new Date("2025-05-20T09:00:00"),
-    conductedBy: "Computer Science Department",
-    domain: ["Web Development", "AI/ML"],
-    description: "A 48-hour hackathon focused on building innovative solutions for educational challenges.",
-    image: "https://images.unsplash.com/photo-1605810230434-7631ac76ec81?w=800&auto=format&fit=crop",
-    teams: [
-      {
-        id: "t1",
-        eventId: "1",
-        name: "CodeCrafters",
-        owner: "John Doe",
-        members: ["John Doe", "Anna Smith"],
-        requiredSkills: ["JavaScript", "React", "Node.js"],
-        requests: [
-          {
-            id: "r1",
-            userId: "u3",
-            userName: "Michael Brown",
-            userImage: "https://i.pravatar.cc/150?u=michael",
-            skills: ["JavaScript", "Python", "MongoDB"],
-            status: "pending"
-          }
-        ]
-      },
-      {
-        id: "t2",
-        eventId: "1",
-        name: "Data Wizards",
-        owner: "Emma Wilson",
-        members: ["Emma Wilson"],
-        requiredSkills: ["Python", "TensorFlow", "SQL"],
-        requests: []
-      }
-    ]
-  },
-  {
-    id: "2",
-    name: "Mobile App Challenge",
-    location: "Innovation Hub",
-    date: new Date("2025-06-15T10:00:00"),
-    conductedBy: "Tech Innovation Club",
-    domain: ["Mobile Development", "UI/UX Design"],
-    description: "Design and develop a mobile app that solves a real-world problem in just 24 hours.",
-    image: "https://images.unsplash.com/photo-1581090464777-f3220bbe1b8b?w=800&auto=format&fit=crop",
-    teams: [
-      {
-        id: "t3",
-        eventId: "2",
-        name: "App Innovators",
-        owner: "Lisa Johnson",
-        members: ["Lisa Johnson", "Robert Chen"],
-        requiredSkills: ["Flutter", "Figma", "Firebase"],
-        requests: []
-      }
-    ]
-  },
-  {
-    id: "3",
-    name: "AI for Social Good",
-    location: "Virtual Event",
-    date: new Date("2025-07-10T13:00:00"),
-    conductedBy: "AI Research Lab",
-    domain: ["AI/ML", "Data Science"],
-    description: "Use AI to create projects that have a positive social impact. Open to beginners and experts alike.",
-    image: "https://images.unsplash.com/photo-1500673922987-e212871fec22?w=800&auto=format&fit=crop",
-    teams: []
-  }
-];
-
 // Main component
 const EventsPage = () => {
-  const [events, setEvents] = useState<EventType[]>(mockEvents);
+  const [events, setEvents] = useState<EventType[]>([]);
+  
+  const { data: dbEvents, isLoading } = useQuery({
+    queryKey: ['events'],
+    queryFn: async () => {
+      const response = await api.get('/dashboard/events');
+      return response.map((e: any) => ({
+        id: e.id,
+        name: e.name,
+        location: "Virtual Event",
+        date: new Date(e.date),
+        conductedBy: "Lync Spark Team",
+        domain: [e.type || "Technology"],
+        description: "Official event.",
+        image: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&auto=format&fit=crop",
+        teams: []
+      }));
+    }
+  });
+
+  useEffect(() => {
+    if (dbEvents) {
+      setEvents(dbEvents);
+    }
+  }, [dbEvents]);
   const [selectedEvent, setSelectedEvent] = useState<EventType | null>(null);
   const [selectedTeam, setSelectedTeam] = useState<TeamType | null>(null);
   const [activeTab, setActiveTab] = useState("all-events");

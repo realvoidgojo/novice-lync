@@ -1,10 +1,48 @@
 import { Router } from 'express';
-import { matchProjects } from './controllers/match.controller.js'; // Added .js extension
-import { authMiddleware } from './middleware/auth.middleware.js'; // Added .js extension
+import { matchProjects } from './controllers/match.controller.js';
+import { authMiddleware } from './middleware/auth.middleware.js';
+import { login, register, getMe } from './controllers/auth.controller.js';
+import { getStats, getActivity, getProjects, getEvents, getProjectById } from './controllers/dashboard.controller.js';
+import { getRecommendedConnections, getPendingRequests } from './controllers/connection.controller.js';
+import { getMyCommunities, getExploreCommunities, joinCommunity } from './controllers/community.controller.js';
+import { getAchievements } from './controllers/achievement.controller.js';
+import { getMyTeams, getAllTeams, joinTeam, createTeam } from './controllers/team.controller.js';
+import { requestConnection, acceptConnection, declineConnection } from './controllers/connection.controller.js';
+import { updateProfile } from './controllers/user.controller.js';
 
 const router = Router();
 
-// Secure the match route with the Supabase Auth Middleware
+router.post('/auth/login', login);
+router.post('/auth/register', register);
+router.get('/users/me', authMiddleware, getMe);
+
+router.get('/dashboard/stats', authMiddleware, getStats);
+router.get('/dashboard/activity', authMiddleware, getActivity);
+router.get('/dashboard/projects', authMiddleware, getProjects);
+router.get('/dashboard/projects/:id', authMiddleware, getProjectById);
+router.get('/dashboard/events', authMiddleware, getEvents);
+
+// New Student Persona Routes
+router.get('/dashboard/connections/recommended', authMiddleware, getRecommendedConnections);
+router.get('/dashboard/connections/pending', authMiddleware, getPendingRequests);
+router.post('/dashboard/connections/request', authMiddleware, requestConnection);
+router.post('/dashboard/connections/accept', authMiddleware, acceptConnection);
+router.post('/dashboard/connections/decline', authMiddleware, declineConnection);
+router.get('/dashboard/communities/mine', authMiddleware, getMyCommunities);
+router.get('/dashboard/communities/explore', authMiddleware, getExploreCommunities);
+router.post('/dashboard/communities/join', authMiddleware, joinCommunity);
+router.get('/dashboard/achievements', authMiddleware, getAchievements);
+
+// Team Routes
+router.get('/dashboard/teams/mine', authMiddleware, getMyTeams);
+router.get('/dashboard/teams/all', authMiddleware, getAllTeams);
+router.post('/dashboard/teams/join', authMiddleware, joinTeam);
+router.post('/dashboard/teams/create', authMiddleware, createTeam);
+
+// User Profile Routes
+router.patch('/users/profile', authMiddleware, updateProfile);
+
+// Secure the match route with the Auth Middleware
 router.post('/match/projects', authMiddleware, matchProjects);
 
 export default router;

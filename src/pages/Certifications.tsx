@@ -3,10 +3,10 @@ import { Navigate } from "react-router-dom";
 
 const Certifications = () => {
   // Check if user is logged in
-  const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+    const token = localStorage.getItem("token");
   
   // If logged in, redirect to the dashboard achievements page
-  if (isLoggedIn) {
+  if (token) {
     return <Navigate to="/dashboard/achievements" replace />;
   }
   

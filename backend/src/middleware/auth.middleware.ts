@@ -1,10 +1,7 @@
-import { createClient } from '@supabase/supabase-js';
-import type { Request, Response, NextFunction } from 'express'; // Fixed type-only import
+import jwt from 'jsonwebtoken';
+import type { Request, Response, NextFunction } from 'express';
 
-const supabaseUrl = process.env.SUPABASE_URL || '';
-const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
-
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
+const JWT_SECRET = process.env.JWT_SECRET || 'supersecret_for_dev';
 
 export interface AuthRequest extends Request {
   user?: any;
@@ -25,15 +22,14 @@ export const authMiddleware = async (
 
     const token = authHeader.split(' ')[1] || '';
     
-    const { data: { user }, error } = await supabase.auth.getUser(token);
-
-    if (error || !user) {
-      res.status(401).json({ error: 'Unauthorized' });
+    try {
+      const decoded = jwt.verify(token, JWT_SECRET);
+      req.user = decoded; // Contains id, role, email etc.
+      next();
+    } catch (err) {
+      res.status(401).json({ error: 'Invalid or expired token' });
       return;
     }
-
-    req.user = user;
-    next();
   } catch (err) {
     console.error('Auth Middleware Exception:', err);
     res.status(500).json({ error: 'Internal Server Error' });

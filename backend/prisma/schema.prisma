@@ -8,22 +8,30 @@ generator client {
 
 datasource db {
   provider   = "postgresql"
-  extensions = [vector]
 }
 
 model User {
   id             String                      @id @default(uuid())
   email          String                      @unique
+  password       String
   name           String?
+  avatar         String?
+  location       String?
+  primarySkill   String?
+  points         Int                         @default(0)
   role           Role                        @default(STUDENT)
   skills         String[]
   githubUsername String?
-  embedding      Unsupported("vector(768)")? // Gemini embeddings are 768 dimensions
+  embedding      Float[] // Replaced unsupported vector for local dev
 
   // Relations
-  teamsAsLead   Team[]       @relation("TeamLead")
-  teamsAsMentor Team[]       @relation("TeamMentor")
-  teams         TeamMember[]
+  teamsAsLead      Team[]              @relation("TeamLead")
+  teamsAsMentor    Team[]              @relation("TeamMentor")
+  teams            TeamMember[]
+  certifications   Certification[]
+  sentRequests     ConnectionRequest[] @relation("SentRequests")
+  receivedRequests ConnectionRequest[] @relation("ReceivedRequests")
+  communities      CommunityMember[]
 }
 
 enum Role {
@@ -63,10 +71,19 @@ model Project {
   description   String
   requiredRoles String[]
 
+  status        String   @default("In Progress")
+  progress      Int      @default(0)
+  startDate     DateTime @default(now())
+  deadline      DateTime?
+  repository    String?
+  website       String?
+
+  analytics     Json?
+
   teamId String
   team   Team   @relation(fields: [teamId], references: [id])
 
-  embedding     Unsupported("vector(768)")?
+  embedding      Float[] // Replaced unsupported vector for local dev
 }
 
 model Event {
@@ -79,4 +96,56 @@ model Event {
 enum EventType {
   HACKATHON
   WORKSHOP
+}
+
+model ConnectionRequest {
+  id         String   @id @default(uuid())
+  senderId   String
+  receiverId String
+  status     RequestStatus @default(PENDING)
+  createdAt  DateTime @default(now())
+  
+  sender     User     @relation("SentRequests", fields: [senderId], references: [id])
+  receiver   User     @relation("ReceivedRequests", fields: [receiverId], references: [id])
+}
+
+enum RequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+model Community {
+  id          String   @id @default(uuid())
+  name        String
+  description String
+  domain      String
+  members     CommunityMember[]
+}
+
+model CommunityMember {
+  id          String   @id @default(uuid())
+  userId      String
+  communityId String
+  user        User      @relation(fields: [userId], references: [id])
+  community   Community @relation(fields: [communityId], references: [id])
+
+  @@unique([userId, communityId])
+}
+
+model Certification {
+  id       String     @id @default(uuid())
+  name     String
+  issuer   String
+  date     DateTime
+  status   CertStatus @default(PENDING)
+  points   Int        @default(100)
+  userId   String
+  user     User       @relation(fields: [userId], references: [id])
+}
+
+enum CertStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }

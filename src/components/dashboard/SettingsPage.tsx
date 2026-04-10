@@ -21,8 +21,18 @@ import {
   BadgeAlert
 } from "lucide-react";
 import ThemeSelector from "./ThemeSelector";
+import { useAuth } from "@/contexts/AuthContext";
+import { useMutation } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 
 const SettingsPage = () => {
+  const { user, login } = useAuth();
+  const [name, setName] = useState(user?.name || "");
+  const [email, setEmail] = useState(user?.email || "");
+  const [major, setMajor] = useState(user?.primarySkill || "Computer Science");
+  const [university, setUniversity] = useState(user?.location || "University");
+  const [bio, setBio] = useState("");
+  
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [dataPreferences, setDataPreferences] = useState({
@@ -30,9 +40,21 @@ const SettingsPage = () => {
     shareProfile: true,
     allowAnalytics: true,
   });
-  
+
+  const updateProfileMutation = useMutation({
+    mutationFn: (data: any) => api.patch("/users/profile", data),
+    onSuccess: (updatedUser) => {
+      toast.success("Profile settings saved successfully");
+      // Update local auth state if possible, though updateProfile might need to return a token or we refresh me
+    }
+  });
+
   const handleSaveProfile = () => {
-    toast.success("Profile settings saved successfully");
+    updateProfileMutation.mutate({
+      name,
+      primarySkill: major,
+      location: university
+    });
   };
   
   const handleSaveNotifications = () => {
@@ -92,25 +114,25 @@ const SettingsPage = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">Full Name</Label>
-                  <Input id="name" defaultValue="Alex Johnson" />
+                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
-                  <Input id="email" type="email" defaultValue="alex.johnson@example.com" />
+                  <Input id="email" type="email" value={email} disabled />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="major">Major</Label>
-                  <Input id="major" defaultValue="Computer Science" />
+                  <Input id="major" value={major} onChange={(e) => setMajor(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="university">University</Label>
-                  <Input id="university" defaultValue="State University" />
+                  <Input id="university" value={university} onChange={(e) => setUniversity(e.target.value)} />
                 </div>
               </div>
               
               <div className="space-y-2">
                 <Label htmlFor="bio">Bio</Label>
-                <Input id="bio" defaultValue="Senior CS student specializing in AI and machine learning." />
+                <Input id="bio" value={bio} onChange={(e) => setBio(e.target.value)} />
               </div>
             </CardContent>
             <CardFooter className="flex justify-end">

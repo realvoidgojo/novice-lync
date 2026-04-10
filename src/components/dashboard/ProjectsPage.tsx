@@ -9,66 +9,36 @@ import { Check, Clock, Github, Code, Plus, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 
-// Mock projects data
-const mockProjects = [
-  {
-    id: "proj-1",
-    name: "Campus Navigator App",
-    description: "A mobile application to help freshmen navigate the university campus and find resources.",
-    progress: 75,
-    status: "In Progress",
-    role: "Developer",
-    techStack: ["React Native", "Node.js", "MongoDB"],
-    team: ["Alex Kim", "Jordan Lee", "Taylor Smith"],
-    deadline: "2023-05-15",
-    github: "https://github.com/campus-navigator"
-  },
-  {
-    id: "proj-2",
-    name: "AI Study Assistant",
-    description: "An AI-powered tool that helps students organize study materials and prepare for exams.",
-    progress: 40,
-    status: "In Progress",
-    role: "Project Manager",
-    techStack: ["Python", "TensorFlow", "React"],
-    team: ["Morgan Chen", "Jamie Wong", "Riley Johnson"],
-    deadline: "2023-06-30",
-    github: "https://github.com/ai-study-assistant"
-  },
-  {
-    id: "proj-3",
-    name: "Virtual Science Lab",
-    description: "A virtual reality application that simulates laboratory experiments for remote learning.",
-    progress: 90,
-    status: "Nearly Complete",
-    role: "UI Designer",
-    techStack: ["Unity", "C#", "ThreeJS"],
-    team: ["Casey Rivera", "Taylor Smith", "Alex Kim"],
-    deadline: "2023-04-20",
-    github: "https://github.com/virtual-science-lab"
-  },
-  {
-    id: "proj-4",
-    name: "Sustainable Campus",
-    description: "An IoT network to monitor and reduce energy consumption across campus buildings.",
-    progress: 20,
-    status: "Just Started",
-    role: "Hardware Engineer",
-    techStack: ["Arduino", "Python", "MQTT", "React"],
-    team: ["Jamie Wong", "Riley Johnson", "Morgan Chen"],
-    deadline: "2023-08-10",
-    github: "https://github.com/sustainable-campus"
-  }
-];
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
 
 const ProjectsPage = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
   
-  const filteredProjects = mockProjects.filter(project => 
+  const { data: dbProjects = [], isLoading } = useQuery({
+    queryKey: ['projects'],
+    queryFn: async () => {
+      const response = await api.get('/dashboard/projects');
+      return response.map((p: any) => ({
+        id: p.id,
+        name: p.title,
+        description: p.description,
+        progress: Math.floor(Math.random() * 100),
+        status: "In Progress",
+        role: "Team Member",
+        techStack: p.requiredRoles || [],
+        team: p.team ? [p.team.name] : ["Unknown Team"],
+        deadline: new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString(),
+        github: "#"
+      }));
+    }
+  });
+
+  const filteredProjects = dbProjects.filter((project: any) => 
     project.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     project.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    project.techStack.some(tech => tech.toLowerCase().includes(searchTerm.toLowerCase()))
+    project.techStack.some((tech: string) => tech.toLowerCase().includes(searchTerm.toLowerCase()))
   );
   
   const navigateToProject = (projectId: string) => {

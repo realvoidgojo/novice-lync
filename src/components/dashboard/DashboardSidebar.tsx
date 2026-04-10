@@ -23,14 +23,15 @@ import {
   Award
 } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
 
 const DashboardSidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { logout } = useAuth();
   
   const handleLogout = () => {
-    // In a real app, this would clear auth tokens, etc.
-    localStorage.removeItem("isLoggedIn");
+    logout();
     toast.success("Logged out successfully");
     navigate("/auth");
   };
