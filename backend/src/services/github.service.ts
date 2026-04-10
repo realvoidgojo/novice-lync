@@ -35,56 +35,98 @@ export async function getRepoInsights(installationId: string, owner: string, rep
   const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
 
   try {
+    // 1. Fetch Repository Metadata (Stars, Forks, Issues, Description)
+    let repoMetadata = { stars: 0, forks: 0, openIssues: 0, description: "" };
+    try {
+      const repoData = await octokit.rest.repos.get({ owner, repo });
+      repoMetadata = {
+        stars: repoData.data.stargazers_count,
+        forks: repoData.data.forks_count,
+        openIssues: repoData.data.open_issues_count,
+        description: repoData.data.description || ""
+      };
+    } catch (err) { /* ignore */ }
+
+    // 2. Fetch Languages
+    let languages: Record<string, number> = {};
+    try {
+      const langData = await octokit.rest.repos.listLanguages({ owner, repo });
+      languages = langData.data;
+    } catch (err) { /* ignore */ }
+
+    // 3. Fetch Commits & Group by Date (Last 30 days or last 100)
     let commitCount = 0;
     let latestCommit = null;
-    let commitsUrl = `https://github.com/${owner}/${repo}/commits`;
-
+    let activityData: { date: string, count: number }[] = [];
+    
     try {
       const commits = await octokit.rest.repos.listCommits({
         owner,
         repo,
-        per_page: 100,
+        per_page: 50,
       });
       commitCount = commits.data.length;
       if (commitCount > 0) {
         latestCommit = commits.data[0].commit.message;
+        
+        // Group by date for activity chart (simple last 50 commits spread)
+        const dateGroups: Record<string, number> = {};
+        commits.data.forEach((c: any) => {
+          const date = c.commit.author?.date?.split('T')[0];
+          if (date) {
+            dateGroups[date] = (dateGroups[date] || 0) + 1;
+          }
+        });
+        
+        activityData = Object.entries(dateGroups)
+          .map(([date, count]) => ({ date, count }))
+          .sort((a, b) => a.date.localeCompare(b.date))
+          .slice(-14); // Last 14 days of activity recorded
       }
     } catch (err: any) {
-      // 409 Conflict = Empty repository
-      if (err.status !== 409) {
-         throw err;
-      }
+      if (err.status !== 409) throw err;
     }
 
+    // 4. Fetch PRs (Detailed)
     let pullRequestsCount = 0;
+    let recentPRs: any[] = [];
     try {
       const pullRequests = await octokit.rest.pulls.list({
         owner,
         repo,
         state: 'all',
-        per_page: 10,
+        per_page: 5,
       });
       pullRequestsCount = pullRequests.data.length;
+      recentPRs = pullRequests.data.map((pr: any) => ({
+        title: pr.title,
+        state: pr.state,
+        url: pr.html_url,
+        createdAt: pr.created_at,
+        number: pr.number
+      }));
     } catch (err: any) {
-      if (err.status !== 409) {
-         throw err;
-      }
+      if (err.status !== 409) throw err;
     }
 
     // Simple integrity score heuristic
-    let integrityScore = 50; 
-    
+    let integrityScore = 40; 
     if (commitCount > 20) integrityScore += 20;
     else if (commitCount > 5) integrityScore += 10;
-    
     if (pullRequestsCount > 0) integrityScore += 30;
+    if (Object.keys(languages).length > 2) integrityScore += 10;
 
+    const commitsUrl = `https://github.com/${owner}/${repo}/commits`;
     return {
       integrityScore: Math.min(100, integrityScore),
       totalCommits: commitCount,
       totalPullRequests: pullRequestsCount,
       latestCommit: latestCommit || "Repository initialized",
       commitsUrl,
+      repoMetadata,
+      languages,
+      activityData,
+      recentPRs
     };
   } catch (error: any) {
     console.error("GITHUB SERVICE ERROR:", {
