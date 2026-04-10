@@ -706,15 +706,15 @@ const EventsPage = () => {
                   </div>
                   <CardHeader className="pb-2">
                     <CardTitle className="text-xl">{event.name}</CardTitle>
-                    <CardDescription>
-                      <div className="flex items-center text-muted-foreground">
+                    <CardDescription className="flex flex-col gap-1">
+                      <span className="flex items-center text-muted-foreground">
                         <MapPin className="h-4 w-4 mr-1" />
                         {event.location}
-                      </div>
-                      <div className="flex items-center text-muted-foreground mt-1">
+                      </span>
+                      <span className="flex items-center text-muted-foreground">
                         <CalendarClock className="h-4 w-4 mr-1" />
                         {format(new Date(event.date), "PPP 'at' p")}
-                      </div>
+                      </span>
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="pb-2">

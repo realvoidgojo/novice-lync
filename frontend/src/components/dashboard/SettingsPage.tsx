@@ -18,12 +18,14 @@ import {
   HardDrive, 
   GraduationCap,
   MessageSquareQuote,
-  BadgeAlert
+  BadgeAlert,
+  Github
 } from "lucide-react";
 import ThemeSelector from "./ThemeSelector";
 import { useAuth } from "@/contexts/AuthContext";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { useLocation, useNavigate } from "react-router-dom";
 
 const SettingsPage = () => {
   const { user, login } = useAuth();
@@ -40,6 +42,40 @@ const SettingsPage = () => {
     shareProfile: true,
     allowAnalytics: true,
   });
+
+  const location = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [githubConnected, setGithubConnected] = useState(!!user?.githubInstallationId);
+
+  // Keep githubConnected in sync with user context (e.g. if uninstalled from GitHub repo and user switches tabs back causing a React Query refetch)
+  React.useEffect(() => {
+    setGithubConnected(!!user?.githubInstallationId);
+  }, [user?.githubInstallationId]);
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const isGithubConnected = params.get("github_connected");
+    const installationId = params.get("installation_id");
+    const githubError = params.get("github_error");
+    
+    if (isGithubConnected === "true" && installationId) {
+      // Save installation ID to database
+      api.post("/github/installation", { installationId })
+        .then(() => {
+          toast.success("GitHub repository successfully connected!");
+          setGithubConnected(true);
+          // clean URL
+          navigate("/dashboard/settings", { replace: true });
+        })
+        .catch(() => {
+          toast.error("Failed to save GitHub installation.");
+        });
+    } else if (githubError) {
+      toast.error(`GitHub Connection Failed: ${githubError}`);
+      navigate("/dashboard/settings", { replace: true });
+    }
+  }, [location, navigate]);
 
   const updateProfileMutation = useMutation({
     mutationFn: (data: any) => api.patch("/users/profile", data),
@@ -63,6 +99,29 @@ const SettingsPage = () => {
   
   const handleSavePrivacy = () => {
     toast.success("Privacy settings updated");
+  };
+
+  const handleDisconnectGithub = async () => {
+    try {
+      await api.delete("/github/installation");
+      toast.success("GitHub disconnected successfully");
+      setGithubConnected(false);
+      // Invalidate the auth query so the context updates
+      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+    } catch (error) {
+      toast.error("Failed to disconnect GitHub");
+    }
+  };
+
+  const handleSyncGithub = async () => {
+    try {
+      await api.get("/github/sync");
+      toast.success("GitHub App synced successfully!");
+      setGithubConnected(true);
+      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to sync GitHub App");
+    }
   };
 
   return (
@@ -95,6 +154,10 @@ const SettingsPage = () => {
           <TabsTrigger value="privacy" className="flex items-center gap-2">
             <Shield size={16} />
             <span className="hidden sm:inline">Privacy</span>
+          </TabsTrigger>
+          <TabsTrigger value="integrations" className="flex items-center gap-2">
+            <Github size={16} />
+            <span className="hidden sm:inline">Integrations</span>
           </TabsTrigger>
           <TabsTrigger value="advanced" className="flex items-center gap-2">
             <Settings size={16} />
@@ -401,6 +464,58 @@ const SettingsPage = () => {
             <CardFooter>
               <Button onClick={handleSavePrivacy}>Save Privacy Settings</Button>
             </CardFooter>
+          </Card>
+         </TabsContent>
+        
+        <TabsContent value="integrations" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Connected Applications</CardTitle>
+              <CardDescription>
+                Connect external applications to enhance your Novice Lync experience.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between p-4 border rounded-lg">
+                <div className="flex items-center gap-4">
+                  <div className="bg-muted p-2 rounded-full">
+                    <Github size={32} />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-lg">GitHub</h3>
+                    <p className="text-sm text-muted-foreground">
+                      {githubConnected 
+                        ? "Your account is connected. We can pull insights from your repositories." 
+                        : "Connect your GitHub to verify your projects and get an Integrity Score."}
+                    </p>
+                  </div>
+                </div>
+                <div>
+                  {githubConnected ? (
+                    <div className="flex items-center gap-2">
+                       <Button variant="outline" className="text-green-500 border-green-500 cursor-default hover:bg-transparent">
+                        Connected
+                      </Button>
+                      <Button variant="destructive" onClick={handleDisconnectGithub}>
+                        Disconnect
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                       <Button variant="outline" onClick={handleSyncGithub}>
+                        Verify Connection
+                      </Button>
+                      <Button onClick={() => {
+                        // Redirect to the GitHub App installation page in a new tab
+                        window.open("https://github.com/apps/novice-lync-project-validator/installations/new", "_blank"); 
+                      }}>
+                        Connect GitHub
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </CardContent>
           </Card>
         </TabsContent>
         

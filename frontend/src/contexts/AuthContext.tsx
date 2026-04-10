@@ -10,6 +10,7 @@ interface User {
   avatar?: string;
   location?: string;
   primarySkill?: string;
+  githubInstallationId?: string;
 }
 
 interface AuthContextType {

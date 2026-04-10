@@ -8,13 +8,20 @@ import ProjectProgressChart from "./ProjectProgressChart";
 import { Check, Clock, Github, Code, Plus, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { toast } from "sonner";
 
 const ProjectsPage = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [formData, setFormData] = useState({ title: "", description: "", repository: "", techStack: "" });
   
   const { data: dbProjects = [], isLoading } = useQuery({
     queryKey: ['projects'],
@@ -41,6 +48,29 @@ const ProjectsPage = () => {
     project.techStack.some((tech: string) => tech.toLowerCase().includes(searchTerm.toLowerCase()))
   );
   
+  const createProjectMutation = useMutation({
+    mutationFn: (data: any) => api.post('/dashboard/projects', data),
+    onSuccess: (newProject) => {
+      toast.success("Project created successfully!");
+      setIsDialogOpen(false);
+      setFormData({ title: "", description: "", repository: "", techStack: "" });
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
+      // Optionally redirect straight to the new project dashboard:
+      // navigate(`/dashboard/projects/${newProject.id}`);
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Failed to create project");
+    }
+  });
+
+  const handleCreateProject = () => {
+    if (!formData.title || !formData.description) {
+      toast.error("Please fill in the title and description");
+      return;
+    }
+    createProjectMutation.mutate(formData);
+  };
+  
   const navigateToProject = (projectId: string) => {
     navigate(`/dashboard/projects/${projectId}`);
   };
@@ -59,9 +89,65 @@ const ProjectsPage = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold tracking-tight">Projects</h1>
-        <Button className="flex items-center gap-1">
-          <Plus size={18} /> New Project
-        </Button>
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogTrigger asChild>
+            <Button className="flex items-center gap-1">
+              <Plus size={18} /> New Project
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Create New Project</DialogTitle>
+              <DialogDescription>
+                Start a new project. You can link your GitHub repository now or later.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="title">Project Title</Label>
+                <Input 
+                  id="title" 
+                  value={formData.title} 
+                  onChange={(e) => setFormData({...formData, title: e.target.value})} 
+                  placeholder="e.g. AI Study Buddy" 
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="description">Description</Label>
+                <Textarea 
+                  id="description" 
+                  value={formData.description} 
+                  onChange={(e) => setFormData({...formData, description: e.target.value})} 
+                  placeholder="What is this project about?" 
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="repository">GitHub Repository URL (Optional)</Label>
+                <Input 
+                  id="repository" 
+                  value={formData.repository} 
+                  onChange={(e) => setFormData({...formData, repository: e.target.value})} 
+                  placeholder="https://github.com/username/repo" 
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="tech">Tech Stack (Optional)</Label>
+                <Input 
+                  id="tech" 
+                  value={formData.techStack} 
+                  onChange={(e) => setFormData({...formData, techStack: e.target.value})} 
+                  placeholder="React, Node.js, Prisma (comma separated)" 
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
+              <Button onClick={handleCreateProject} disabled={createProjectMutation.isPending}>
+                {createProjectMutation.isPending ? "Creating..." : "Create Project"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
       
       <div className="flex mb-6">

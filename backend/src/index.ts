@@ -9,6 +9,7 @@ const PORT = process.env.PORT || 5000;
 app.use(cors({
   origin: [
     'http://localhost:5173',
+    'http://localhost:8080',
     /\.vercel\.app$/, // Allow all Vercel deployments
     'https://lync-spark-connect.vercel.app' // Optional: explicit production URL
   ],

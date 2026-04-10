@@ -2,13 +2,14 @@ import { Router } from 'express';
 import { matchProjects } from './controllers/match.controller.js';
 import { authMiddleware } from './middleware/auth.middleware.js';
 import { login, register, getMe } from './controllers/auth.controller.js';
-import { getStats, getActivity, getProjects, getEvents, getProjectById } from './controllers/dashboard.controller.js';
+import { getStats, getActivity, getProjects, getEvents, getProjectById, updateProject, createProject } from './controllers/dashboard.controller.js';
 import { getRecommendedConnections, getPendingRequests } from './controllers/connection.controller.js';
 import { getMyCommunities, getExploreCommunities, joinCommunity } from './controllers/community.controller.js';
 import { getAchievements } from './controllers/achievement.controller.js';
 import { getMyTeams, getAllTeams, joinTeam, createTeam } from './controllers/team.controller.js';
 import { requestConnection, acceptConnection, declineConnection } from './controllers/connection.controller.js';
 import { updateProfile } from './controllers/user.controller.js';
+import { handleGithubCallback, saveGithubInstallation, deleteGithubInstallation, getStudentInsights, handleGithubWebhook, syncGithubInstallation } from './controllers/github.controller.js';
 
 const router = Router();
 
@@ -19,7 +20,9 @@ router.get('/users/me', authMiddleware, getMe);
 router.get('/dashboard/stats', authMiddleware, getStats);
 router.get('/dashboard/activity', authMiddleware, getActivity);
 router.get('/dashboard/projects', authMiddleware, getProjects);
+router.post('/dashboard/projects', authMiddleware, createProject);
 router.get('/dashboard/projects/:id', authMiddleware, getProjectById);
+router.patch('/dashboard/projects/:id', authMiddleware, updateProject);
 router.get('/dashboard/events', authMiddleware, getEvents);
 
 // New Student Persona Routes
@@ -44,5 +47,13 @@ router.patch('/users/profile', authMiddleware, updateProfile);
 
 // Secure the match route with the Auth Middleware
 router.post('/match/projects', authMiddleware, matchProjects);
+
+// GitHub Integration Routes
+router.get('/github/callback', handleGithubCallback);
+router.post('/github/installation', authMiddleware, saveGithubInstallation);
+router.delete('/github/installation', authMiddleware, deleteGithubInstallation);
+router.get('/github/sync', authMiddleware, syncGithubInstallation);
+router.get('/github/insights', authMiddleware, getStudentInsights);
+router.post('/github/webhook', handleGithubWebhook);
 
 export default router;

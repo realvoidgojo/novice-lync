@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import ProjectCommunication from "./project/ProjectCommunication";
+import ProjectGitHubInsights from "./project/ProjectGitHubInsights";
+import { useAuth } from "@/contexts/AuthContext";
 
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -34,12 +36,30 @@ import { api } from '@/lib/api';
 const ProjectDashboard = () => {
   const { projectId } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  
   const { data: projectData, isLoading, error } = useQuery({
     queryKey: ['projectDetails', projectId],
     queryFn: async () => await api.get(`/dashboard/projects/${projectId}`)
   });
 
-  const project = projectData ? { ...projectData, ...projectData.analytics } : null;
+  const project = projectData ? { 
+    ...projectData, 
+    ...(projectData.analytics || {}),
+    // Transform Prisma relational objects into the flat arrays expected by the UI
+    team: Array.isArray(projectData.team) 
+      ? projectData.team 
+      : (projectData.team?.members?.map((m: any) => ({
+          ...m.user,
+          contribution: m.contribution || Math.floor(Math.random() * 30) + 10,
+          role: m.role || "Developer"
+        })) || []),
+    activities: projectData.activities || projectData.analytics?.activities || [],
+    milestones: projectData.milestones || projectData.analytics?.milestones || [],
+    codeContribution: projectData.codeContribution || projectData.analytics?.codeContribution || [],
+    weeklyActivity: projectData.weeklyActivity || projectData.analytics?.weeklyActivity || [],
+    tasks: projectData.tasks || projectData.analytics?.tasks || [],
+  } : null;
   
   if (isLoading || !project) {
     return (
@@ -172,6 +192,10 @@ const ProjectDashboard = () => {
           <TabsTrigger value="communication" className="flex items-center gap-1">
             <MessageSquare size={14} />
             <span>Communication</span>
+          </TabsTrigger>
+          <TabsTrigger value="github" className="flex items-center gap-1">
+            <Github size={14} />
+            <span>GitHub</span>
           </TabsTrigger>
         </TabsList>
         
@@ -568,6 +592,14 @@ const ProjectDashboard = () => {
           {project && (
             <ProjectCommunication projectId={project.id} team={project.team} />
           )}
+        </TabsContent>
+        
+        <TabsContent value="github" className="space-y-6">
+          <ProjectGitHubInsights 
+            projectId={project.id as string} 
+            projectRepository={project.repository} 
+            isGithubAppConnected={!!user?.githubInstallationId} 
+          />
         </TabsContent>
       </Tabs>
     </div>

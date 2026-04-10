@@ -22,7 +22,8 @@ model User {
   role           Role                        @default(STUDENT)
   skills         String[]
   githubUsername String?
-  embedding      Float[] // Replaced unsupported vector for local dev
+  githubInstallationId String?
+  embedding      Float[] @default([]) // Replaced unsupported vector for local dev
 
   // Relations
   teamsAsLead      Team[]              @relation("TeamLead")
@@ -83,7 +84,7 @@ model Project {
   teamId String
   team   Team   @relation(fields: [teamId], references: [id])
 
-  embedding      Float[] // Replaced unsupported vector for local dev
+  embedding      Float[] @default([]) // Replaced unsupported vector for local dev
 }
 
 model Event {

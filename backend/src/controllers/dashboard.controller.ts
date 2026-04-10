@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
+import { getRepoInsights } from '../services/github.service.js';
 
 export const getStats = async (req: any, res: Response): Promise<void> => {
   try {
@@ -94,6 +95,95 @@ export const getProjectById = async (req: any, res: Response): Promise<void> => 
     res.json(project);
   } catch (error) {
     console.error('Project Details Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+export const updateProject = async (req: any, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { repository } = req.body;
+    
+    // Ensure project exists
+    const project = await prisma.project.findUnique({
+      where: { id },
+    });
+    
+    if (!project) {
+      res.status(404).json({ error: "Project not found" });
+      return;
+    }
+    
+    const updated = await prisma.project.update({
+      where: { id },
+      data: { repository }
+    });
+    
+    res.json(updated);
+  } catch (error) {
+    console.error('Update Project Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+export const createProject = async (req: any, res: Response): Promise<void> => {
+  const { title, description, repository, techStack } = req.body;
+  const userId = req.user.id;
+  
+  if (!title || !description) {
+    res.status(400).json({ error: "Title and description are required" });
+    return;
+  }
+  
+  try {
+    // Auto-create a team tied to this project
+    // Removing the invalid description field from team creation
+    const newTeam = await prisma.team.create({
+      data: {
+        name: `${title} Builders`,
+        leadId: userId,
+        members: {
+          create: {
+            userId: userId
+          }
+        }
+      }
+    });
+
+    let initialAnalytics = null;
+
+    // Grab the repo stats and show them add to db immediately
+    if (repository) {
+      try {
+        const match = repository.match(/github\.com\/([^/]+)\/([^/.]+)/);
+        if (match) {
+          const [, owner, repo] = match;
+          const user = await prisma.user.findUnique({ where: { id: userId } });
+          if (user && user.githubInstallationId) {
+            initialAnalytics = await getRepoInsights(user.githubInstallationId, owner, repo);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to fetch initial insights for new project", err);
+      }
+    }
+
+    const project = await prisma.project.create({
+      data: {
+        title,
+        description,
+        repository: repository || null,
+        requiredRoles: techStack ? techStack.split(',').map((s: string) => s.trim()).filter(Boolean) : [],
+        teamId: newTeam.id,
+        deadline: new Date(new Date().setMonth(new Date().getMonth() + 3)),
+        status: "In Progress",
+        analytics: initialAnalytics ? initialAnalytics : undefined
+      }
+    });
+    
+    res.status(201).json(project);
+  } catch (error) {
+    console.error('Create Project Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
