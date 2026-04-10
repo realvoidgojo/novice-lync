@@ -1,0 +1,82 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+model User {
+  id             String                      @id @default(uuid())
+  email          String                      @unique
+  name           String?
+  role           Role                        @default(STUDENT)
+  skills         String[]
+  githubUsername String?
+  embedding      Unsupported("vector(768)")? // Gemini embeddings are 768 dimensions
+
+  // Relations
+  teamsAsLead   Team[]       @relation("TeamLead")
+  teamsAsMentor Team[]       @relation("TeamMentor")
+  teams         TeamMember[]
+}
+
+enum Role {
+  STUDENT
+  MENTOR
+  INSTITUTION
+}
+
+model Team {
+  id   String @id @default(uuid())
+  name String
+
+  leadId String
+  lead   User   @relation("TeamLead", fields: [leadId], references: [id])
+
+  mentorId String?
+  mentor   User?   @relation("TeamMentor", fields: [mentorId], references: [id])
+
+  members  TeamMember[]
+  projects Project[]
+}
+
+model TeamMember {
+  id     String @id @default(uuid())
+  userId String
+  teamId String
+
+  user User @relation(fields: [userId], references: [id])
+  team Team @relation(fields: [teamId], references: [id])
+
+  @@unique([userId, teamId])
+}
+
+model Project {
+  id            String                      @id @default(uuid())
+  title         String
+  description   String
+  requiredRoles String[]
+
+  teamId String
+  team   Team   @relation(fields: [teamId], references: [id])
+
+  embedding     Unsupported("vector(768)")?
+}
+
+model Event {
+  id   String    @id @default(uuid())
+  name String
+  date DateTime
+  type EventType
+}
+
+enum EventType {
+  HACKATHON
+  WORKSHOP
+}
