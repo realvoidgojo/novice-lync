@@ -1,0 +1,472 @@
+
+import { useState } from "react";
+import { 
+  Search, 
+  UserPlus, 
+  X, 
+  Check, 
+  MapPin, 
+  Filter, 
+  Clock, 
+  Plus,
+  UserCheck,
+  ChevronDown
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuTrigger,
+  DropdownMenuCheckboxItem
+} from "@/components/ui/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "sonner";
+
+// Types for our data
+type Skill = {
+  id: string;
+  name: string;
+};
+
+type Student = {
+  id: string;
+  name: string;
+  avatar?: string;
+  location: string;
+  primarySkill: string;
+  skills: Skill[];
+  timeAgo: string;
+};
+
+type PendingRequest = Student & {
+  type: "incoming" | "outgoing";
+};
+
+const ConnectPage = () => {
+  // Mock data for recommended students
+  const [recommendedStudents, setRecommendedStudents] = useState<Student[]>([
+    {
+      id: "1",
+      name: "John Raymond",
+      avatar: "/lovable-uploads/d100a1dc-da6d-4197-bd43-5c69b2842d8c.png",
+      location: "New York, USA",
+      primarySkill: "Web Development",
+      skills: [
+        { id: "s1", name: "React" },
+        { id: "s2", name: "JavaScript" },
+        { id: "s3", name: "Node.js" }
+      ],
+      timeAgo: "8 minutes ago"
+    },
+    {
+      id: "2",
+      name: "Freddie Holdens",
+      location: "Boston, USA",
+      primarySkill: "Mobile Development",
+      skills: [
+        { id: "s4", name: "React Native" },
+        { id: "s5", name: "Flutter" },
+        { id: "s6", name: "Swift" }
+      ],
+      timeAgo: "22 minutes ago"
+    },
+    {
+      id: "3",
+      name: "George Franklin",
+      location: "Paris, France",
+      primarySkill: "Data Science",
+      skills: [
+        { id: "s7", name: "Python" },
+        { id: "s8", name: "TensorFlow" },
+        { id: "s9", name: "Machine Learning" }
+      ],
+      timeAgo: "45 minutes ago"
+    },
+    {
+      id: "4",
+      name: "Lily Renard",
+      avatar: "/lovable-uploads/d100a1dc-da6d-4197-bd43-5c69b2842d8c.png",
+      location: "New York, USA",
+      primarySkill: "UI/UX Design",
+      skills: [
+        { id: "s10", name: "Figma" },
+        { id: "s11", name: "Adobe XD" },
+        { id: "s12", name: "Sketch" }
+      ],
+      timeAgo: "2 hours ago"
+    },
+    {
+      id: "5",
+      name: "Jessica Folks",
+      location: "London, GB",
+      primarySkill: "Backend Development",
+      skills: [
+        { id: "s13", name: "Java" },
+        { id: "s14", name: "Spring Boot" },
+        { id: "s15", name: "Microservices" }
+      ],
+      timeAgo: "3 hours ago"
+    }
+  ]);
+
+  // Mock data for pending requests
+  const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([
+    {
+      id: "6",
+      name: "Alex Johnson",
+      avatar: "/lovable-uploads/d100a1dc-da6d-4197-bd43-5c69b2842d8c.png",
+      location: "Chicago, USA",
+      primarySkill: "Cloud Computing",
+      skills: [
+        { id: "s16", name: "AWS" },
+        { id: "s17", name: "Docker" },
+        { id: "s18", name: "Kubernetes" }
+      ],
+      timeAgo: "1 day ago",
+      type: "incoming"
+    },
+    {
+      id: "7",
+      name: "Emma Wilson",
+      location: "Toronto, Canada",
+      primarySkill: "DevOps",
+      skills: [
+        { id: "s19", name: "CI/CD" },
+        { id: "s20", name: "Jenkins" },
+        { id: "s21", name: "GitLab" }
+      ],
+      timeAgo: "2 days ago",
+      type: "incoming"
+    },
+    {
+      id: "8",
+      name: "Michael Chen",
+      location: "San Francisco, USA",
+      primarySkill: "Blockchain",
+      skills: [
+        { id: "s22", name: "Solidity" },
+        { id: "s23", name: "Web3.js" },
+        { id: "s24", name: "Ethereum" }
+      ],
+      timeAgo: "3 days ago",
+      type: "outgoing"
+    }
+  ]);
+
+  // All available skills for filtering
+  const allSkills: Skill[] = [
+    { id: "s1", name: "React" },
+    { id: "s2", name: "JavaScript" },
+    { id: "s3", name: "Node.js" },
+    { id: "s4", name: "React Native" },
+    { id: "s5", name: "Flutter" },
+    { id: "s6", name: "Swift" },
+    { id: "s7", name: "Python" },
+    { id: "s8", name: "TensorFlow" },
+    { id: "s9", name: "Machine Learning" },
+    { id: "s10", name: "Figma" },
+    { id: "s11", name: "Adobe XD" },
+    { id: "s12", name: "Sketch" },
+    { id: "s13", name: "Java" },
+    { id: "s14", name: "Spring Boot" },
+    { id: "s15", name: "Microservices" },
+    { id: "s16", name: "AWS" },
+    { id: "s17", name: "Docker" },
+    { id: "s18", name: "Kubernetes" },
+    { id: "s19", name: "CI/CD" },
+    { id: "s20", name: "Jenkins" },
+    { id: "s21", name: "GitLab" },
+    { id: "s22", name: "Solidity" },
+    { id: "s23", name: "Web3.js" },
+    { id: "s24", name: "Ethereum" }
+  ];
+
+  // State for search and filters
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState("recommended");
+
+  // Handler for sending connection request
+  const handleConnect = (studentId: string) => {
+    // In a real app, this would make an API call
+    toast.success("Connection request sent!");
+    
+    // Remove student from recommended list
+    setRecommendedStudents(prev => 
+      prev.filter(student => student.id !== studentId)
+    );
+    
+    // Add to outgoing requests
+    const student = recommendedStudents.find(s => s.id === studentId);
+    if (student) {
+      const outgoingRequest = {
+        ...student,
+        type: "outgoing" as const
+      };
+      setPendingRequests(prev => [...prev, outgoingRequest]);
+    }
+  };
+
+  // Handler for accepting connection request
+  const handleAccept = (requestId: string) => {
+    toast.success("Connection accepted!");
+    setPendingRequests(prev => 
+      prev.filter(request => request.id !== requestId)
+    );
+  };
+
+  // Handler for declining connection request
+  const handleDecline = (requestId: string) => {
+    toast.info("Connection declined");
+    setPendingRequests(prev => 
+      prev.filter(request => request.id !== requestId)
+    );
+  };
+
+  // Filter students based on search query and selected skills
+  const filteredStudents = recommendedStudents.filter(student => {
+    const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         student.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         student.primarySkill.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    const matchesSkills = selectedSkills.length === 0 || 
+                         student.skills.some(skill => selectedSkills.includes(skill.id));
+    
+    return matchesSearch && matchesSkills;
+  });
+
+  // Filter requests based on search query
+  const filteredRequests = pendingRequests.filter(request => {
+    return request.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+           request.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
+           request.primarySkill.toLowerCase().includes(searchQuery.toLowerCase());
+  });
+
+  // Toggle skill selection
+  const toggleSkill = (skillId: string) => {
+    setSelectedSkills(prev => 
+      prev.includes(skillId)
+        ? prev.filter(id => id !== skillId)
+        : [...prev, skillId]
+    );
+  };
+
+  // Clear all selected skills
+  const clearSkills = () => {
+    setSelectedSkills([]);
+  };
+
+  // Render student card
+  const renderStudentCard = (student: Student) => (
+    <div key={student.id} className="flex items-start gap-4 p-4 bg-card rounded-lg border">
+      <Avatar className="h-12 w-12">
+        <AvatarImage src={student.avatar} alt={student.name} />
+        <AvatarFallback>{student.name.split(' ').map(n => n[0]).join('')}</AvatarFallback>
+      </Avatar>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-start justify-between">
+          <div>
+            <h3 className="font-medium">{student.name}</h3>
+            <div className="flex items-center text-sm text-muted-foreground mt-1">
+              <MapPin className="w-3.5 h-3.5 mr-1" />
+              <span>{student.location}</span>
+            </div>
+          </div>
+          <div className="text-xs text-muted-foreground flex items-center">
+            <Clock className="w-3.5 h-3.5 mr-1" />
+            {student.timeAgo}
+          </div>
+        </div>
+        
+        <div className="mt-2">
+          <Badge variant="secondary" className="mr-2">{student.primarySkill}</Badge>
+          {student.skills.slice(0, 2).map(skill => (
+            <Badge key={skill.id} variant="outline" className="mr-2">{skill.name}</Badge>
+          ))}
+          {student.skills.length > 2 && (
+            <Badge variant="outline">+{student.skills.length - 2}</Badge>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <h1 className="text-2xl font-bold tracking-tight">Connect with Students</h1>
+        
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 sm:min-w-[300px]">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by name, location, skills..."
+              className="pl-9"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="flex gap-2">
+                <Filter className="h-4 w-4" />
+                <span className="hidden sm:inline-block">Filter Skills</span>
+                {selectedSkills.length > 0 && (
+                  <Badge variant="secondary" className="ml-1">
+                    {selectedSkills.length}
+                  </Badge>
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-[200px] max-h-[400px] overflow-y-auto">
+              {selectedSkills.length > 0 && (
+                <div className="flex items-center justify-between px-2 py-1.5">
+                  <span className="text-sm font-medium">Selected: {selectedSkills.length}</span>
+                  <Button variant="ghost" size="sm" className="h-8 px-2" onClick={clearSkills}>
+                    Clear all
+                  </Button>
+                </div>
+              )}
+              {allSkills.map(skill => (
+                <DropdownMenuCheckboxItem
+                  key={skill.id}
+                  checked={selectedSkills.includes(skill.id)}
+                  onCheckedChange={() => toggleSkill(skill.id)}
+                >
+                  {skill.name}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="recommended" className="flex gap-2">
+            <UserPlus className="h-4 w-4" />
+            Recommended
+            <Badge variant="secondary">{filteredStudents.length}</Badge>
+          </TabsTrigger>
+          <TabsTrigger value="pending" className="flex gap-2">
+            <Clock className="h-4 w-4" />
+            Pending
+            <Badge variant="secondary">{filteredRequests.length}</Badge>
+          </TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="recommended" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Recommended Students</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {filteredStudents.length > 0 ? (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {filteredStudents.map(student => (
+                    <div key={student.id} className="flex flex-col">
+                      {renderStudentCard(student)}
+                      <Button 
+                        className="mt-2 ml-auto" 
+                        size="sm"
+                        onClick={() => handleConnect(student.id)}
+                      >
+                        <UserPlus className="mr-2 h-4 w-4" />
+                        Connect
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-6">
+                  <p className="text-muted-foreground">No students match your criteria</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+        
+        <TabsContent value="pending" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Pending Requests</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {filteredRequests.length > 0 ? (
+                <div className="space-y-6">
+                  {filteredRequests.length > 0 && (
+                    <div>
+                      <h3 className="text-sm font-medium mb-3">Incoming Requests</h3>
+                      <div className="space-y-4">
+                        {filteredRequests
+                          .filter(request => request.type === "incoming")
+                          .map(request => (
+                            <div key={request.id} className="flex flex-col">
+                              {renderStudentCard(request)}
+                              <div className="flex justify-end gap-2 mt-2">
+                                <Button 
+                                  variant="outline" 
+                                  size="sm"
+                                  onClick={() => handleDecline(request.id)}
+                                >
+                                  <X className="mr-2 h-4 w-4" />
+                                  Decline
+                                </Button>
+                                <Button 
+                                  size="sm"
+                                  onClick={() => handleAccept(request.id)}
+                                >
+                                  <Check className="mr-2 h-4 w-4" />
+                                  Accept
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+                  
+                  {filteredRequests.filter(request => request.type === "outgoing").length > 0 && (
+                    <div>
+                      <h3 className="text-sm font-medium mb-3">Outgoing Requests</h3>
+                      <div className="space-y-4">
+                        {filteredRequests
+                          .filter(request => request.type === "outgoing")
+                          .map(request => (
+                            <div key={request.id} className="flex flex-col">
+                              {renderStudentCard(request)}
+                              <div className="flex justify-end gap-2 mt-2">
+                                <Button 
+                                  variant="outline" 
+                                  size="sm"
+                                  onClick={() => handleDecline(request.id)}
+                                >
+                                  <X className="mr-2 h-4 w-4" />
+                                  Cancel
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="text-center py-6">
+                  <p className="text-muted-foreground">No pending requests</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+};
+
+export default ConnectPage;
