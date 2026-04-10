@@ -3,6 +3,9 @@ const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 export const api = {
   get: async <T = any>(url: string): Promise<T> => request<T>(url, { method: 'GET' }),
   post: async <T = any>(url: string, body: any): Promise<T> => request<T>(url, { method: 'POST', body: JSON.stringify(body) }),
+  patch: async <T = any>(url: string, body: any): Promise<T> => request<T>(url, { method: 'PATCH', body: JSON.stringify(body) }),
+  put: async <T = any>(url: string, body: any): Promise<T> => request<T>(url, { method: 'PUT', body: JSON.stringify(body) }),
+  delete: async <T = any>(url: string): Promise<T> => request<T>(url, { method: 'DELETE' }),
 };
 
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
