@@ -164,9 +164,9 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
 
     const installations = await app.octokit.request("GET /app/installations");
 
-    if (installations.data.length > 0) {
-      // Pick the most recent installation or the first one
-      const installationId = installations.data[0].id.toString();
+    const firstInstallation = (installations.data as any[])[0];
+    if (firstInstallation && firstInstallation.id) {
+      const installationId = firstInstallation.id.toString();
 
       const updatedUser = await prisma.user.update({
         where: { id: userId },
