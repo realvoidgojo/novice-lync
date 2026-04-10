@@ -1,11 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import dns from 'node:dns';
 import apiRoutes from './routes.js';
-
-// Force DNS to prefer IPv4 over IPv6 to avoid ENETUNREACH errors on Render/Vercel
-dns.setDefaultResultOrder('ipv4first');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
