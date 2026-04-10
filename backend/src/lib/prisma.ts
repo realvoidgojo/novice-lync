@@ -13,7 +13,7 @@ const pool = new pg.Pool({
     connectionString,
     family: 4, // Force IPv4 to avoid ENETUNREACH errors on Render/Vercel
     ssl: { rejectUnauthorized: false }
-});
+} as any);
 
 const adapter = new PrismaPg(pool);
 
