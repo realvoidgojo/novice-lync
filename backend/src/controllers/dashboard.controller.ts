@@ -187,3 +187,56 @@ export const createProject = async (req: any, res: Response): Promise<void> => {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
+
+export const deleteProject = async (req: any, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const userId = req.user.id;
+
+    // Check if project exists and user has permission (is lead of the team associated with the project)
+    const project = await prisma.project.findUnique({
+      where: { id },
+      include: { team: true }
+    });
+
+    if (!project) {
+       res.status(404).json({ error: "Project not found" });
+       return;
+    }
+
+    // Only the team lead can delete the project
+    if (project.team.leadId !== userId) {
+      res.status(403).json({ error: "Only the team leader can delete this project" });
+      return;
+    }
+
+    const teamId = project.teamId;
+
+    // Delete the project
+    await prisma.project.delete({
+      where: { id }
+    });
+
+    // Check if the team has any other projects
+    const otherProjectsCount = await prisma.project.count({
+      where: { teamId }
+    });
+
+    // If no other projects, we can safely delete the team and its members
+    if (otherProjectsCount === 0) {
+      // Delete team members first
+      await prisma.teamMember.deleteMany({
+        where: { teamId }
+      });
+      // Then delete the team
+      await prisma.team.delete({
+        where: { id: teamId }
+      });
+    }
+
+    res.status(204).send();
+  } catch (error) {
+    console.error('Delete Project Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};

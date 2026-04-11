@@ -5,12 +5,22 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import ProjectProgressChart from "./ProjectProgressChart";
-import { Check, Clock, Github, Code, Plus, Search } from "lucide-react";
+import { Check, Clock, Github, Code, Plus, Search, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -21,6 +31,7 @@ const ProjectsPage = () => {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [projectToDelete, setProjectToDelete] = useState<string | null>(null);
   const [formData, setFormData] = useState({ title: "", description: "", repository: "", techStack: "" });
   
   const { data: dbProjects = [], isLoading } = useQuery({
@@ -62,6 +73,29 @@ const ProjectsPage = () => {
       toast.error(error.response?.data?.error || "Failed to create project");
     }
   });
+
+  const deleteProjectMutation = useMutation({
+    mutationFn: (projectId: string) => api.delete(`/dashboard/projects/${projectId}`),
+    onSuccess: () => {
+      toast.success("Project removed successfully!");
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Failed to remove project");
+    }
+  });
+
+  const handleDeleteProject = (e: React.MouseEvent, projectId: string) => {
+    e.stopPropagation();
+    setProjectToDelete(projectId);
+  };
+
+  const confirmDelete = () => {
+    if (projectToDelete) {
+      deleteProjectMutation.mutate(projectToDelete);
+      setProjectToDelete(null);
+    }
+  };
 
   const handleCreateProject = () => {
     if (!formData.title || !formData.description) {
@@ -171,10 +205,21 @@ const ProjectsPage = () => {
           >
             <CardHeader className="pb-2">
               <div className="flex justify-between items-start">
-                <Badge variant="outline" className={`${getStatusColor(project.status)} text-white`}>
-                  {project.status}
-                </Badge>
-                <Badge variant="secondary">{project.role}</Badge>
+                <div className="flex gap-2">
+                  <Badge variant="outline" className={`${getStatusColor(project.status)} text-white`}>
+                    {project.status}
+                  </Badge>
+                  <Badge variant="secondary">{project.role}</Badge>
+                </div>
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors"
+                  onClick={(e) => handleDeleteProject(e, project.id)}
+                  disabled={deleteProjectMutation.isPending}
+                >
+                  <Trash2 size={16} />
+                </Button>
               </div>
               <CardTitle className="mt-2">{project.name}</CardTitle>
               <CardDescription className="line-clamp-2">{project.description}</CardDescription>
@@ -216,6 +261,27 @@ const ProjectsPage = () => {
         <h2 className="text-xl font-semibold mb-4">Project Progress Overview</h2>
         <ProjectProgressChart />
       </div>
+
+      <AlertDialog open={!!projectToDelete} onOpenChange={(open) => !open && setProjectToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the project
+              and its associated team data.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteProjectMutation.isPending ? "Removing..." : "Remove Project"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

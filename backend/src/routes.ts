@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { matchProjects } from './controllers/match.controller.js';
 import { authMiddleware } from './middleware/auth.middleware.js';
 import { login, register, getMe } from './controllers/auth.controller.js';
-import { getStats, getActivity, getProjects, getEvents, getProjectById, updateProject, createProject } from './controllers/dashboard.controller.js';
+import { getStats, getActivity, getProjects, getEvents, getProjectById, updateProject, createProject, deleteProject } from './controllers/dashboard.controller.js';
 import { getRecommendedConnections, getPendingRequests } from './controllers/connection.controller.js';
 import { getMyCommunities, getExploreCommunities, joinCommunity } from './controllers/community.controller.js';
 import { getAchievements } from './controllers/achievement.controller.js';
@@ -23,6 +23,7 @@ router.get('/dashboard/projects', authMiddleware, getProjects);
 router.post('/dashboard/projects', authMiddleware, createProject);
 router.get('/dashboard/projects/:id', authMiddleware, getProjectById);
 router.patch('/dashboard/projects/:id', authMiddleware, updateProject);
+router.delete('/dashboard/projects/:id', authMiddleware, deleteProject);
 router.get('/dashboard/events', authMiddleware, getEvents);
 
 // New Student Persona Routes
