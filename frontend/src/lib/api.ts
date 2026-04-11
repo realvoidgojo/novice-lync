@@ -29,5 +29,9 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
     throw new Error(error.error || `HTTP Error ${response.status}`);
   }
 
+  if (response.status === 204) {
+    return {} as T;
+  }
+
   return response.json();
 }
