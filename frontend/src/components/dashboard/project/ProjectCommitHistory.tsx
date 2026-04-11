@@ -1,0 +1,250 @@
+import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { 
+  GitCommit, 
+  RefreshCw, 
+  Copy, 
+  Code2, 
+  ChevronDown, 
+  User as UserIcon, 
+  Clock, 
+  History,
+  CheckCircle2,
+  ExternalLink
+} from "lucide-react";
+import { toast } from "sonner";
+import { format, subDays } from "date-fns";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+interface ProjectCommitHistoryProps {
+  projectId: string;
+  repoUrl: string;
+}
+
+const ProjectCommitHistory = ({ repoUrl }: ProjectCommitHistoryProps) => {
+  const [selectedBranch, setSelectedBranch] = useState<string>("main");
+  const [selectedAuthor, setSelectedAuthor] = useState<string>("all");
+  const [timeRange, setTimeRange] = useState<string>("all");
+
+  // Fetch Branches
+  const { data: branches } = useQuery({
+    queryKey: ['repoBranches', repoUrl],
+    queryFn: () => api.get(`/github/branches?repoUrl=${repoUrl}`),
+    enabled: !!repoUrl,
+  });
+
+  // Fetch Collaborators
+  const { data: collaborators } = useQuery({
+    queryKey: ['repoCollaborators', repoUrl],
+    queryFn: () => api.get(`/github/collaborators?repoUrl=${repoUrl}`),
+    enabled: !!repoUrl,
+  });
+
+  const sinceDate = useMemo(() => {
+    if (timeRange === "all") return undefined;
+    const now = new Date();
+    if (timeRange === "7d") return subDays(now, 7).toISOString();
+    if (timeRange === "30d") return subDays(now, 30).toISOString();
+    return undefined;
+  }, [timeRange]);
+
+  // Fetch Commits with filters
+  const { data: commits, isLoading, refetch, isRefetching } = useQuery({
+    queryKey: ['projectCommits', repoUrl, selectedBranch, selectedAuthor, timeRange],
+    queryFn: () => {
+      const params = new URLSearchParams({ repoUrl });
+      if (selectedBranch && selectedBranch !== "all") params.append("branch", selectedBranch);
+      if (selectedAuthor && selectedAuthor !== "all") params.append("author", selectedAuthor);
+      if (sinceDate) params.append("since", sinceDate);
+      return api.get(`/github/commits?${params.toString()}`);
+    },
+    enabled: !!repoUrl,
+  });
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast.success("Commit hash copied!");
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex justify-center p-12">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  // Group commits by date
+  const groupedCommits = commits?.reduce((acc: any, commit: any) => {
+    const date = format(new Date(commit.date), 'MMMM d, yyyy');
+    if (!acc[date]) acc[date] = [];
+    acc[date].push(commit);
+    return acc;
+  }, {});
+
+  return (
+    <div className="space-y-6 max-w-6xl mx-auto">
+      {/* Header / Filter Bar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card/30 p-4 rounded-xl border border-muted/50 shadow-sm backdrop-blur-sm">
+        <div className="flex items-center gap-3">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="h-9 px-3 gap-2 bg-background/50 border-muted">
+                <History size={14} className="text-muted-foreground" />
+                <span className="font-semibold text-xs">{selectedBranch || "main"}</span>
+                <ChevronDown size={14} className="text-muted-foreground" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-[200px]">
+              <DropdownMenuLabel className="text-xs">Switch Branch</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {branches?.map((branch: string) => (
+                <DropdownMenuItem key={branch} onClick={() => setSelectedBranch(branch)} className="text-xs">
+                  <GitCommit size={14} className="mr-2" />
+                  {branch}
+                </DropdownMenuItem>
+              ))}
+              {!branches && <div className="p-4 text-center text-[10px] text-muted-foreground">Loading branches...</div>}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <div className="h-4 w-[1px] bg-muted mx-1 hidden md:block" />
+          
+          <p className="text-[11px] font-medium text-muted-foreground hidden lg:block uppercase tracking-wider">
+            {commits?.length || 0} commits
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <Select value={selectedAuthor} onValueChange={setSelectedAuthor}>
+            <SelectTrigger className="h-9 w-[140px] bg-background/50 text-xs border-muted">
+              <UserIcon size={14} className="mr-2 text-muted-foreground" />
+              <SelectValue placeholder="All users" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all" className="text-xs">All users</SelectItem>
+              {collaborators?.map((c: any) => (
+                <SelectItem key={c.login} value={c.login} className="text-xs">{c.login}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={timeRange} onValueChange={setTimeRange}>
+            <SelectTrigger className="h-9 w-[130px] bg-background/50 text-xs border-muted">
+              <Clock size={14} className="mr-2 text-muted-foreground" />
+              <SelectValue placeholder="All time" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all" className="text-xs">All time</SelectItem>
+              <SelectItem value="7d" className="text-xs">Last 7 days</SelectItem>
+              <SelectItem value="30d" className="text-xs">Last 30 days</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Button variant="ghost" size="icon" onClick={() => refetch()} disabled={isRefetching} className="h-9 w-9">
+            <RefreshCw size={14} className={isRefetching ? "animate-spin" : ""} />
+          </Button>
+        </div>
+      </div>
+
+      {/* Commit List Container */}
+      <div className="border border-muted/50 rounded-xl overflow-hidden bg-background/40 shadow-xl">
+        {groupedCommits && Object.entries(groupedCommits).map(([date, dateCommits]: [string, any]) => (
+          <div key={date}>
+            <div className="bg-muted/30 px-6 py-3 border-b border-muted/50">
+              <div className="flex items-center gap-2 text-[10px] font-bold text-muted-foreground uppercase tracking-[0.1em]">
+                <GitCommit size={12} className="text-primary/70" />
+                Commits on {date}
+              </div>
+            </div>
+            
+            <div className="divide-y divide-muted/30">
+              {dateCommits.map((commit: any) => (
+                <div key={commit.sha} className="p-4 px-6 hover:bg-primary/[0.03] transition-all group flex items-start justify-between gap-4">
+                  <div className="flex gap-4">
+                    <Avatar className="h-8 w-8 mt-1 border border-muted shadow-sm ring-1 ring-background">
+                      <AvatarImage src={commit.author.avatar} />
+                      <AvatarFallback className="bg-muted text-[10px] font-bold">{commit.author.login[0]}</AvatarFallback>
+                    </Avatar>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                         <h4 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors cursor-pointer line-clamp-1">
+                           {commit.message}
+                         </h4>
+                         <div className="flex items-center gap-1 text-[10px] items-center text-green-500 bg-green-500/10 border border-green-500/20 px-2 py-0.5 rounded-full font-bold">
+                           <CheckCircle2 size={10} />
+                           <span>1/1</span>
+                         </div>
+                      </div>
+                      <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                        <span className="font-bold text-foreground/80 hover:text-primary transition-colors cursor-pointer">{commit.author.login}</span>
+                        <span className="opacity-60 font-medium">committed on {format(new Date(commit.date), 'MMM d, yyyy')}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0 opacity-80 group-hover:opacity-100 transition-opacity">
+                    <div className="flex items-center gap-1 bg-muted/50 hover:bg-muted/80 transition-colors px-2 py-1 rounded-md font-mono text-[11px] border border-muted/50">
+                       <span className="text-muted-foreground tracking-tight">{commit.sha.substring(0, 7)}</span>
+                       <Button variant="ghost" size="icon" className="h-4 w-4 hover:bg-background/80" onClick={() => copyToClipboard(commit.sha)}>
+                         <Copy size={10} />
+                       </Button>
+                    </div>
+                    <Button variant="outline" size="icon" className="h-8 w-8 bg-background/50 border-muted group-hover:bg-primary/10 group-hover:border-primary/30 transition-all" asChild>
+                      <a href={commit.url} target="_blank" rel="noreferrer" title="View files">
+                        <Code2 size={14} />
+                      </a>
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
+                      <a href={commit.url} target="_blank" rel="noreferrer" title="View on GitHub">
+                        <ExternalLink size={14} />
+                      </a>
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+
+        {(!commits || commits.length === 0) && (
+          <div className="py-32 flex flex-col items-center justify-center text-center px-4">
+            <div className="bg-primary/5 p-6 rounded-full mb-6 ring-1 ring-primary/20">
+               <History size={48} className="text-primary/40" />
+            </div>
+            <h3 className="text-xl font-bold tracking-tight">Empty selection</h3>
+            <p className="text-muted-foreground max-w-xs mt-3 text-sm leading-relaxed">
+               No commits matched the filters. Try switching branches or expanding the time range.
+            </p>
+            <Button variant="outline" className="mt-8 px-8 h-10 rounded-full border-muted hover:bg-muted/50" onClick={() => {
+              setSelectedBranch("main");
+              setSelectedAuthor("all");
+              setTimeRange("all");
+            }}>
+               Reset All Filters
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default ProjectCommitHistory;

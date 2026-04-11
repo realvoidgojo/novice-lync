@@ -22,11 +22,13 @@ import {
   ArrowLeft,
   Link2,
   Star,
-  MessageSquare
+  MessageSquare,
+  GitCommit
 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import ProjectCommunication from "./project/ProjectCommunication";
 import ProjectGitHubInsights from "./project/ProjectGitHubInsights";
+import ProjectCommitHistory from "./project/ProjectCommitHistory";
 import { useAuth } from "@/contexts/AuthContext";
 
 import { useQuery } from '@tanstack/react-query';
@@ -196,6 +198,10 @@ const ProjectDashboard = () => {
           <TabsTrigger value="github" className="flex items-center gap-1">
             <Github size={14} />
             <span>GitHub</span>
+          </TabsTrigger>
+          <TabsTrigger value="commits" className="flex items-center gap-1">
+            <GitCommit size={14} />
+            <span>Commits</span>
           </TabsTrigger>
         </TabsList>
         
@@ -599,6 +605,13 @@ const ProjectDashboard = () => {
             projectId={project.id as string} 
             projectRepository={project.repository} 
             isGithubAppConnected={!!user?.githubInstallationId} 
+          />
+        </TabsContent>
+        
+        <TabsContent value="commits" className="space-y-6">
+          <ProjectCommitHistory 
+            projectId={project.id as string} 
+            repoUrl={project.repository} 
           />
         </TabsContent>
       </Tabs>

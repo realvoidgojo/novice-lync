@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import ProjectProgressChart from "./ProjectProgressChart";
-import { Check, Clock, Github, Code, Plus, Search, Trash2 } from "lucide-react";
+import { Check, Clock, Github, Code, Plus, Search, Trash2, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -81,9 +81,28 @@ const ProjectsPage = () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.error || "Failed to remove project");
+      toast.error(error.message || "Failed to remove project");
     }
   });
+
+  const testConnectionMutation = useMutation({
+    mutationFn: (repoUrl: string) => api.get(`/github/insights?repoUrl=${repoUrl}`),
+    onSuccess: () => {
+      toast.success("GitHub repository connection verified!");
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to verify repository connection");
+    }
+  });
+
+  const handleTestConnection = (e: React.MouseEvent, repoUrl?: string) => {
+    e.stopPropagation();
+    if (!repoUrl || repoUrl === "#") {
+      toast.error("No repository linked to this project");
+      return;
+    }
+    testConnectionMutation.mutate(repoUrl);
+  };
 
   const handleDeleteProject = (e: React.MouseEvent, projectId: string) => {
     e.stopPropagation();
@@ -211,15 +230,28 @@ const ProjectsPage = () => {
                   </Badge>
                   <Badge variant="secondary">{project.role}</Badge>
                 </div>
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors"
-                  onClick={(e) => handleDeleteProject(e, project.id)}
-                  disabled={deleteProjectMutation.isPending}
-                >
-                  <Trash2 size={16} />
-                </Button>
+                <div className="flex gap-1">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors"
+                    onClick={(e) => handleTestConnection(e, project.github)}
+                    disabled={testConnectionMutation.isPending}
+                    title="Test Connection"
+                  >
+                    <RefreshCw size={14} className={testConnectionMutation.isPending ? "animate-spin" : ""} />
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors"
+                    onClick={(e) => handleDeleteProject(e, project.id)}
+                    disabled={deleteProjectMutation.isPending}
+                    title="Remove Project"
+                  >
+                    <Trash2 size={16} />
+                  </Button>
+                </div>
               </div>
               <CardTitle className="mt-2">{project.name}</CardTitle>
               <CardDescription className="line-clamp-2">{project.description}</CardDescription>

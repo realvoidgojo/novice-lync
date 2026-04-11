@@ -148,3 +148,70 @@ export async function getRepoInsights(installationId: string, owner: string, rep
     throw new Error(error.message || "Failed to fetch repository insights");
   }
 }
+
+export async function getRepoCommits(
+  installationId: string, 
+  owner: string, 
+  repo: string, 
+  filters: { sha?: string, author?: string, since?: string, until?: string } = {}, 
+  perPage = 30
+) {
+  const githubApp = getGithubApp();
+  const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
+
+  try {
+    const commits = await octokit.rest.repos.listCommits({
+      owner,
+      repo,
+      sha: filters.sha,
+      author: filters.author,
+      since: filters.since,
+      until: filters.until,
+      per_page: perPage,
+    });
+
+    return commits.data.map((c: any) => ({
+      sha: c.sha,
+      message: c.commit.message,
+      author: {
+        name: c.commit.author?.name,
+        avatar: c.author?.avatar_url,
+        login: c.author?.login || c.commit.author?.name,
+      },
+      date: c.commit.author?.date,
+      url: c.html_url,
+    }));
+  } catch (error: any) {
+    console.error("GITHUB COMMITS ERROR:", error.message);
+    throw new Error(error.message || "Failed to fetch commit history");
+  }
+}
+
+export async function getRepoBranches(installationId: string, owner: string, repo: string) {
+  const githubApp = getGithubApp();
+  const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
+
+  try {
+    const branches = await octokit.rest.repos.listBranches({ owner, repo });
+    return branches.data.map((b: any) => b.name);
+  } catch (error: any) {
+    console.error("GITHUB BRANCHES ERROR:", error.message);
+    throw new Error(error.message || "Failed to fetch branches");
+  }
+}
+
+export async function getRepoCollaborators(installationId: string, owner: string, repo: string) {
+  const githubApp = getGithubApp();
+  const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
+
+  try {
+    const contributors = await octokit.rest.repos.listContributors({ owner, repo });
+    return contributors.data.map((c: any) => ({
+      login: c.login,
+      avatar: c.avatar_url,
+    }));
+  } catch (error: any) {
+    console.error("GITHUB COLLABORATORS ERROR:", error.message);
+    throw new Error(error.message || "Failed to fetch collaborators");
+  }
+}
