@@ -8,14 +8,14 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { 
-  Palette, 
-  BellRing, 
-  UserRoundCog, 
-  Shield, 
+import {
+  Palette,
+  BellRing,
+  UserRoundCog,
+  Shield,
   Globe,
   Settings,
-  HardDrive, 
+  HardDrive,
   GraduationCap,
   MessageSquareQuote,
   BadgeAlert,
@@ -26,6 +26,26 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useLocation, useNavigate } from "react-router-dom";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { CheckCircle2, XCircle, ExternalLink, RefreshCw, Search } from "lucide-react";
 
 const SettingsPage = () => {
   const { user, login } = useAuth();
@@ -34,7 +54,7 @@ const SettingsPage = () => {
   const [major, setMajor] = useState(user?.primarySkill || "Computer Science");
   const [university, setUniversity] = useState(user?.location || "University");
   const [bio, setBio] = useState("");
-  
+
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [dataPreferences, setDataPreferences] = useState({
@@ -47,6 +67,9 @@ const SettingsPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [githubConnected, setGithubConnected] = useState(!!user?.githubInstallationId);
+  const [githubUsername, setGithubUsername] = useState(user?.githubUsername || "");
+  const [manualUsernameInput, setManualUsernameInput] = useState("");
+  const [isManualSyncOpen, setIsManualSyncOpen] = useState(false);
 
   // Keep githubConnected in sync with user context (e.g. if uninstalled from GitHub repo and user switches tabs back causing a React Query refetch)
   React.useEffect(() => {
@@ -58,7 +81,7 @@ const SettingsPage = () => {
     const isGithubConnected = params.get("github_connected");
     const installationId = params.get("installation_id");
     const githubError = params.get("github_error");
-    
+
     if (isGithubConnected === "true" && installationId) {
       // Save installation ID to database
       api.post("/github/installation", { installationId })
@@ -89,38 +112,66 @@ const SettingsPage = () => {
     updateProfileMutation.mutate({
       name,
       primarySkill: major,
-      location: university
+      location: university,
+      githubUsername,
+      bio
     });
   };
-  
+
   const handleSaveNotifications = () => {
     toast.success("Notification preferences updated");
   };
-  
+
   const handleSavePrivacy = () => {
     toast.success("Privacy settings updated");
   };
+
+  const [isDisconnectDialogOpen, setIsDisconnectDialogOpen] = useState(false);
 
   const handleDisconnectGithub = async () => {
     try {
       await api.delete("/github/installation");
       toast.success("GitHub disconnected successfully");
       setGithubConnected(false);
+      setIsDisconnectDialogOpen(false);
       // Invalidate the auth query so the context updates
-      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+      queryClient.invalidateQueries({ queryKey: Array.from(['auth', 'me']) });
     } catch (error) {
       toast.error("Failed to disconnect GitHub");
     }
   };
 
-  const handleSyncGithub = async () => {
+  const handleSyncGithub = async (manualUsername?: string) => {
     try {
-      await api.get("/github/sync");
-      toast.success("GitHub App synced successfully!");
+      const url = manualUsername
+        ? `/github/sync?username=${encodeURIComponent(manualUsername)}`
+        : "/github/sync";
+
+      const response = await api.get(url);
+
+      if (response.success === false) {
+        toast.error(response.message);
+        setGithubConnected(false);
+        queryClient.invalidateQueries({ queryKey: Array.from(['auth', 'me']) });
+        return;
+      }
+
+      toast.success(response.message || "GitHub App connection verified and synced!");
       setGithubConnected(true);
-      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+      if (manualUsername) {
+        setGithubUsername(manualUsername);
+        setIsManualSyncOpen(false);
+      }
+      queryClient.invalidateQueries({ queryKey: Array.from(['auth', 'me']) });
     } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to sync GitHub App");
+      const message = error.response?.data?.message || "Failed to sync GitHub App";
+      toast.error(message);
+      // If the backend says no installation found or it was uninstalled (404), 
+      // the backend has cleared the DB already. We refresh local state.
+      if (error.response?.status === 404) {
+        setGithubConnected(false);
+        queryClient.invalidateQueries({ queryKey: Array.from(['auth', 'me']) });
+      }
     }
   };
 
@@ -130,13 +181,13 @@ const SettingsPage = () => {
         <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
         <GraduationCap size={28} className="text-primary" />
       </div>
-      
+
       <p className="text-muted-foreground">
         Manage your account settings and preferences.
       </p>
-      
+
       <Separator className="my-6" />
-      
+
       <Tabs defaultValue="account" className="w-full">
         <TabsList className="grid grid-cols-5 w-full max-w-3xl mb-8">
           <TabsTrigger value="account" className="flex items-center gap-2">
@@ -164,7 +215,7 @@ const SettingsPage = () => {
             <span className="hidden sm:inline">Advanced</span>
           </TabsTrigger>
         </TabsList>
-        
+
         <TabsContent value="account" className="space-y-4">
           <Card>
             <CardHeader>
@@ -184,15 +235,15 @@ const SettingsPage = () => {
                   <Input id="email" type="email" value={email} disabled />
                 </div>
                 <div className="space-y-2">
+                  <Label htmlFor="github-username">GitHub Username</Label>
+                  <Input id="github-username" value={githubUsername} onChange={(e) => setGithubUsername(e.target.value)} placeholder="e.g. realvoidgojo" />
+                </div>
+                <div className="space-y-2">
                   <Label htmlFor="major">Major</Label>
                   <Input id="major" value={major} onChange={(e) => setMajor(e.target.value)} />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="university">University</Label>
-                  <Input id="university" value={university} onChange={(e) => setUniversity(e.target.value)} />
-                </div>
               </div>
-              
+
               <div className="space-y-2">
                 <Label htmlFor="bio">Bio</Label>
                 <Input id="bio" value={bio} onChange={(e) => setBio(e.target.value)} />
@@ -202,7 +253,7 @@ const SettingsPage = () => {
               <Button onClick={handleSaveProfile}>Save Changes</Button>
             </CardFooter>
           </Card>
-          
+
           <Card>
             <CardHeader>
               <CardTitle>Account Security</CardTitle>
@@ -232,7 +283,7 @@ const SettingsPage = () => {
             </CardFooter>
           </Card>
         </TabsContent>
-        
+
         <TabsContent value="appearance" className="space-y-4">
           <Card>
             <CardHeader>
@@ -243,9 +294,9 @@ const SettingsPage = () => {
             </CardHeader>
             <CardContent className="space-y-6">
               <ThemeSelector />
-              
+
               <Separator className="my-4" />
-              
+
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
@@ -256,7 +307,7 @@ const SettingsPage = () => {
                   </div>
                   <Switch id="dense-mode" />
                 </div>
-                
+
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <Label htmlFor="animations">Interface Animations</Label>
@@ -266,7 +317,7 @@ const SettingsPage = () => {
                   </div>
                   <Switch id="animations" defaultChecked />
                 </div>
-                
+
                 <div className="space-y-2">
                   <Label htmlFor="font-size">Font Size</Label>
                   <Select defaultValue="medium">
@@ -289,7 +340,7 @@ const SettingsPage = () => {
             </CardFooter>
           </Card>
         </TabsContent>
-        
+
         <TabsContent value="notifications" className="space-y-4">
           <Card>
             <CardHeader>
@@ -306,19 +357,19 @@ const SettingsPage = () => {
                     Enable or disable all notifications
                   </p>
                 </div>
-                <Switch 
-                  id="notifications-enabled" 
-                  checked={notificationsEnabled} 
-                  onCheckedChange={setNotificationsEnabled} 
-                  defaultChecked 
+                <Switch
+                  id="notifications-enabled"
+                  checked={notificationsEnabled}
+                  onCheckedChange={setNotificationsEnabled}
+                  defaultChecked
                 />
               </div>
-              
+
               <Separator className="my-4" />
-              
+
               <div className="space-y-4">
                 <h3 className="text-lg font-medium">Notification Channels</h3>
-                
+
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <Label htmlFor="email-notifications">Email Notifications</Label>
@@ -326,15 +377,15 @@ const SettingsPage = () => {
                       Receive notifications via email
                     </p>
                   </div>
-                  <Switch 
-                    id="email-notifications" 
-                    checked={emailNotifications} 
+                  <Switch
+                    id="email-notifications"
+                    checked={emailNotifications}
                     onCheckedChange={setEmailNotifications}
                     disabled={!notificationsEnabled}
                     defaultChecked
                   />
                 </div>
-                
+
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <Label htmlFor="browser-notifications">Browser Notifications</Label>
@@ -342,19 +393,19 @@ const SettingsPage = () => {
                       Receive push notifications in your browser
                     </p>
                   </div>
-                  <Switch 
+                  <Switch
                     id="browser-notifications"
                     disabled={!notificationsEnabled}
                     defaultChecked
                   />
                 </div>
               </div>
-              
+
               <Separator className="my-4" />
-              
+
               <div className="space-y-4">
                 <h3 className="text-lg font-medium">Notification Types</h3>
-                
+
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -363,7 +414,7 @@ const SettingsPage = () => {
                     </div>
                     <Switch id="team-messages" disabled={!notificationsEnabled} defaultChecked />
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <BadgeAlert size={18} />
@@ -371,7 +422,7 @@ const SettingsPage = () => {
                     </div>
                     <Switch id="project-updates" disabled={!notificationsEnabled} defaultChecked />
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <GraduationCap size={18} />
@@ -387,7 +438,7 @@ const SettingsPage = () => {
             </CardFooter>
           </Card>
         </TabsContent>
-        
+
         <TabsContent value="privacy" className="space-y-4">
           <Card>
             <CardHeader>
@@ -405,13 +456,13 @@ const SettingsPage = () => {
                       Allow others to see your activity and project contributions
                     </p>
                   </div>
-                  <Switch 
-                    id="share-activity" 
+                  <Switch
+                    id="share-activity"
                     checked={dataPreferences.shareActivity}
-                    onCheckedChange={(checked) => setDataPreferences({...dataPreferences, shareActivity: checked})}
+                    onCheckedChange={(checked) => setDataPreferences({ ...dataPreferences, shareActivity: checked })}
                   />
                 </div>
-                
+
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <Label htmlFor="share-profile">Profile Visibility</Label>
@@ -419,13 +470,13 @@ const SettingsPage = () => {
                       Make your profile discoverable to other students
                     </p>
                   </div>
-                  <Switch 
-                    id="share-profile" 
+                  <Switch
+                    id="share-profile"
                     checked={dataPreferences.shareProfile}
-                    onCheckedChange={(checked) => setDataPreferences({...dataPreferences, shareProfile: checked})}
+                    onCheckedChange={(checked) => setDataPreferences({ ...dataPreferences, shareProfile: checked })}
                   />
                 </div>
-                
+
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <Label htmlFor="allow-analytics">Analytics and Improvements</Label>
@@ -433,22 +484,22 @@ const SettingsPage = () => {
                       Help improve the platform by sharing usage data
                     </p>
                   </div>
-                  <Switch 
-                    id="allow-analytics" 
+                  <Switch
+                    id="allow-analytics"
                     checked={dataPreferences.allowAnalytics}
-                    onCheckedChange={(checked) => setDataPreferences({...dataPreferences, allowAnalytics: checked})}
+                    onCheckedChange={(checked) => setDataPreferences({ ...dataPreferences, allowAnalytics: checked })}
                   />
                 </div>
               </div>
-              
+
               <Separator className="my-4" />
-              
+
               <div className="space-y-2">
                 <h3 className="text-lg font-medium">Data Management</h3>
                 <p className="text-sm text-muted-foreground mb-4">
                   Control your personal data stored on the platform
                 </p>
-                
+
                 <div className="flex flex-col sm:flex-row gap-2">
                   <Button variant="outline" className="flex items-center gap-2">
                     <HardDrive size={16} />
@@ -465,60 +516,157 @@ const SettingsPage = () => {
               <Button onClick={handleSavePrivacy}>Save Privacy Settings</Button>
             </CardFooter>
           </Card>
-         </TabsContent>
-        
+        </TabsContent>
+
         <TabsContent value="integrations" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Connected Applications</CardTitle>
-              <CardDescription>
-                Connect external applications to enhance your Novice Lync experience.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between p-4 border rounded-lg">
-                <div className="flex items-center gap-4">
-                  <div className="bg-muted p-2 rounded-full">
-                    <Github size={32} />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-lg">GitHub</h3>
-                    <p className="text-sm text-muted-foreground">
-                      {githubConnected 
-                        ? "Your account is connected. We can pull insights from your repositories." 
-                        : "Connect your GitHub to verify your projects and get an Integrity Score."}
-                    </p>
-                  </div>
+          <Card className="border-none shadow-2xl bg-gradient-to-br from-card/80 to-card/30 backdrop-blur-xl overflow-hidden relative">
+            <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
+              <Github size={120} />
+            </div>
+
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between">
+                <div className="space-y-1">
+                  <CardTitle className="text-xl flex items-center gap-2">
+                    <Github className="text-primary" />
+                    GitHub Integration
+                  </CardTitle>
+                  <CardDescription>
+                    Connect your GitHub account to sync project metrics and activity.
+                  </CardDescription>
                 </div>
-                <div>
-                  {githubConnected ? (
-                    <div className="flex items-center gap-2">
-                       <Button variant="outline" className="text-green-500 border-green-500 cursor-default hover:bg-transparent">
-                        Connected
-                      </Button>
-                      <Button variant="destructive" onClick={handleDisconnectGithub}>
-                        Disconnect
-                      </Button>
+                {githubConnected ? (
+                  <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20 px-3 py-1 gap-1.5 animate-pulse-slow">
+                    <CheckCircle2 size={12} />
+                    Active
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="bg-muted text-muted-foreground border-muted-foreground/20 px-3 py-1 gap-1.5">
+                    <XCircle size={12} />
+                    Not Connected
+                  </Badge>
+                )}
+              </div>
+            </CardHeader>
+
+            <CardContent className="pt-6">
+              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 p-6 rounded-2xl border border-muted/30 bg-background/40 backdrop-blur-md">
+                <div className="space-y-3 max-w-lg">
+                  <div className="flex items-center gap-3">
+                    <div className="bg-primary/10 p-2.5 rounded-xl border border-primary/20">
+                      <Github size={32} className="text-primary" />
                     </div>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                       <Button variant="outline" onClick={handleSyncGithub}>
-                        Verify Connection
+                    <div>
+                      <h3 className="font-bold text-lg leading-none">Novice Lync Project Validator</h3>
+                      <p className="text-xs text-muted-foreground mt-1">Official GitHub App Integration</p>
+                    </div>
+                  </div>
+
+                  <p className="text-sm text-foreground/80 leading-relaxed">
+                    {githubConnected
+                      ? "Your account is fully synced. We are fetching your commits, branches, and repository activity to track your progress."
+                      : "Authorize our GitHub App to automatically verify your project work and calculate your Integrity Score."}
+                  </p>
+
+                  {githubConnected && (
+                    <div className="flex flex-col gap-2 p-3 rounded-lg bg-primary/5 border border-primary/10">
+                      <p className="text-[10px] text-primary/80 font-semibold uppercase tracking-wider">Security Notice</p>
+                      <p className="text-[11px] text-muted-foreground leading-snug italic">
+                        Disconnecting here only removes local access. To fully revoke all permissions, visit your <a href="https://github.com/settings/installations" target="_blank" rel="noreferrer" className="underline hover:text-primary transition-colors inline-flex items-center gap-0.5">GitHub account settings <ExternalLink size={10} /></a>.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-3 w-full md:w-auto shrink-0">
+                  {githubConnected ? (
+                    <>
+                      <Button variant="outline" onClick={() => handleSyncGithub()} className="h-11 px-6 gap-2 border-muted hover:bg-muted/50 transition-all font-semibold">
+                        <RefreshCw size={16} />
+                        Verify & Sync
                       </Button>
+
+                      <AlertDialog open={isDisconnectDialogOpen} onOpenChange={setIsDisconnectDialogOpen}>
+                        <Button variant="destructive" className="h-11 px-6 shadow-lg shadow-destructive/20 font-semibold" onClick={() => setIsDisconnectDialogOpen(true)}>
+                          Disconnect Account
+                        </Button>
+                        <AlertDialogContent className="max-w-md">
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Disconnect GitHub?</AlertDialogTitle>
+                            <AlertDialogDescription className="space-y-3">
+                              <p>This will remove the link between Novice Lync and your GitHub account. <strong>Your project metrics and commit history will no longer be synced.</strong></p>
+                              <p className="text-xs italic bg-muted p-2 rounded border">Note: This does not uninstall the app on GitHub. You must do that manually in your GitHub settings if you want to fully revoke access.</p>
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel className="h-10 px-6">Cancel</AlertDialogCancel>
+                            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90 h-10 px-6 shadow-lg shadow-destructive/20 font-semibold" onClick={handleDisconnectGithub}>
+                              Yes, Disconnect
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </>
+                  ) : (
+                    <>
                       <Button onClick={() => {
-                        // Redirect to the GitHub App installation page in a new tab
-                        window.open("https://github.com/apps/novice-lync-project-validator/installations/new", "_blank"); 
-                      }}>
+                        window.open("https://github.com/apps/novice-lync-project-validator/installations/new", "_blank");
+                      }} className="h-12 px-8 shadow-xl shadow-primary/30 font-bold bg-primary hover:bg-primary/90 text-white rounded-xl transition-all hover:scale-105 active:scale-95">
                         Connect GitHub
                       </Button>
-                    </div>
+
+                      <Dialog open={isManualSyncOpen} onOpenChange={setIsManualSyncOpen}>
+                        <Button variant="ghost" className="h-10 text-xs text-muted-foreground hover:text-primary flex items-center gap-2" onClick={() => {
+                          setManualUsernameInput(githubUsername);
+                          setIsManualSyncOpen(true);
+                        }}>
+                          <RefreshCw size={14} />
+                          Check for existing installation
+                        </Button>
+                        <DialogContent>
+                          <DialogHeader>
+                            <DialogTitle>Find Existing Installation</DialogTitle>
+                            <DialogDescription>
+                              Enter your GitHub username to manually find and link your installation.
+                            </DialogDescription>
+                          </DialogHeader>
+                          <div className="py-4 space-y-4">
+                            <div className="space-y-2">
+                              <Label htmlFor="manual-github-username">GitHub Username</Label>
+                              <div className="relative">
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">@</span>
+                                <Input
+                                  id="manual-github-username"
+                                  placeholder="e.g. realvoidgojo"
+                                  value={manualUsernameInput}
+                                  onChange={(e) => setManualUsernameInput(e.target.value)}
+                                  className="pl-8"
+                                />
+                              </div>
+                            </div>
+                            <div className="bg-muted p-3 rounded-lg flex gap-3 items-start">
+                              <Search size={16} className="text-primary mt-0.5 shrink-0" />
+                              <p className="text-xs text-muted-foreground leading-relaxed">
+                                We will scan for the **Novice Lync Project Validator** app installed on this account.
+                              </p>
+                            </div>
+                          </div>
+                          <DialogFooter>
+                            <Button variant="outline" onClick={() => setIsManualSyncOpen(false)}>Cancel</Button>
+                            <Button onClick={() => handleSyncGithub(manualUsernameInput)} disabled={!manualUsernameInput}>
+                              Link Account
+                            </Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+                    </>
                   )}
                 </div>
               </div>
             </CardContent>
           </Card>
         </TabsContent>
-        
+
         <TabsContent value="advanced" className="space-y-4">
           <Card>
             <CardHeader>
@@ -543,7 +691,7 @@ const SettingsPage = () => {
                   </SelectContent>
                 </Select>
               </div>
-              
+
               <div className="space-y-2">
                 <Label htmlFor="timezone">Timezone</Label>
                 <Select defaultValue="utc-5">
@@ -561,9 +709,9 @@ const SettingsPage = () => {
                   </SelectContent>
                 </Select>
               </div>
-              
+
               <Separator className="my-4" />
-              
+
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
@@ -574,7 +722,7 @@ const SettingsPage = () => {
                   </div>
                   <Switch id="beta-features" />
                 </div>
-                
+
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <Label htmlFor="keyboard-shortcuts">Keyboard Shortcuts</Label>
@@ -584,7 +732,7 @@ const SettingsPage = () => {
                   </div>
                   <Switch id="keyboard-shortcuts" defaultChecked />
                 </div>
-                
+
                 <div className="space-y-2">
                   <Label htmlFor="session-timeout">Session Timeout</Label>
                   <Select defaultValue="60">

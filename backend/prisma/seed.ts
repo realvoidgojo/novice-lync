@@ -74,6 +74,20 @@ async function main() {
     }
   });
 
+  const peer3 = await prisma.user.create({
+    data: {
+      email: 'manoj@university.edu',
+      password: defaultPassword,
+      name: 'Manoj Kumar',
+      role: Role.STUDENT,
+      avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Manoj',
+      location: 'Hyderabad, India',
+      primarySkill: 'Full Stack Development',
+      skills: ['Vue.js', 'PostgreSQL', 'Docker'],
+      githubUsername: 'manojkumar'
+    }
+  });
+
   const institution = await prisma.user.create({
     data: {
       email: 'admin@university.edu',
@@ -149,7 +163,8 @@ async function main() {
       members: {
         create: [
           { userId: student.id },
-          { userId: peer1.id }
+          { userId: peer1.id },
+          { userId: peer3.id }
         ]
       }
     }
@@ -211,6 +226,7 @@ async function main() {
   });
 
   console.log('Database seeding completed. Use email: student@university.edu | password: password123');
+  console.log('Added test user Manoj: manoj@university.edu | password: password123');
 }
 
 main()

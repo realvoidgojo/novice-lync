@@ -85,23 +85,24 @@ const ProjectsPage = () => {
     }
   });
 
-  const testConnectionMutation = useMutation({
+  const verifyConnectionMutation = useMutation({
     mutationFn: (repoUrl: string) => api.get(`/github/insights?repoUrl=${repoUrl}`),
     onSuccess: () => {
-      toast.success("GitHub repository connection verified!");
+      toast.success("GitHub repository connection verified & synced!");
     },
     onError: (error: any) => {
       toast.error(error.message || "Failed to verify repository connection");
     }
   });
 
-  const handleTestConnection = (e: React.MouseEvent, repoUrl?: string) => {
+  const handleVerifyConnection = (e: React.MouseEvent, repoUrl?: string) => {
     e.stopPropagation();
     if (!repoUrl || repoUrl === "#") {
       toast.error("No repository linked to this project");
       return;
     }
-    testConnectionMutation.mutate(repoUrl);
+    toast.info("Verifying project connection...");
+    verifyConnectionMutation.mutate(repoUrl);
   };
 
   const handleDeleteProject = (e: React.MouseEvent, projectId: string) => {
@@ -235,11 +236,11 @@ const ProjectsPage = () => {
                     variant="ghost" 
                     size="icon" 
                     className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors"
-                    onClick={(e) => handleTestConnection(e, project.github)}
-                    disabled={testConnectionMutation.isPending}
-                    title="Test Connection"
+                    onClick={(e) => handleVerifyConnection(e, project.github)}
+                    disabled={verifyConnectionMutation.isPending}
+                    title="Verify Connection"
                   >
-                    <RefreshCw size={14} className={testConnectionMutation.isPending ? "animate-spin" : ""} />
+                    <RefreshCw size={14} className={verifyConnectionMutation.isPending ? "animate-spin" : ""} />
                   </Button>
                   <Button 
                     variant="ghost" 

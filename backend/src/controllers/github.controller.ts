@@ -144,13 +144,36 @@ export const handleGithubWebhook = async (req: Request, res: Response): Promise<
 
 export const syncGithubInstallation = async (req: Request, res: Response): Promise<void> => {
   const userId = (req as any).user?.id;
+  const { username: manualUsername } = req.query;
 
   if (!userId) {
     res.status(401).json({ message: "Unauthorized" });
     return;
   }
 
+  console.log(`[GitHub Sync] Starting sync for user ${userId}. Manual username: ${manualUsername || 'none'}`);
+
   try {
+    const user = await prisma.user.findUnique({ 
+      where: { id: userId },
+      include: {
+        teams: {
+          include: {
+            team: {
+              include: {
+                projects: true
+              }
+            }
+          }
+        }
+      }
+    });
+
+    if (!user) {
+      res.status(404).json({ message: "User not found" });
+      return;
+    }
+
     const rawPrivateKey = process.env.GITHUB_PRIVATE_KEY || '';
     let privateKey = rawPrivateKey;
     if (rawPrivateKey && !rawPrivateKey.includes('\n')) {
@@ -162,24 +185,109 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
       privateKey: privateKey,
     });
 
-    const installations = await app.octokit.request("GET /app/installations");
+    let installationId = user.githubInstallationId;
 
-    const firstInstallation = (installations.data as any[])[0];
-    if (firstInstallation && firstInstallation.id) {
-      const installationId = firstInstallation.id.toString();
-
-      const updatedUser = await prisma.user.update({
-        where: { id: userId },
-        data: { githubInstallationId: installationId }
-      });
-
-      res.status(200).json({ message: "Successfully synced with GitHub!", user: updatedUser });
-    } else {
-      res.status(404).json({ message: "No GitHub App installation found. Please click Connect GitHub first." });
+    // Phase 1: Try validating existing ID
+    if (installationId) {
+      try {
+        console.log(`[GitHub Sync] Validating existing installation ID: ${installationId}`);
+        const installationResponse = await app.octokit.request("GET /app/installations/{installation_id}", {
+          installation_id: Number(installationId),
+        });
+        
+        console.log(`[GitHub Sync] Success: Existing installation found.`);
+        res.status(200).json({ 
+          success: true,
+          message: "GitHub App connection verified and synced successfully.", 
+          user,
+          installation: installationResponse.data
+        });
+        return;
+      } catch (apiError: any) {
+        if (apiError.status === 404) {
+          console.log(`[GitHub Sync] Existing installation ID ${installationId} is DEAD (404).`);
+          installationId = null; // Mark for re-search
+        } else {
+          throw apiError;
+        }
+      }
     }
-  } catch (error) {
-    console.error("Sync error:", error);
-    res.status(500).json({ message: "Failed to sync with GitHub API." });
+
+    // Phase 2: Search by Username or Project Owners
+    let searchNames: string[] = [];
+    if (user.githubUsername) searchNames.push(user.githubUsername.toLowerCase());
+    if (manualUsername) searchNames.push((manualUsername as string).toLowerCase());
+    
+    // Extract owners from project repositories linked to user's teams
+    const projectRepoOwners = user.teams
+      .flatMap(tm => tm.team.projects)
+      .map(p => p.repository)
+      .filter((url): url is string => !!url)
+      .map(url => {
+        const match = url.match(/github\.com\/([^/]+)/);
+        return (match && match[1]) ? match[1].toLowerCase() : null;
+      })
+      .filter((owner): owner is string => !!owner);
+    
+    searchNames = [...new Set([...searchNames, ...projectRepoOwners])];
+    console.log(`[GitHub Sync] Searching for installations matching: ${searchNames.join(', ')}`);
+
+    if (searchNames.length > 0) {
+      const installationsResponse = await app.octokit.request("GET /app/installations", {
+        per_page: 100 // Get more to be safe
+      });
+      
+      const found = (installationsResponse.data as any[]).find(inst => 
+        searchNames.includes(inst.account.login.toLowerCase())
+      );
+      
+      if (found) {
+        console.log(`[GitHub Sync] Found matching installation! ID: ${found.id}, Account: ${found.account.login}`);
+        
+        // Update githubUsername if we found it via manual search or it was missing
+        const updateData: any = { githubInstallationId: found.id.toString() };
+        if (manualUsername || !user.githubUsername) {
+          updateData.githubUsername = found.account.login;
+        }
+
+        const updatedUser = await prisma.user.update({
+          where: { id: userId },
+          data: updateData
+        });
+        
+        res.status(200).json({ 
+          success: true,
+          message: `Linked your GitHub installation (${found.account.login}) and updated your profile!`, 
+          user: updatedUser,
+          installation: found
+        });
+        return;
+      }
+    }
+
+    // Phase 3: Cleanup and Failure
+    console.log(`[GitHub Sync] No matching installation found.`);
+    if (user.githubInstallationId) {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { githubInstallationId: null }
+      });
+    }
+
+    // Return 200 with success: false to avoid console 404 errors
+    res.status(200).json({ 
+      success: false,
+      message: manualUsername 
+        ? `We still couldn't find an installation for "${manualUsername}". Please verify the username or install the app first.`
+        : "We couldn't find a GitHub installation for your account automatically. Please enter your GitHub username manually or click 'Connect GitHub'." 
+    });
+
+  } catch (error: any) {
+    console.error(`[GitHub Sync] FATAL ERROR:`, error);
+    res.status(500).json({ 
+      success: false,
+      message: "An internal error occurred during sync: " + error.message 
+    });
   }
 };
 

@@ -11,6 +11,7 @@ interface User {
   location?: string;
   primarySkill?: string;
   githubInstallationId?: string;
+  githubUsername?: string;
 }
 
 interface AuthContextType {
