@@ -6,6 +6,20 @@ export const api = {
   patch: async <T = any>(url: string, body: any): Promise<T> => request<T>(url, { method: 'PATCH', body: JSON.stringify(body) }),
   put: async <T = any>(url: string, body: any): Promise<T> => request<T>(url, { method: 'PUT', body: JSON.stringify(body) }),
   delete: async <T = any>(url: string): Promise<T> => request<T>(url, { method: 'DELETE' }),
+  raw: {
+    get: async (url: string): Promise<{ status: number, data: any }> => {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${BASE_URL}${url}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
+      return { status: response.status, data };
+    }
+  }
 };
 
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {

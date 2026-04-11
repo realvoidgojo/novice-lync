@@ -23,12 +23,14 @@ import {
   Link2,
   Star,
   MessageSquare,
-  GitCommit
+  GitCommit,
+  BarChart2
 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import ProjectCommunication from "./project/ProjectCommunication";
 import ProjectGitHubInsights from "./project/ProjectGitHubInsights";
 import ProjectCommitHistory from "./project/ProjectCommitHistory";
+import ProjectContributorStats from "./project/ProjectContributorStats";
 import { useAuth } from "@/contexts/AuthContext";
 
 import { useQuery } from '@tanstack/react-query';
@@ -202,6 +204,10 @@ const ProjectDashboard = () => {
           <TabsTrigger value="commits" className="flex items-center gap-1">
             <GitCommit size={14} />
             <span>Commits</span>
+          </TabsTrigger>
+          <TabsTrigger value="stats" className="flex items-center gap-1">
+            <BarChart2 size={14} />
+            <span>Stats</span>
           </TabsTrigger>
         </TabsList>
         
@@ -611,6 +617,12 @@ const ProjectDashboard = () => {
         <TabsContent value="commits" className="space-y-6">
           <ProjectCommitHistory 
             projectId={project.id as string} 
+            repoUrl={project.repository} 
+          />
+        </TabsContent>
+        
+        <TabsContent value="stats" className="space-y-6">
+          <ProjectContributorStats 
             repoUrl={project.repository} 
           />
         </TabsContent>

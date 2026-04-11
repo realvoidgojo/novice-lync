@@ -9,7 +9,7 @@ import { getAchievements } from './controllers/achievement.controller.js';
 import { getMyTeams, getAllTeams, joinTeam, createTeam } from './controllers/team.controller.js';
 import { requestConnection, acceptConnection, declineConnection } from './controllers/connection.controller.js';
 import { updateProfile } from './controllers/user.controller.js';
-import { handleGithubCallback, saveGithubInstallation, deleteGithubInstallation, getStudentInsights, handleGithubWebhook, syncGithubInstallation, getProjectCommits, getProjectBranches, getProjectCollaborators } from './controllers/github.controller.js';
+import { handleGithubCallback, saveGithubInstallation, deleteGithubInstallation, getStudentInsights, handleGithubWebhook, syncGithubInstallation, getProjectCommits, getProjectBranches, getProjectCollaborators, getProjectContributorStats } from './controllers/github.controller.js';
 
 const router = Router();
 
@@ -58,6 +58,7 @@ router.get('/github/insights', authMiddleware, getStudentInsights);
 router.get('/github/commits', authMiddleware, getProjectCommits);
 router.get('/github/branches', authMiddleware, getProjectBranches);
 router.get('/github/collaborators', authMiddleware, getProjectCollaborators);
+router.get('/github/stats', authMiddleware, getProjectContributorStats);
 router.post('/github/webhook', handleGithubWebhook);
 
 export default router;

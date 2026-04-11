@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
-import { getRepoInsights, getRepoCommits, getRepoBranches, getRepoCollaborators } from '../services/github.service.js';
+import { getRepoInsights, getRepoCommits, getRepoBranches, getRepoCollaborators, getRepoContributorStats } from '../services/github.service.js';
 import { App } from 'octokit';
 
 export const handleGithubCallback = async (req: Request, res: Response) => {
@@ -394,5 +394,37 @@ export const getProjectCollaborators = async (req: Request, res: Response): Prom
   } catch (error: any) {
     console.error(error);
     res.status(500).json({ message: error.message || "Failed to fetch collaborators." });
+  }
+};
+export const getProjectContributorStats = async (req: Request, res: Response): Promise<void> => {
+  const { repoUrl } = req.query;
+  const userId = (req as any).user?.id;
+
+  if (!userId) {
+    res.status(401).json({ message: "Unauthorized" });
+    return;
+  }
+
+  try {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user || !user.githubInstallationId) {
+      res.status(400).json({ message: "Please connect your GitHub account first." });
+      return;
+    }
+
+    const match = repoUrl?.toString().match(/github\.com\/([^/]+)\/([^/.]+)/);
+    if (!match) {
+      res.status(400).json({ message: "Invalid GitHub URL." });
+      return;
+    }
+
+    const [, owner, repo] = match;
+    const stats = await getRepoContributorStats(user.githubInstallationId as string, owner as string, repo as string);
+
+    // Forward the status code from GitHub (e.g., 202)
+    res.status(stats.status).json(stats.data);
+  } catch (error: any) {
+    console.error(error);
+    res.status(500).json({ message: error.message || "Failed to fetch contributor stats." });
   }
 };

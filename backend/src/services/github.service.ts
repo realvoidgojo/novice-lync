@@ -215,3 +215,20 @@ export async function getRepoCollaborators(installationId: string, owner: string
     throw new Error(error.message || "Failed to fetch collaborators");
   }
 }
+export async function getRepoContributorStats(installationId: string, owner: string, repo: string) {
+  const githubApp = getGithubApp();
+  const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
+
+  try {
+    const response = await octokit.rest.repos.getContributorsStats({ owner, repo });
+    
+    // GitHub returns 200 with data, or 202 if it's compiling
+    return {
+      status: response.status,
+      data: response.data
+    };
+  } catch (error: any) {
+    console.error("GITHUB CONTRIBUTOR STATS ERROR:", error.message);
+    throw new Error(error.message || "Failed to fetch contributor statistics");
+  }
+}
