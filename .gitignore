@@ -15,6 +15,7 @@ dist-ssr
 # Environment variables
 .env
 .env.*
+.env(1)
 
 
 # Editor directories and files
