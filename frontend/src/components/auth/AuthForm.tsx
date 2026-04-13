@@ -31,13 +31,29 @@ const AuthForm = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
+  // Extended fields for registration
+  const [name, setName] = useState('');
+  const [location, setLocation] = useState('');
+  const [primarySkill, setPrimarySkill] = useState('');
+  const [skills, setSkills] = useState('');
+  const [githubUsername, setGithubUsername] = useState('');
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setIsLoading(true);
 
     try {
       if (isRegister) {
-        const response = await api.post('/auth/register', { email, password, role: loginType === 'staff' ? 'INSTITUTION' : 'STUDENT' });
+        const response = await api.post('/auth/register', { 
+          email, 
+          password, 
+          role: loginType === 'staff' ? 'INSTITUTION' : 'STUDENT',
+          name,
+          location,
+          primarySkill,
+          skills,
+          githubUsername
+        });
         login(response.token, response.user);
         toast({ title: 'Registration successful!' });
         navigate(loginType === 'staff' ? '/admin' : '/dashboard');
@@ -91,6 +107,17 @@ const AuthForm = () => {
             </TabsList>
             
             <TabsContent value="student" className="space-y-4 mt-4">
+              {isRegister && (
+                <div className="grid gap-2">
+                  <Label htmlFor="student-name">Full Name</Label>
+                  <Input 
+                    id="student-name" 
+                    placeholder="John Doe" 
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </div>
+              )}
               <div className="grid gap-2">
                 <Label htmlFor="student-email">Email</Label>
                 <Input 
@@ -127,9 +154,61 @@ const AuthForm = () => {
                   </Button>
                 </div>
               </div>
+
+              {isRegister && (
+                <>
+                  <div className="grid gap-2">
+                    <Label htmlFor="student-location">Location (Optional)</Label>
+                    <Input 
+                      id="student-location" 
+                      placeholder="City, Country" 
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="student-primary-skill">Primary Skill (Optional)</Label>
+                    <Input 
+                      id="student-primary-skill" 
+                      placeholder="e.g. React, Python, UI Design" 
+                      value={primarySkill}
+                      onChange={(e) => setPrimarySkill(e.target.value)}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="student-skills">Other Skills (Optional)</Label>
+                    <Input 
+                      id="student-skills" 
+                      placeholder="Comma-separated (e.g. Node.js, SQL, AWS)" 
+                      value={skills}
+                      onChange={(e) => setSkills(e.target.value)}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="student-github">GitHub Username (Optional)</Label>
+                    <Input 
+                      id="student-github" 
+                      placeholder="johndoe123" 
+                      value={githubUsername}
+                      onChange={(e) => setGithubUsername(e.target.value)}
+                    />
+                  </div>
+                </>
+              )}
             </TabsContent>
             
             <TabsContent value="staff" className="space-y-4 mt-4">
+              {isRegister && (
+                <div className="grid gap-2">
+                  <Label htmlFor="staff-name">Staff / Organization Name</Label>
+                  <Input 
+                    id="staff-name" 
+                    placeholder="Jane Doe or XYZ Corp" 
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </div>
+              )}
               <div className="grid gap-2">
                 <Label htmlFor="staff-email">Staff Email</Label>
                 <Input 

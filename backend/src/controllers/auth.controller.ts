@@ -48,7 +48,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { email, password, name, role } = req.body;
+    const { email, password, name, role, location, primarySkill, skills, githubUsername } = req.body;
     
     if (!email || !password) {
       res.status(400).json({ error: 'Email and password are required' });
@@ -63,11 +63,19 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    const parsedSkills = typeof skills === 'string' 
+      ? skills.split(',').map(s => s.trim()).filter(Boolean) 
+      : (Array.isArray(skills) ? skills : []);
+
     const user = await prisma.user.create({
       data: {
         email,
         password: hashedPassword,
         name,
+        location,
+        primarySkill,
+        skills: parsedSkills.length > 0 ? parsedSkills : undefined,
+        githubUsername,
         role: role || 'STUDENT'
       }
     });

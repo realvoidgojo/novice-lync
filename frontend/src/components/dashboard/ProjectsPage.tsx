@@ -139,6 +139,12 @@ const ProjectsPage = () => {
     }
   };
 
+  const chartData = filteredProjects.map((p: any) => ({
+    name: p.name,
+    completed: p.progress,
+    remaining: 100 - p.progress
+  }));
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -292,7 +298,7 @@ const ProjectsPage = () => {
       
       <div className="mt-12">
         <h2 className="text-xl font-semibold mb-4">Project Progress Overview</h2>
-        <ProjectProgressChart />
+        <ProjectProgressChart data={chartData} />
       </div>
 
       <AlertDialog open={!!projectToDelete} onOpenChange={(open) => !open && setProjectToDelete(null)}>
