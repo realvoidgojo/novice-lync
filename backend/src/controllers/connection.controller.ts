@@ -136,3 +136,29 @@ export const requestConnection = async (req: any, res: Response) => {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
+
+export const getAllUsers = async (req: any, res: Response) => {
+  try {
+    const userId = req.user.id;
+    const users = await prisma.user.findMany({
+      where: {
+        id: { not: userId }
+      }
+    });
+    
+    const allUsers = users.map(user => ({
+      id: user.id,
+      name: user.name,
+      avatar: user.avatar,
+      location: user.location || "Unknown Location",
+      primarySkill: user.primarySkill || "Student",
+      skills: user.skills.map(s => ({ id: s, name: s })),
+      timeAgo: "Joined recently"
+    }));
+    
+    res.json(allUsers);
+  } catch (error) {
+    console.error('GetAllUsers Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};

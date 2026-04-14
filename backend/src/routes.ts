@@ -3,7 +3,7 @@ import { matchProjects } from './controllers/match.controller.js';
 import { authMiddleware } from './middleware/auth.middleware.js';
 import { login, register, getMe } from './controllers/auth.controller.js';
 import { getStats, getActivity, getProjects, getEvents, getProjectById, updateProject, createProject, deleteProject } from './controllers/dashboard.controller.js';
-import { getRecommendedConnections, getPendingRequests } from './controllers/connection.controller.js';
+import { getRecommendedConnections, getPendingRequests, getAllUsers } from './controllers/connection.controller.js';
 import { getMyCommunities, getExploreCommunities, joinCommunity } from './controllers/community.controller.js';
 import { getAchievements } from './controllers/achievement.controller.js';
 import { getMyTeams, getAllTeams, joinTeam, createTeam } from './controllers/team.controller.js';
@@ -28,6 +28,7 @@ router.get('/dashboard/events', authMiddleware, getEvents);
 
 // New Student Persona Routes
 router.get('/dashboard/connections/recommended', authMiddleware, getRecommendedConnections);
+router.get('/dashboard/connections/all', authMiddleware, getAllUsers);
 router.get('/dashboard/connections/pending', authMiddleware, getPendingRequests);
 router.post('/dashboard/connections/request', authMiddleware, requestConnection);
 router.post('/dashboard/connections/accept', authMiddleware, acceptConnection);

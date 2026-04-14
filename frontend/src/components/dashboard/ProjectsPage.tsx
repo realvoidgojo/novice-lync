@@ -32,7 +32,7 @@ const ProjectsPage = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<string | null>(null);
-  const [formData, setFormData] = useState({ title: "", description: "", repository: "", techStack: "" });
+  const [formData, setFormData] = useState({ title: "", description: "", repository: "", techStack: "", startDate: "", deadline: "" });
   
   const { data: dbProjects = [], isLoading } = useQuery({
     queryKey: ['projects'],
@@ -42,13 +42,14 @@ const ProjectsPage = () => {
         id: p.id,
         name: p.title,
         description: p.description,
-        progress: Math.floor(Math.random() * 100),
-        status: "In Progress",
+        progress: p.progress !== undefined ? p.progress : 0,
+        status: p.status || "In Progress",
         role: "Team Member",
         techStack: p.requiredRoles || [],
         team: p.team ? [p.team.name] : ["Unknown Team"],
-        deadline: new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString(),
-        github: "#"
+        deadline: p.deadline ? new Date(p.deadline).toISOString() : new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString(),
+        startDate: p.startDate ? new Date(p.startDate).toISOString() : new Date().toISOString(),
+        github: p.repository || "#"
       }));
     }
   });
@@ -64,7 +65,7 @@ const ProjectsPage = () => {
     onSuccess: (newProject) => {
       toast.success("Project created successfully!");
       setIsDialogOpen(false);
-      setFormData({ title: "", description: "", repository: "", techStack: "" });
+      setFormData({ title: "", description: "", repository: "", techStack: "", startDate: "", deadline: "" });
       queryClient.invalidateQueries({ queryKey: ['projects'] });
       // Optionally redirect straight to the new project dashboard:
       // navigate(`/dashboard/projects/${newProject.id}`);
@@ -198,6 +199,26 @@ const ProjectsPage = () => {
                   onChange={(e) => setFormData({...formData, techStack: e.target.value})} 
                   placeholder="React, Node.js, Prisma (comma separated)" 
                 />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="startDate">Start Date</Label>
+                  <Input 
+                    id="startDate" 
+                    type="date"
+                    value={formData.startDate} 
+                    onChange={(e) => setFormData({...formData, startDate: e.target.value})} 
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="deadline">Target Deadline</Label>
+                  <Input 
+                    id="deadline" 
+                    type="date"
+                    value={formData.deadline} 
+                    onChange={(e) => setFormData({...formData, deadline: e.target.value})} 
+                  />
+                </div>
               </div>
             </div>
             <DialogFooter>

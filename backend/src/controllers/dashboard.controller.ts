@@ -102,7 +102,7 @@ export const getProjectById = async (req: any, res: Response): Promise<void> => 
 export const updateProject = async (req: any, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const { repository } = req.body;
+    const { repository, analytics, progress } = req.body;
     
     // Ensure project exists
     const project = await prisma.project.findUnique({
@@ -114,9 +114,14 @@ export const updateProject = async (req: any, res: Response): Promise<void> => {
       return;
     }
     
+    const dataToUpdate: any = {};
+    if (repository !== undefined) dataToUpdate.repository = repository;
+    if (analytics !== undefined) dataToUpdate.analytics = analytics;
+    if (progress !== undefined) dataToUpdate.progress = progress;
+
     const updated = await prisma.project.update({
       where: { id },
-      data: { repository }
+      data: dataToUpdate
     });
     
     res.json(updated);
@@ -127,7 +132,7 @@ export const updateProject = async (req: any, res: Response): Promise<void> => {
 };
 
 export const createProject = async (req: any, res: Response): Promise<void> => {
-  const { title, description, repository, techStack } = req.body;
+  const { title, description, repository, techStack, startDate, deadline } = req.body;
   const userId = req.user.id;
   
   if (!title || !description) {
@@ -175,7 +180,8 @@ export const createProject = async (req: any, res: Response): Promise<void> => {
         repository: repository || null,
         requiredRoles: techStack ? techStack.split(',').map((s: string) => s.trim()).filter(Boolean) : [],
         teamId: newTeam.id,
-        deadline: new Date(new Date().setMonth(new Date().getMonth() + 3)),
+        startDate: startDate ? new Date(startDate) : undefined,
+        deadline: deadline ? new Date(deadline) : new Date(new Date().setMonth(new Date().getMonth() + 3)),
         status: "In Progress",
         analytics: initialAnalytics ? initialAnalytics : undefined
       }

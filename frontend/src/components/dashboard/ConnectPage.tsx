@@ -4,6 +4,7 @@ import {
   Search, 
   UserPlus, 
   X, 
+  Users,
   Check, 
   MapPin, 
   Filter, 
@@ -52,11 +53,17 @@ type PendingRequest = Student & {
 const ConnectPage = () => {
   const [recommendedStudents, setRecommendedStudents] = useState<Student[]>([]);
   const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([]);
+  const [allUsers, setAllUsers] = useState<Student[]>([]);
   const queryClient = useQueryClient();
 
   const { data: dbRecommended } = useQuery({
     queryKey: ['recommendedConnections'],
     queryFn: async () => await api.get('/dashboard/connections/recommended')
+  });
+
+  const { data: dbAll } = useQuery({
+    queryKey: ['allConnections'],
+    queryFn: async () => await api.get('/dashboard/connections/all')
   });
 
   const { data: dbPending } = useQuery({
@@ -91,6 +98,10 @@ const ConnectPage = () => {
   useEffect(() => {
     if (dbRecommended) setRecommendedStudents(dbRecommended);
   }, [dbRecommended]);
+
+  useEffect(() => {
+    if (dbAll) setAllUsers(dbAll);
+  }, [dbAll]);
 
   useEffect(() => {
     if (dbPending) setPendingRequests(dbPending);
@@ -145,6 +156,17 @@ const ConnectPage = () => {
 
   // Filter students based on search query and selected skills
   const filteredStudents = recommendedStudents.filter(student => {
+    const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         student.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         student.primarySkill.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    const matchesSkills = selectedSkills.length === 0 || 
+                         student.skills.some(skill => selectedSkills.includes(skill.id));
+    
+    return matchesSearch && matchesSkills;
+  });
+
+  const filteredAllUsers = allUsers.filter(student => {
     const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          student.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          student.primarySkill.toLowerCase().includes(searchQuery.toLowerCase());
@@ -269,6 +291,11 @@ const ConnectPage = () => {
             Recommended
             <Badge variant="secondary">{filteredStudents.length}</Badge>
           </TabsTrigger>
+          <TabsTrigger value="all" className="flex gap-2">
+            <Users className="h-4 w-4" />
+            All Users
+            <Badge variant="secondary">{filteredAllUsers.length}</Badge>
+          </TabsTrigger>
           <TabsTrigger value="pending" className="flex gap-2">
             <Clock className="h-4 w-4" />
             Pending
@@ -301,6 +328,37 @@ const ConnectPage = () => {
               ) : (
                 <div className="text-center py-6">
                   <p className="text-muted-foreground">No students match your criteria</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+        
+        <TabsContent value="all" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">All Users</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {filteredAllUsers.length > 0 ? (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {filteredAllUsers.map(student => (
+                    <div key={student.id} className="flex flex-col">
+                      {renderStudentCard(student)}
+                      <Button 
+                        className="mt-2 ml-auto" 
+                        size="sm"
+                        onClick={() => handleConnect(student.id)}
+                      >
+                        <UserPlus className="mr-2 h-4 w-4" />
+                        Connect
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-6">
+                  <p className="text-muted-foreground">No users match your criteria</p>
                 </div>
               )}
             </CardContent>

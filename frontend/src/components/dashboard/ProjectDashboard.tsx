@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -24,7 +24,9 @@ import {
   Star,
   MessageSquare,
   GitCommit,
-  BarChart2
+  BarChart2,
+  Edit,
+  Trash2
 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import ProjectCommunication from "./project/ProjectCommunication";
@@ -33,14 +35,18 @@ import ProjectCommitHistory from "./project/ProjectCommitHistory";
 import ProjectContributorStats from "./project/ProjectContributorStats";
 import { useAuth } from "@/contexts/AuthContext";
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { CreateMilestoneDialog } from "./project/CreateMilestoneDialog";
+import { CreateTaskDialog } from "./project/CreateTaskDialog";
+import { Checkbox } from "@/components/ui/checkbox";
 
 // Project dashboard component
 const ProjectDashboard = () => {
   const { projectId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   
   const { data: projectData, isLoading, error } = useQuery({
     queryKey: ['projectDetails', projectId],
@@ -65,6 +71,152 @@ const ProjectDashboard = () => {
     tasks: projectData.tasks || projectData.analytics?.tasks || [],
   } : null;
   
+  const isGithubAppConnected = !!user?.githubInstallationId;
+  const projectRepository = project?.repository;
+
+  const { data: githubInsights } = useQuery({
+    queryKey: ['githubInsights', projectRepository],
+    queryFn: async () => await api.get(`/github/insights?repoUrl=${projectRepository}`),
+    enabled: !!projectRepository && isGithubAppConnected,
+    retry: false
+  });
+
+  const { data: githubStats } = useQuery({
+    queryKey: ['repoContributorStats', projectRepository],
+    queryFn: async () => {
+      try {
+        const response = await api.raw.get(`/github/stats?repoUrl=${projectRepository}`);
+        if (response.status === 202) return null;
+        return response.data;
+      } catch (err) {
+        throw err;
+      }
+    },
+    enabled: !!projectRepository && isGithubAppConnected,
+    refetchInterval: (query) => {
+      return (query.state.data === null && !query.state.error) ? 3000 : false;
+    },
+    retry: 3
+  });
+
+  // Calculate tech stack from github language data if available
+  const techStack = useMemo(() => {
+    if (githubInsights?.languages) {
+      return Object.keys(githubInsights.languages);
+    }
+    return project?.requiredRoles || [];
+  }, [githubInsights, project?.requiredRoles]);
+
+  // Calculate team contribution from github stats if available (pie chart)
+  const teamContribution = useMemo(() => {
+    if (githubStats && Array.isArray(githubStats) && githubStats.length > 0) {
+      return githubStats.map((c: any) => ({
+        name: c.author.login,
+        contribution: c.total,
+        avatar: c.author.avatar_url,
+      })).sort((a: any, b: any) => b.contribution - a.contribution).slice(0, 10);
+    }
+    return project?.team || [];
+  }, [githubStats, project?.team]);
+
+  const teamMembersList = useMemo(() => {
+     if (githubStats && Array.isArray(githubStats) && githubStats.length > 0) {
+        const totalCommitsAll = githubStats.reduce((sum: number, c: any) => sum + c.total, 0);
+
+        return githubStats.map((c: any, index: number) => ({
+          id: String(index),
+          name: c.author.login,
+          role: "Contributor",
+          contribution: totalCommitsAll > 0 ? Math.round((c.total / totalCommitsAll) * 100) : 0,
+          avatar: c.author.avatar_url,
+          profileUrl: c.author.html_url || `https://github.com/${c.author.login}`
+        })).sort((a: any, b: any) => b.contribution - a.contribution);
+     }
+     return project?.team || [];
+  }, [githubStats, project?.team]);
+
+  const codeContributionData = useMemo(() => {
+     if (githubStats && Array.isArray(githubStats) && githubStats.length > 0) {
+       return githubStats.map((c: any) => {
+         const additions = c.weeks?.reduce((sum: number, w: any) => sum + (w.a || 0), 0) || 0;
+         const deletions = c.weeks?.reduce((sum: number, w: any) => sum + (w.d || 0), 0) || 0;
+         
+         return {
+           name: c.author.login,
+           additions,
+           deletions,
+           commits: c.total
+         };
+       }).sort((a: any, b: any) => b.commits - a.commits).slice(0, 5);
+     }
+     return project?.analytics?.codeContribution || projectData?.codeContribution || [];
+  }, [githubStats, projectData, project?.analytics]);
+
+  const updateProjectMutation = useMutation({
+    mutationFn: (data: any) => api.patch(`/dashboard/projects/${projectId}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['projectDetails', projectId] });
+    }
+  });
+
+  const handleMilestoneCreate = (newMilestone: any) => {
+    const currentMilestones = project?.milestones || [];
+    const updatedMilestones = [...currentMilestones, newMilestone];
+    const newAnalytics = { ...(projectData?.analytics || {}), milestones: updatedMilestones };
+    const totalProgress = updatedMilestones.length > 0 ? Math.round(updatedMilestones.reduce((acc: number, m: any) => acc + m.progress, 0) / updatedMilestones.length) : project.progress;
+    updateProjectMutation.mutate({ analytics: newAnalytics, progress: totalProgress });
+  };
+
+  const handleSubMilestoneToggle = (milestoneId: string, subMilestoneId: string, completed: boolean) => {
+    const currentMilestones = project?.milestones || [];
+    const updatedMilestones = currentMilestones.map((m: any) => {
+      if (m.id === milestoneId && m.subMilestones) {
+        const updatedSubMilestones = m.subMilestones.map((sm: any) => sm.id === subMilestoneId ? { ...sm, completed } : sm);
+        const completedCount = updatedSubMilestones.filter((sm: any) => sm.completed).length;
+        const newProgress = Math.round((completedCount / updatedSubMilestones.length) * 100);
+        return { ...m, subMilestones: updatedSubMilestones, progress: newProgress, completed: newProgress === 100 };
+      }
+      return m;
+    });
+    const newAnalytics = { ...(projectData?.analytics || {}), milestones: updatedMilestones };
+    const totalProgress = updatedMilestones.length > 0 ? Math.round(updatedMilestones.reduce((acc: number, m: any) => acc + m.progress, 0) / updatedMilestones.length) : project.progress;
+    updateProjectMutation.mutate({ analytics: newAnalytics, progress: totalProgress });
+  };
+
+  const handleMilestoneToggle = (milestoneId: string, completed: boolean) => {
+    const currentMilestones = project?.milestones || [];
+    const updatedMilestones = currentMilestones.map((m: any) => {
+      if (m.id === milestoneId && (!m.subMilestones || m.subMilestones.length === 0)) {
+        return { ...m, completed, progress: completed ? 100 : 0 };
+      }
+      return m;
+    });
+    const newAnalytics = { ...(projectData?.analytics || {}), milestones: updatedMilestones };
+    const totalProgress = updatedMilestones.length > 0 ? Math.round(updatedMilestones.reduce((acc: number, m: any) => acc + m.progress, 0) / updatedMilestones.length) : project.progress;
+    updateProjectMutation.mutate({ analytics: newAnalytics, progress: totalProgress });
+  };
+
+  const handleTaskSave = (savedTask: any) => {
+    const currentTasks = project?.tasks || [];
+    let updatedTasks;
+    
+    if (currentTasks.find((t: any) => t.id === savedTask.id)) {
+      updatedTasks = currentTasks.map((t: any) => t.id === savedTask.id ? savedTask : t);
+    } else {
+      updatedTasks = [...currentTasks, savedTask];
+    }
+    
+    const newAnalytics = { ...(projectData?.analytics || {}), tasks: updatedTasks };
+    updateProjectMutation.mutate({ analytics: newAnalytics });
+  };
+
+  const handleTaskDelete = (taskId: string) => {
+    const currentTasks = project?.tasks || [];
+    const updatedTasks = currentTasks.filter((t: any) => t.id !== taskId);
+    const newAnalytics = { ...(projectData?.analytics || {}), tasks: updatedTasks };
+    updateProjectMutation.mutate({ analytics: newAnalytics });
+  };
+
   if (isLoading || !project) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -169,16 +321,16 @@ const ProjectDashboard = () => {
             <CardTitle className="text-sm font-medium text-muted-foreground">Tech Stack</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{project.requiredRoles ? project.requiredRoles.length : 0} technologies</div>
+            <div className="text-2xl font-bold">{techStack.length} technologies</div>
             <div className="flex flex-wrap gap-1 mt-2">
-              {project.requiredRoles && project.requiredRoles.slice(0, 3).map((tech: string, i: number) => (
+              {techStack.slice(0, 3).map((tech: string, i: number) => (
                 <Badge key={i} variant="secondary" className="text-xs">
                   {tech}
                 </Badge>
               ))}
-              {project.requiredRoles && project.requiredRoles.length > 3 && (
+              {techStack.length > 3 && (
                 <Badge variant="outline" className="text-xs">
-                  +{project.requiredRoles.length - 3} more
+                  +{techStack.length - 3} more
                 </Badge>
               )}
             </div>
@@ -191,7 +343,6 @@ const ProjectDashboard = () => {
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="milestones">Milestones</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
-          <TabsTrigger value="analytics">Analytics</TabsTrigger>
           <TabsTrigger value="tasks">Tasks</TabsTrigger>
           <TabsTrigger value="communication" className="flex items-center gap-1">
             <MessageSquare size={14} />
@@ -283,11 +434,13 @@ const ProjectDashboard = () => {
             </CardHeader>
             <CardContent>
               <div className="flex flex-wrap gap-2">
-                {project.requiredRoles && project.requiredRoles.map((tech: string, index: number) => (
+                {techStack.length > 0 ? techStack.map((tech: string, index: number) => (
                   <Badge key={index} className="px-3 py-1 text-sm bg-muted/50">
                     {tech}
                   </Badge>
-                ))}
+                )) : (
+                  <div className="text-sm text-muted-foreground italic">No programming languages detected</div>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -301,7 +454,7 @@ const ProjectDashboard = () => {
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
-                      data={project.team}
+                      data={teamContribution}
                       dataKey="contribution"
                       nameKey="name"
                       cx="50%"
@@ -309,11 +462,11 @@ const ProjectDashboard = () => {
                       outerRadius={120}
                       label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
                     >
-                      {project.team.map((_: any, index: number) => (
+                      {teamContribution.map((_: any, index: number) => (
                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(value) => `${value}%`} />
+                    <Tooltip formatter={(value) => githubStats ? `${value} commits` : `${value}%`} />
                     <Legend />
                   </PieChart>
                 </ResponsiveContainer>
@@ -325,8 +478,13 @@ const ProjectDashboard = () => {
         <TabsContent value="milestones" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Project Milestones</CardTitle>
-              <CardDescription>Track the progress of each milestone</CardDescription>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg">Project Milestones</CardTitle>
+                  <CardDescription>Track the progress of each milestone</CardDescription>
+                </div>
+                <CreateMilestoneDialog onMilestoneCreate={handleMilestoneCreate} />
+              </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-6">
@@ -351,7 +509,40 @@ const ProjectDashboard = () => {
                       <div>{milestone.progress}% complete</div>
                     </div>
                     
-                    <Progress value={milestone.progress} className="h-2" />
+                    <Progress value={milestone.progress} className="h-2 mb-4" />
+                    
+                    {milestone.subMilestones && milestone.subMilestones.length > 0 && (
+                      <div className="pl-6 border-l-2 border-muted space-y-3 mt-4">
+                        {milestone.subMilestones.map((sm: any) => (
+                          <div key={sm.id} className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <Checkbox 
+                                id={`sm-${sm.id}`} 
+                                checked={sm.completed}
+                                onCheckedChange={(checked) => handleSubMilestoneToggle(milestone.id, sm.id, checked === true)}
+                              />
+                              <label htmlFor={`sm-${sm.id}`} className={`text-sm ${sm.completed ? 'opacity-50 line-through' : ''}`}>
+                                {sm.name}
+                              </label>
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {formatDate(sm.deadline)}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    
+                    {(!milestone.subMilestones || milestone.subMilestones.length === 0) && (
+                      <div className="flex items-center gap-2 mt-4 text-sm">
+                        <Checkbox 
+                          id={`m-${milestone.id}`} 
+                          checked={milestone.completed}
+                          onCheckedChange={(checked) => handleMilestoneToggle(milestone.id, checked === true)}
+                        />
+                        <label htmlFor={`m-${milestone.id}`}>Mark milestone as complete</label>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -365,33 +556,37 @@ const ProjectDashboard = () => {
             <CardContent>
               <div className="h-80">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
+                  <BarChart
                     data={project.milestones.map((m: any) => ({
                       name: m.name,
                       progress: m.progress,
-                      date: new Date(m.deadline).getTime()
+                      deadline: new Date(m.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
                     }))}
-                    margin={{ top: 20, right: 30, left: 20, bottom: 50 }}
+                    margin={{ top: 20, right: 30, left: 20, bottom: 60 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis 
-                      dataKey="date" 
-                      type="number"
-                      domain={['dataMin', 'dataMax']}
-                      tickFormatter={(timestamp) => new Date(timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                      label={{ value: 'Deadline', position: 'insideBottom', offset: -25 }}
+                      dataKey="name" 
+                      tick={{ fontSize: 12 }}
+                      interval={0}
+                      angle={-45}
+                      textAnchor="end"
                     />
                     <YAxis 
-                      label={{ value: 'Progress (%)', angle: -90, position: 'insideLeft' }}
+                      label={{ value: 'Completion (%)', angle: -90, position: 'insideLeft' }}
                       domain={[0, 100]}
                     />
                     <Tooltip
-                      labelFormatter={(value) => `Deadline: ${new Date(value).toLocaleDateString()}`}
                       formatter={(value) => [`${value}%`, 'Progress']}
+                      labelFormatter={(label, payload) => {
+                        if (payload && payload.length > 0) {
+                          return `${label} (Due: ${payload[0].payload.deadline})`;
+                        }
+                        return label;
+                      }}
                     />
-                    <Legend />
-                    <Line type="monotone" dataKey="progress" stroke="#8884d8" activeDot={{ r: 8 }} />
-                  </LineChart>
+                    <Bar dataKey="progress" fill="#0ea5e9" radius={[4, 4, 0, 0]} maxBarSize={60} />
+                  </BarChart>
                 </ResponsiveContainer>
               </div>
             </CardContent>
@@ -406,7 +601,7 @@ const ProjectDashboard = () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-6">
-                {project.team.map((member: any) => (
+                {teamMembersList.map((member: any) => (
                   <div key={member.id} className="flex items-start gap-4 pb-6 border-b last:border-0 last:pb-0">
                     <Avatar className="h-12 w-12">
                       <AvatarImage src={member.avatar} alt={member.name} />
@@ -417,12 +612,18 @@ const ProjectDashboard = () => {
                       <div className="text-muted-foreground">{member.role}</div>
                       <div className="flex items-center gap-1 mt-2">
                         <Star size={14} className="text-amber-400" />
-                        <span className="text-sm">{member.contribution}% contribution</span>
+                        <span className="text-sm">{member.contribution}% contribution {githubStats && '(based on total commits)'}</span>
                       </div>
                     </div>
-                    <Button variant="outline" size="sm">
-                      View Profile
-                    </Button>
+                    {member.profileUrl ? (
+                      <Button variant="outline" size="sm" asChild>
+                        <a href={member.profileUrl} target="_blank" rel="noreferrer">View Profile</a>
+                      </Button>
+                    ) : (
+                      <Button variant="outline" size="sm">
+                        View Profile
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -437,13 +638,13 @@ const ProjectDashboard = () => {
               <div className="h-80">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
-                    data={project.codeContribution}
+                    data={codeContributionData}
                     margin={{ top: 20, right: 30, left: 20, bottom: 30 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="name" />
                     <YAxis />
-                    <Tooltip />
+                    <Tooltip cursor={{fill: 'transparent'}} />
                     <Legend />
                     <Bar dataKey="additions" fill="#4ade80" name="Additions" />
                     <Bar dataKey="deletions" fill="#f87171" name="Deletions" />
@@ -455,100 +656,16 @@ const ProjectDashboard = () => {
           </Card>
         </TabsContent>
         
-        <TabsContent value="analytics" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Weekly Activity</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={project.weeklyActivity}
-                    margin={{ top: 20, right: 30, left: 20, bottom: 30 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="week" />
-                    <YAxis />
-                    <Tooltip />
-                    <Legend />
-                    <Line type="monotone" dataKey="commits" stroke="#8884d8" activeDot={{ r: 8 }} />
-                    <Line type="monotone" dataKey="issues" stroke="#82ca9d" />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Milestone Progress</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={project.milestones.map((m: any) => ({
-                        name: m.name.slice(0, 10) + (m.name.length > 10 ? '...' : ''),
-                        progress: m.progress,
-                        remaining: 100 - m.progress
-                      }))}
-                      layout="vertical"
-                      margin={{ top: 20, right: 30, left: 40, bottom: 10 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                      <XAxis type="number" domain={[0, 100]} />
-                      <YAxis dataKey="name" type="category" />
-                      <Tooltip formatter={(value) => `${value}%`} />
-                      <Legend />
-                      <Bar dataKey="progress" stackId="a" fill="#4ade80" name="Completed" />
-                      <Bar dataKey="remaining" stackId="a" fill="#e5e7eb" name="Remaining" />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
-            
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Team Productivity</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={project.team.map((member: any) => ({
-                          name: member.name,
-                          value: member.contribution
-                        }))}
-                        cx="50%"
-                        cy="50%"
-                        outerRadius={80}
-                        fill="#8884d8"
-                        dataKey="value"
-                        label={({ name, percent }) => `${(percent * 100).toFixed(0)}%`}
-                      >
-                        {project.team.map((_: any, index: number) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip formatter={(value) => `${value}%`} />
-                      <Legend />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-        
         <TabsContent value="tasks" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Project Tasks</CardTitle>
-              <CardDescription>Track and manage project tasks</CardDescription>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg">Project Tasks</CardTitle>
+                  <CardDescription>Track and manage project tasks</CardDescription>
+                </div>
+                <CreateTaskDialog onTaskSave={handleTaskSave} teamMembers={teamMembersList} />
+              </div>
             </CardHeader>
             <CardContent>
               <Table>
@@ -558,6 +675,7 @@ const ProjectDashboard = () => {
                     <TableHead>Assignee</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Priority</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -591,6 +709,27 @@ const ProjectDashboard = () => {
                         }>
                           {task.priority}
                         </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <CreateTaskDialog 
+                            onTaskSave={handleTaskSave} 
+                            initialData={task} 
+                            teamMembers={teamMembersList}
+                          >
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary">
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          </CreateTaskDialog>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            onClick={() => handleTaskDelete(task.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
