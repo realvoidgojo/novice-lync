@@ -145,6 +145,15 @@ const ProjectGitHubInsights = ({ projectId, projectRepository, isGithubAppConnec
                 )}
               </div>
             </div>
+          ) : isError ? (
+            <div className="flex flex-col items-center justify-center p-12 text-center">
+               <CircleAlert size={40} className="mb-4 text-destructive" />
+               <h3 className="text-xl font-bold mb-2 text-destructive">Access Denied / Error</h3>
+               <p className="text-muted-foreground max-w-md mx-auto">
+                 We couldn't fetch insights for this repository. Please ensure it exists and that the Novice Lync GitHub App has access to it.
+               </p>
+               <Button variant="outline" className="mt-4" onClick={() => refetch()}>Try Again</Button>
+            </div>
           ) : !insights ? (
              <div className="flex justify-center p-12">
                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>

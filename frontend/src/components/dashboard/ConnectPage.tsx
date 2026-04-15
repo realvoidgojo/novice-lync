@@ -11,8 +11,17 @@ import {
   Clock, 
   Plus,
   UserCheck,
-  ChevronDown
+  ChevronDown,
+  MessageCircle,
+  Send
 } from "lucide-react";
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle 
+} from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -54,6 +63,9 @@ const ConnectPage = () => {
   const [recommendedStudents, setRecommendedStudents] = useState<Student[]>([]);
   const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([]);
   const [allUsers, setAllUsers] = useState<Student[]>([]);
+  const [friends, setFriends] = useState<Student[]>([]);
+  const [activeChat, setActiveChat] = useState<Student | null>(null);
+  const [messageText, setMessageText] = useState("");
   const queryClient = useQueryClient();
 
   const { data: dbRecommended } = useQuery({
@@ -70,6 +82,35 @@ const ConnectPage = () => {
     queryKey: ['pendingConnections'],
     queryFn: async () => await api.get('/dashboard/connections/pending')
   });
+
+  const { data: dbFriends } = useQuery({
+    queryKey: ['friendsConnections'],
+    queryFn: async () => await api.get('/dashboard/connections/friends')
+  });
+
+  const { data: chatMessages, refetch: refetchMessages } = useQuery({
+    queryKey: ['chatMessages', activeChat?.id],
+    queryFn: async () => {
+      if (!activeChat) return [];
+      return await api.get(`/dashboard/connections/chat/${activeChat.id}`);
+    },
+    enabled: !!activeChat,
+    refetchInterval: 3000
+  });
+
+  const sendMessageMutation = useMutation({
+    mutationFn: (content: string) => api.post(`/dashboard/connections/chat/${activeChat?.id}`, { content }),
+    onSuccess: () => {
+      setMessageText("");
+      refetchMessages();
+    }
+  });
+
+  const handleSendMessage = () => {
+    if (messageText.trim() && activeChat) {
+      sendMessageMutation.mutate(messageText);
+    }
+  };
 
   const acceptMutation = useMutation({
     mutationFn: (requestId: string) => api.post('/dashboard/connections/accept', { requestId }),
@@ -106,6 +147,10 @@ const ConnectPage = () => {
   useEffect(() => {
     if (dbPending) setPendingRequests(dbPending);
   }, [dbPending]);
+
+  useEffect(() => {
+    if (dbFriends) setFriends(dbFriends);
+  }, [dbFriends]);
 
   // All available skills for filtering
   const allSkills: Skill[] = [
@@ -167,6 +212,17 @@ const ConnectPage = () => {
   });
 
   const filteredAllUsers = allUsers.filter(student => {
+    const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         student.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         student.primarySkill.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    const matchesSkills = selectedSkills.length === 0 || 
+                         student.skills.some(skill => selectedSkills.includes(skill.id));
+    
+    return matchesSearch && matchesSkills;
+  });
+
+  const filteredFriends = friends.filter(student => {
     const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          student.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          student.primarySkill.toLowerCase().includes(searchQuery.toLowerCase());
@@ -296,6 +352,11 @@ const ConnectPage = () => {
             All Users
             <Badge variant="secondary">{filteredAllUsers.length}</Badge>
           </TabsTrigger>
+          <TabsTrigger value="friends" className="flex gap-2">
+            <UserCheck className="h-4 w-4" />
+            Friends
+            <Badge variant="secondary">{filteredFriends.length}</Badge>
+          </TabsTrigger>
           <TabsTrigger value="pending" className="flex gap-2">
             <Clock className="h-4 w-4" />
             Pending
@@ -359,6 +420,38 @@ const ConnectPage = () => {
               ) : (
                 <div className="text-center py-6">
                   <p className="text-muted-foreground">No users match your criteria</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+        
+        <TabsContent value="friends" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">My Friends</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {filteredFriends.length > 0 ? (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {filteredFriends.map(student => (
+                    <div key={student.id} className="flex flex-col">
+                      {renderStudentCard(student)}
+                      <Button 
+                        className="mt-2 ml-auto" 
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setActiveChat(student)}
+                      >
+                        <MessageCircle className="mr-2 h-4 w-4" />
+                        Chat
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-6">
+                  <p className="text-muted-foreground">No friends found</p>
                 </div>
               )}
             </CardContent>
@@ -439,6 +532,46 @@ const ConnectPage = () => {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={!!activeChat} onOpenChange={(open) => !open && setActiveChat(null)}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Chat with {activeChat?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col h-[400px]">
+             <ScrollArea className="flex-1 pr-4 mb-4">
+                <div className="space-y-4">
+                  {chatMessages?.map((msg: any) => (
+                    <div key={msg.id} className={`flex flex-col ${msg.senderId === activeChat?.id ? 'items-start' : 'items-end'}`}>
+                      <div className={`px-4 py-2 rounded-lg max-w-[80%] ${msg.senderId === activeChat?.id ? 'bg-secondary text-secondary-foreground' : 'bg-primary text-primary-foreground'}`}>
+                        {msg.content}
+                      </div>
+                      <span className="text-xs text-muted-foreground mt-1">
+                        {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                  ))}
+                  {(!chatMessages || chatMessages.length === 0) && (
+                    <div className="text-center text-muted-foreground py-10">
+                      No messages yet. Say hi!
+                    </div>
+                  )}
+                </div>
+             </ScrollArea>
+             <div className="flex gap-2 mt-auto">
+               <Input 
+                 placeholder="Type a message..." 
+                 value={messageText}
+                 onChange={(e) => setMessageText(e.target.value)}
+                 onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+               />
+               <Button size="icon" onClick={handleSendMessage} disabled={!messageText.trim()}>
+                 <Send className="h-4 w-4" />
+               </Button>
+             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

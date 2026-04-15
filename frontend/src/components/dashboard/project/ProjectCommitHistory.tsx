@@ -66,7 +66,7 @@ const ProjectCommitHistory = ({ repoUrl }: ProjectCommitHistoryProps) => {
   }, [timeRange]);
 
   // Fetch Commits with filters
-  const { data: commits, isLoading, refetch, isRefetching } = useQuery({
+  const { data: commits, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['projectCommits', repoUrl, selectedBranch, selectedAuthor, timeRange],
     queryFn: () => {
       const params = new URLSearchParams({ repoUrl });
@@ -87,6 +87,21 @@ const ProjectCommitHistory = ({ repoUrl }: ProjectCommitHistoryProps) => {
     return (
       <div className="flex justify-center p-12">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="flex flex-col items-center justify-center p-12 text-center border rounded-xl bg-destructive/5 border-destructive/20 mt-6 lg:mx-auto max-w-4xl">
+        <div className="bg-destructive/10 p-4 rounded-full mb-4">
+          <History size={32} className="text-destructive/70" />
+        </div>
+        <h3 className="text-lg font-bold text-destructive mb-2">Failed to load commits</h3>
+        <p className="text-muted-foreground text-sm max-w-md mx-auto mb-6">
+          We couldn't fetch the commit history. Please verify the GitHub repository exists and that the Novice Lync GitHub App has access to it.
+        </p>
+        <Button variant="outline" onClick={() => refetch()}>Try Again</Button>
       </div>
     );
   }
