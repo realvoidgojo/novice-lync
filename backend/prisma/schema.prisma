@@ -17,6 +17,9 @@ model User {
   fullName             String?
   avatar               String?
   bio                  String?
+  portfolioUrl         String?
+  linkedinUrl          String?
+  twitterUrl           String?
   
   // Student Specific
   department           String?

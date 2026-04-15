@@ -20,7 +20,8 @@ import {
   LogOut,
   GraduationCap,
   Globe,
-  Award
+  Award,
+  UserCircle
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -28,7 +29,7 @@ import { useAuth } from "@/contexts/AuthContext";
 const DashboardSidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   
   const handleLogout = () => {
     logout();
@@ -41,6 +42,11 @@ const DashboardSidebar = () => {
       icon: LayoutDashboard, 
       path: "/dashboard", 
       tooltip: "Dashboard" 
+    },
+    { 
+      icon: UserCircle, 
+      path: user?.githubUsername ? `/@${user.githubUsername}` : "/dashboard/settings?setup=true", 
+      tooltip: "My Profile" 
     },
     { 
       icon: UserRound, 
@@ -101,7 +107,9 @@ const DashboardSidebar = () => {
               <SidebarMenuButton 
                 tooltip={item.tooltip}
                 isActive={isActive(item.path)}
-                onClick={() => navigate(item.path)}
+                onClick={() => {
+                  navigate(item.path);
+                }}
               >
                 <item.icon />
                 <span>{item.tooltip}</span>

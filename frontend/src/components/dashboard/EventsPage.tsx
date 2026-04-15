@@ -202,7 +202,7 @@ const EventsPage = () => {
         name: e.name,
         location: "Virtual Event",
         date: new Date(e.date),
-        conductedBy: "Lync Spark Team",
+        conductedBy: "Novice Lync Team",
         domain: [e.type || "Technology"],
         description: "Official event.",
         image: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&auto=format&fit=crop",

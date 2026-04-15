@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import { 
   Search, UserPlus, X, Users, Check, MapPin, Filter, Clock, 
   UserCheck, MessageCircle, Send, GraduationCap, Github, Sparkles
@@ -189,26 +190,41 @@ const ConnectPage = () => {
     <Card key={student.id} className="relative overflow-hidden group hover:border-primary/50 transition-all shadow-sm">
       <CardContent className="p-5 flex items-start gap-4">
         <div className="relative">
-          <Avatar className="h-14 w-14 border border-border/50">
-            <AvatarImage src={student.avatar} alt={student.name} />
-            <AvatarFallback>{student.name.substring(0, 2).toUpperCase()}</AvatarFallback>
-          </Avatar>
+          {student.githubUsername ? (
+            <Link to={`/@${student.githubUsername}`} className="inline-block">
+              <Avatar className="h-14 w-14 border border-border/50 hover:ring-2 hover:ring-primary/50 transition-all cursor-pointer">
+                <AvatarImage src={student.avatar} alt={student.name} />
+                <AvatarFallback>{student.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+              </Avatar>
+            </Link>
+          ) : (
+            <Avatar className="h-14 w-14 border border-border/50">
+              <AvatarImage src={student.avatar} alt={student.name} />
+              <AvatarFallback>{student.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+            </Avatar>
+          )}
           {onlineUsers.includes(student.id) && (
             <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-background rounded-full"></span>
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-lg leading-tight truncate">{student.name}</h3>
+          {student.githubUsername ? (
+            <Link to={`/@${student.githubUsername}`} className="hover:text-primary transition-colors inline-block">
+              <h3 className="font-semibold text-lg leading-tight truncate">{student.name}</h3>
+            </Link>
+          ) : (
+            <h3 className="font-semibold text-lg leading-tight truncate">{student.name}</h3>
+          )}
           <div className="flex flex-col gap-1 mt-1">
             <div className="flex items-center text-sm text-muted-foreground">
               <GraduationCap className="w-3.5 h-3.5 mr-1" />
               <span className="truncate">{student.location}</span>
             </div>
             {student.githubUsername && (
-              <a href={`https://github.com/${student.githubUsername}`} target="_blank" rel="noreferrer" className="flex items-center text-xs text-primary font-medium hover:underline">
+              <Link to={`/@${student.githubUsername}`} className="flex items-center text-xs text-primary font-medium hover:underline w-fit">
                 <Github className="w-3.5 h-3.5 mr-1" />
                 <span>@{student.githubUsername}</span>
-              </a>
+              </Link>
             )}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">

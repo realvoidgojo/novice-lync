@@ -157,3 +157,54 @@ export const verifyAndUpdateGithub = async (req: any, res: Response): Promise<vo
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
+
+export const getPublicProfile = async (req: any, res: Response): Promise<void> => {
+  try {
+    const { githubUsername } = req.params;
+
+    if (!githubUsername) {
+      res.status(400).json({ error: 'GitHub username is required' });
+      return;
+    }
+
+    const userProfile = await prisma.user.findUnique({
+      where: { githubUsername },
+      select: {
+        id: true,
+        fullName: true,
+        githubUsername: true,
+        department: true,
+        year: true,
+        primaryRole: true,
+        interestedDomain: true,
+        primarySkill: true,
+        secondarySkills: true,
+        bio: true,
+        portfolioUrl: true,
+        linkedinUrl: true,
+        twitterUrl: true,
+        avatar: true,
+        points: true,
+        certifications: true,
+        _count: {
+          select: {
+            teams: true,
+            communities: true,
+            sentRequests: { where: { status: 'ACCEPTED' } },
+            receivedRequests: { where: { status: 'ACCEPTED' } }
+          }
+        }
+      }
+    });
+
+    if (!userProfile) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    res.json(userProfile);
+  } catch (error) {
+    console.error('Get Public Profile Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};

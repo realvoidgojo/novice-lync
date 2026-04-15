@@ -8,7 +8,7 @@ import { getMyCommunities, getExploreCommunities, joinCommunity } from './contro
 import { getAchievements } from './controllers/achievement.controller.js';
 import { getMyTeams, getAllTeams, joinTeam, createTeam } from './controllers/team.controller.js';
 import { requestConnection, acceptConnection, declineConnection } from './controllers/connection.controller.js';
-import { updateProfile, changePassword, verifyAndUpdateGithub } from './controllers/user.controller.js';
+import { updateProfile, changePassword, verifyAndUpdateGithub, getPublicProfile } from './controllers/user.controller.js';
 import { handleGithubCallback, saveGithubInstallation, deleteGithubInstallation, getStudentInsights, handleGithubWebhook, syncGithubInstallation, getProjectCommits, getProjectBranches, getProjectCollaborators, getProjectContributorStats } from './controllers/github.controller.js';
 
 const router = Router();
@@ -53,6 +53,7 @@ router.post('/dashboard/teams/create', authMiddleware, createTeam);
 router.patch('/users/profile', authMiddleware, updateProfile);
 router.post('/users/change-password', authMiddleware, changePassword);
 router.post('/users/verify-github', authMiddleware, verifyAndUpdateGithub);
+router.get('/users/profile/:githubUsername', getPublicProfile);
 
 // Secure the match route with the Auth Middleware
 router.post('/match/projects', authMiddleware, matchProjects);

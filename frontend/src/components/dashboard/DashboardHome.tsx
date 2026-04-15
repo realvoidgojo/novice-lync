@@ -31,7 +31,10 @@ const DashboardHome = () => {
     skill: user?.primarySkill || "Computer Science",
     year: user?.year || "I",
     email: user?.email || "",
-    id: user?.id || "N/A"
+    id: user?.id || "N/A",
+    bio: user?.bio,
+    domain: user?.interestedDomain,
+    secondarySkills: Array.isArray(user?.secondarySkills) ? user.secondarySkills : (user?.secondarySkills ? String(user.secondarySkills).split(",").map((s: string) => s.trim()) : [])
   };
 
   // Convert array to Record<string, number>

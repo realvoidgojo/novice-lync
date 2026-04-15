@@ -292,6 +292,23 @@ const SettingsPage = () => {
         </TabsList>
 
         <TabsContent value="account" className="space-y-4">
+          {!githubUsername && new URLSearchParams(location.search).get("setup") === "true" && (
+            <Card className="border-primary/50 shadow-md bg-primary/5 mb-6 animate-in slide-in-from-top-4 fade-in duration-500">
+              <CardContent className="flex flex-col items-center justify-center p-10 text-center space-y-4">
+                <div className="bg-background shadow-inner shadow-primary/20 p-4 rounded-full border border-primary/20">
+                  <Github size={48} className="text-primary" />
+                </div>
+                <h2 className="text-2xl font-bold">Your public profile is almost ready</h2>
+                <p className="text-muted-foreground max-w-md">
+                  Connect your GitHub account to claim your unique /@username link and unlock your developer profile.
+                </p>
+                <Button onClick={handleInitiateGithubVerify} className="mt-4 gap-2 h-12 px-8 shadow-xl shadow-primary/30 font-bold bg-primary hover:bg-primary/90 text-white rounded-xl transition-all hover:scale-105 active:scale-95">
+                  <RefreshCw size={18} />
+                  Connect GitHub
+                </Button>
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardHeader>
               <CardTitle>Profile Information</CardTitle>
