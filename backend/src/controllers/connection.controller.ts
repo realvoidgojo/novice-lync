@@ -1,11 +1,5 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
-import { spawn } from 'child_process';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 export const getRecommendedConnections = async (req: any, res: Response) => {
   try {
@@ -26,6 +20,12 @@ export const getRecommendedConnections = async (req: any, res: Response) => {
       return;
     }
 
+    const currentUser = allStudents.find(u => u.id === userId);
+    if (!currentUser) {
+      res.json([]);
+      return;
+    }
+
     // Exclude users who already have a connection or pending request
     const existingConnections = allStudents.filter(u => {
       const hasSent = u.receivedRequests.some(r => r.senderId === userId);
@@ -33,74 +33,53 @@ export const getRecommendedConnections = async (req: any, res: Response) => {
       return hasSent || hasReceived;
     }).map(u => u.id);
 
-    // Prepare data for Python engine
-    const inputData = {
-      currentUserId: userId,
-      users: allStudents.map(u => ({
-        id: u.id,
-        skills: u.skills,
-        primarySkill: u.primarySkill,
-        teams: u.teams.map(t => t.teamId)
-      }))
-    };
+    // Filter out existing connections and the current user
+    const potentialUsers = allStudents.filter(u => u.id !== userId && !existingConnections.includes(u.id));
 
-    // Run Python recommendation engine
-    const scriptPath = path.join(__dirname, '../scripts/recommend_engine.py');
-    const pythonProcess = spawn('python', [scriptPath]);
+    // Calculate Compatibility Score
+    const scoredUsers = potentialUsers.map(user => {
+      let score = 0;
 
-    let outputData = '';
-    let errorData = '';
-
-    pythonProcess.stdin.write(JSON.stringify(inputData));
-    pythonProcess.stdin.end();
-
-    pythonProcess.stdout.on('data', (data) => {
-      outputData += data.toString();
-    });
-
-    pythonProcess.stderr.on('data', (data) => {
-      errorData += data.toString();
-    });
-
-    pythonProcess.on('close', async (code) => {
-      if (code !== 0) {
-        console.error('Python Script Error:', errorData);
-        return res.status(500).json({ error: 'Recommendation Engine Error' });
+      // Skill Overlap (+3 points per matching skill)
+      if (user.skills && currentUser.skills) {
+        const commonSkills = user.skills.filter(skill => currentUser.skills.includes(skill));
+        score += commonSkills.length * 3;
       }
 
-      try {
-        const recommendations = JSON.parse(outputData);
-        
-        // recommendations is an array of {id, final_score, ...}
-        // Filter out existing connections and current user
-        const recommendedIds = recommendations
-          .filter((rec: any) => rec.id !== userId && !existingConnections.includes(rec.id))
-          .map((rec: any) => rec.id);
-
-        // Fetch full data for these IDs in the correct order
-        const recommendedUsers = await Promise.all(
-          recommendedIds.map(async (id: string) => {
-            const user = allStudents.find(u => u.id === id);
-            if (!user) return null;
-            return {
-              id: user.id,
-              name: user.name,
-              avatar: user.avatar,
-              location: user.location || "Unknown Location",
-              primarySkill: user.primarySkill || "Student",
-              skills: user.skills.map(s => ({ id: s, name: s })),
-              timeAgo: "Recently active",
-              score: recommendations.find((r: any) => r.id === id)?.final_score
-            };
-          })
-        );
-
-        res.json(recommendedUsers.filter(u => u !== null).slice(0, 10));
-      } catch (parseError) {
-        console.error('JSON Parse Error:', parseError, outputData);
-        res.status(500).json({ error: 'Failed to parse recommendations' });
+      // Primary Skill Match (+5 points)
+      if (user.primarySkill && currentUser.primarySkill && user.primarySkill === currentUser.primarySkill) {
+        score += 5;
       }
+
+      // Shared Teams (+4 points per shared team)
+      if (user.teams && currentUser.teams) {
+        const currentUserTeamIds = currentUser.teams.map(t => t.teamId);
+        const sharedTeams = user.teams.filter(t => currentUserTeamIds.includes(t.teamId));
+        score += sharedTeams.length * 4;
+      }
+
+      // Random Factor (+0 to 2 points)
+      score += Math.random() * 2;
+
+      return {
+        id: user.id,
+        name: user.name,
+        avatar: user.avatar,
+        location: user.location || "Unknown Location",
+        primarySkill: user.primarySkill || "Student",
+        skills: user.skills ? user.skills.map(s => ({ id: s, name: s })) : [],
+        timeAgo: "Recently active",
+        score: score
+      };
     });
+
+    // Sort descending by score
+    scoredUsers.sort((a, b) => b.score - a.score);
+    
+    // Slice top 10
+    const topRecommendations = scoredUsers.slice(0, 10);
+
+    res.json(topRecommendations);
 
   } catch (error) {
     console.error('Connection Error:', error);
