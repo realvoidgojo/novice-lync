@@ -44,12 +44,23 @@ io.on('connection', (socket) => {
   if (userId && userId !== "undefined") {
     userSocketMap.set(userId, socket.id);
     console.log(`[Socket] User ${userId} connected (${socket.id})`);
+    
+    // Broadcast updated online users list
+    io.emit('online_users', Array.from(userSocketMap.keys()));
   }
 
   socket.on('disconnect', () => {
     if (userId) {
-      userSocketMap.delete(userId);
-      console.log(`[Socket] User ${userId} disconnected`);
+      // Only delete if this specific socket is the one currently mapped
+      // This prevents race conditions where a fast reconnect (e.g. React Strict Mode) 
+      // connects a new socket before the old one fully disconnects
+      if (userSocketMap.get(userId) === socket.id) {
+        userSocketMap.delete(userId);
+        console.log(`[Socket] User ${userId} disconnected`);
+        
+        // Broadcast updated online users list
+        io.emit('online_users', Array.from(userSocketMap.keys()));
+      }
     }
   });
 });

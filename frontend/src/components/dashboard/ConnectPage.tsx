@@ -32,7 +32,7 @@ type PendingRequest = Student & { type: "incoming" | "outgoing" };
 const ConnectPage = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const { socket } = useChatSocket(user?.id);
+  const { socket, onlineUsers } = useChatSocket(user?.id);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
@@ -193,8 +193,9 @@ const ConnectPage = () => {
             <AvatarImage src={student.avatar} alt={student.name} />
             <AvatarFallback>{student.name.substring(0, 2).toUpperCase()}</AvatarFallback>
           </Avatar>
-          {/* Mock Online Indicator - in real app, check via socket map presence */}
-          <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-background rounded-full"></span>
+          {onlineUsers.includes(student.id) && (
+            <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-background rounded-full"></span>
+          )}
         </div>
         <div className="flex-1 min-w-0">
           <h3 className="font-semibold text-lg leading-tight truncate">{student.name}</h3>
@@ -388,10 +389,17 @@ const ConnectPage = () => {
               </Avatar>
               <div>
                 <SheetTitle className="text-base">{activeChat?.name}</SheetTitle>
-                <div className="flex items-center text-xs text-green-500 font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-500 mr-1.5 -ml-0.5 animate-pulse"></span>
-                  Online
-                </div>
+                {activeChat && onlineUsers.includes(activeChat.id) ? (
+                  <div className="flex items-center text-xs text-green-500 font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 mr-1.5 -ml-0.5 animate-pulse"></span>
+                    Online
+                  </div>
+                ) : (
+                  <div className="flex items-center text-xs text-muted-foreground font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground mr-1.5 -ml-0.5"></span>
+                    Offline
+                  </div>
+                )}
               </div>
             </div>
           </SheetHeader>
