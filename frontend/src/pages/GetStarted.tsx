@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -61,10 +61,13 @@ const GetStarted = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  const codeProcessed = React.useRef(false);
+
   useEffect(() => {
     // Handle GitHub OAuth Redirect Back
     const code = searchParams.get("code");
-    if (code) {
+    if (code && !codeProcessed.current) {
+      codeProcessed.current = true;
       // Restore state from sessionStorage
       const savedType = sessionStorage.getItem("signupType");
       if (savedType === "student") {
