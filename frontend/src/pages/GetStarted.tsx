@@ -116,7 +116,7 @@ const GetStarted = () => {
 
     const clientId = (import.meta as any).env.VITE_GITHUB_OAUTH_CLIENT_ID;
     const redirectUri = window.location.origin + "/get-started";
-    window.location.href = `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=read:user`;
+    window.open(`https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=read:user`, '_blank');
   };
 
   const handleStudentSubmit = async (e: React.FormEvent) => {
