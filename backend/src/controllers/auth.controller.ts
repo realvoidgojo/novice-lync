@@ -69,6 +69,7 @@ export const verifyGithub = async (req: Request, res: Response): Promise<void> =
 
     const tokenData = await tokenResponse.json();
     if (tokenData.error) {
+      console.error("[GitHub Token Error Details]:", tokenData);
       res.status(400).json({ error: tokenData.error_description || 'Invalid GitHub code' });
       return;
     }
