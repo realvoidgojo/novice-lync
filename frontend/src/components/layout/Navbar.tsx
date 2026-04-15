@@ -54,7 +54,7 @@ const Navbar = () => {
                 Log in
               </Button>
             </Link>
-            <Link to="/auth?register=true">
+            <Link to="/get-started">
               <Button size="sm">Get Started</Button>
             </Link>
           </div>
@@ -104,7 +104,7 @@ const Navbar = () => {
                   Log in
                 </Button>
               </Link>
-              <Link to="/auth?register=true" onClick={() => setIsMenuOpen(false)}>
+              <Link to="/get-started" onClick={() => setIsMenuOpen(false)}>
                 <Button className="w-full">Get Started</Button>
               </Link>
             </div>

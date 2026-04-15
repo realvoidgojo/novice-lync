@@ -41,8 +41,8 @@ export const getRecommendedConnections = async (req: any, res: Response) => {
       let score = 0;
 
       // Skill Overlap (+3 points per matching skill)
-      if (user.skills && currentUser.skills) {
-        const commonSkills = user.skills.filter(skill => currentUser.skills.includes(skill));
+      if (user.secondarySkills && currentUser.secondarySkills) {
+        const commonSkills = user.secondarySkills.filter((skill: string) => currentUser.secondarySkills.includes(skill));
         score += commonSkills.length * 3;
       }
 
@@ -63,11 +63,11 @@ export const getRecommendedConnections = async (req: any, res: Response) => {
 
       return {
         id: user.id,
-        name: user.name,
+        name: user.fullName || "Unknown",
         avatar: user.avatar,
-        location: user.location || "Unknown Location",
+        location: user.department || "Unknown Location",
         primarySkill: user.primarySkill || "Student",
-        skills: user.skills ? user.skills.map(s => ({ id: s, name: s })) : [],
+        skills: user.secondarySkills ? user.secondarySkills.map((s: string) => ({ id: s, name: s })) : [],
         timeAgo: "Recently active",
         score: score
       };
@@ -104,21 +104,21 @@ export const getPendingRequests = async (req: any, res: Response) => {
     const requests = [
       ...incoming.map(req => ({
         id: req.id,
-        name: req.sender.name,
+        name: req.sender.fullName || "Unknown",
         avatar: req.sender.avatar,
-        location: req.sender.location || "Unknown Location",
+        location: req.sender.department || "Unknown Location",
         primarySkill: req.sender.primarySkill || "Student",
-        skills: req.sender.skills.map(s => ({ id: s, name: s })),
+        skills: req.sender.secondarySkills.map((s: string) => ({ id: s, name: s })),
         timeAgo: "2 hours ago",
         type: "incoming"
       })),
       ...outgoing.map(req => ({
         id: req.id,
-        name: req.receiver.name,
+        name: req.receiver.fullName || "Unknown",
         avatar: req.receiver.avatar,
-        location: req.receiver.location || "Unknown Location",
+        location: req.receiver.department || "Unknown Location",
         primarySkill: req.receiver.primarySkill || "Student",
-        skills: req.receiver.skills.map(s => ({ id: s, name: s })),
+        skills: req.receiver.secondarySkills.map((s: string) => ({ id: s, name: s })),
         timeAgo: "2 hours ago",
         type: "outgoing"
       }))
@@ -205,11 +205,11 @@ export const getAllUsers = async (req: any, res: Response) => {
     
     const allUsers = users.map(user => ({
       id: user.id,
-      name: user.name,
+      name: user.fullName || "Unknown",
       avatar: user.avatar,
-      location: user.location || "Unknown Location",
+      location: user.department || "Unknown Location",
       primarySkill: user.primarySkill || "Student",
-      skills: user.skills.map(s => ({ id: s, name: s })),
+      skills: user.secondarySkills.map((s: string) => ({ id: s, name: s })),
       timeAgo: "Joined recently"
     }));
     
@@ -238,19 +238,19 @@ export const getFriends = async (req: any, res: Response) => {
     const friends = [
       ...incoming.map(req => ({
         id: req.sender.id,
-        name: req.sender.name,
+        name: req.sender.fullName || "Unknown",
         avatar: req.sender.avatar,
-        location: req.sender.location || "Unknown Location",
+        location: req.sender.department || "Unknown Location",
         primarySkill: req.sender.primarySkill || "Student",
-        skills: req.sender.skills.map(s => ({ id: s, name: s }))
+        skills: req.sender.secondarySkills.map((s: string) => ({ id: s, name: s }))
       })),
       ...outgoing.map(req => ({
         id: req.receiver.id,
-        name: req.receiver.name,
+        name: req.receiver.fullName || "Unknown",
         avatar: req.receiver.avatar,
-        location: req.receiver.location || "Unknown Location",
+        location: req.receiver.department || "Unknown Location",
         primarySkill: req.receiver.primarySkill || "Student",
-        skills: req.receiver.skills.map(s => ({ id: s, name: s }))
+        skills: req.receiver.secondarySkills.map((s: string) => ({ id: s, name: s }))
       }))
     ];
     

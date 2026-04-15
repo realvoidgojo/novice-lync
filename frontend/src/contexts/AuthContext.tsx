@@ -5,11 +5,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 interface User {
   id: string;
   email: string;
-  name: string;
+  fullName?: string;
+  name?: string;
   role: string;
   avatar?: string;
   location?: string;
+  department?: string;
+  year?: string;
+  bio?: string;
+  primaryRole?: string;
+  interestedDomain?: string;
   primarySkill?: string;
+  secondarySkills?: string[];
   githubInstallationId?: string;
   githubUsername?: string;
 }

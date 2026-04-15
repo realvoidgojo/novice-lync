@@ -11,36 +11,55 @@ datasource db {
 }
 
 model User {
-  id             String                      @id @default(uuid())
-  email          String                      @unique
-  password       String
-  name           String?
-  avatar         String?
-  location       String?
-  primarySkill   String?
-  points         Int                         @default(0)
-  role           Role                        @default(STUDENT)
-  skills         String[]
-  githubUsername String?
+  id                   String              @id @default(uuid())
+  email                String              @unique
+  password             String
+  fullName             String?
+  avatar               String?
+  
+  // Student Specific
+  department           String?
+  year                 Year?
+  academicYearStart    Int?
+  academicYearEnd      Int?
+  primaryRole          String?
+  interestedDomain     String?
+  primarySkill         String?
+  secondarySkills      String[]
+  githubUsername       String?             @unique
+  githubVerified       Boolean             @default(false)
   githubInstallationId String?
-  embedding      Float[] @default([]) // Replaced unsupported vector for local dev
+
+  // Staff Specific
+  designation          String?
+
+  points               Int                 @default(0)
+  role                 Role                @default(STUDENT)
+  embedding            Float[]             @default([]) // Replaced unsupported vector for local dev
 
   // Relations
-  teamsAsLead      Team[]              @relation("TeamLead")
-  teamsAsMentor    Team[]              @relation("TeamMentor")
-  teams            TeamMember[]
-  certifications   Certification[]
-  sentRequests     ConnectionRequest[] @relation("SentRequests")
-  receivedRequests ConnectionRequest[] @relation("ReceivedRequests")
-  sentMessages     Message[]           @relation("SentMessages")
-  receivedMessages Message[]           @relation("ReceivedMessages")
-  communities      CommunityMember[]
+  teamsAsLead          Team[]              @relation("TeamLead")
+  teamsAsMentor        Team[]              @relation("TeamMentor")
+  teams                TeamMember[]
+  certifications       Certification[]
+  sentRequests         ConnectionRequest[] @relation("SentRequests")
+  receivedRequests     ConnectionRequest[] @relation("ReceivedRequests")
+  sentMessages         Message[]           @relation("SentMessages")
+  receivedMessages     Message[]           @relation("ReceivedMessages")
+  communities          CommunityMember[]
 }
 
 enum Role {
   STUDENT
   MENTOR
   INSTITUTION
+}
+
+enum Year {
+  I
+  II
+  III
+  IV
 }
 
 model Team {

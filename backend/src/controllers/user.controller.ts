@@ -4,15 +4,15 @@ import { prisma } from '../lib/prisma.js';
 export const updateProfile = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
-    const { name, avatar, primarySkill, location, bio, githubUsername } = req.body;
+    const { fullName, avatar, primarySkill, department, githubUsername } = req.body;
     
     const user = await prisma.user.update({
       where: { id: userId },
       data: {
-        name,
+        fullName,
         avatar,
         primarySkill,
-        location,
+        department,
         githubUsername
       }
     });

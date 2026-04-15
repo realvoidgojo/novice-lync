@@ -46,37 +46,106 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-export const register = async (req: Request, res: Response): Promise<void> => {
+export const verifyGithub = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { email, password, name, role, location, primarySkill, skills, githubUsername } = req.body;
+    const { code, expectedUsername } = req.body;
+    if (!code || !expectedUsername) {
+      res.status(400).json({ error: 'Code and expectedUsername are required' });
+      return;
+    }
+
+    const tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({
+        client_id: process.env.GITHUB_OAUTH_CLIENT_ID,
+        client_secret: process.env.GITHUB_OAUTH_CLIENT_SECRET,
+        code
+      })
+    });
+
+    const tokenData = await tokenResponse.json();
+    if (tokenData.error) {
+      res.status(400).json({ error: tokenData.error_description || 'Invalid GitHub code' });
+      return;
+    }
+
+    const { access_token } = tokenData;
+
+    const userResponse = await fetch('https://api.github.com/user', {
+      headers: {
+        'Authorization': `Bearer ${access_token}`,
+        'Accept': 'application/vnd.github.v3+json'
+      }
+    });
+
+    const userData = await userResponse.json();
+
+    if (userData.login && userData.login.toLowerCase() === expectedUsername.toLowerCase()) {
+      res.json({ verified: true, avatarUrl: userData.avatar_url });
+    } else {
+      res.status(400).json({ error: 'GitHub account does not match the provided username' });
+    }
+  } catch (error) {
+    console.error('GitHub verify error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+export const registerStudent = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const {
+      email, password, fullName, department, year,
+      academicYearStart, academicYearEnd, primaryRole,
+      interestedDomain, primarySkill, secondarySkills,
+      githubUsername, githubVerified, avatar
+    } = req.body;
     
-    if (!email || !password) {
-      res.status(400).json({ error: 'Email and password are required' });
+    if (!email || !password || !fullName || !department || !year) {
+      res.status(400).json({ error: 'Missing required student fields' });
       return;
     }
 
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
-      res.status(400).json({ error: 'User already exists' });
+      res.status(400).json({ error: 'User already exists with this email' });
       return;
+    }
+    
+    if (githubUsername) {
+      const existingGithub = await prisma.user.findFirst({ where: { githubUsername } });
+      if (existingGithub) {
+        res.status(400).json({ error: 'GitHub username is already linked to another account' });
+        return;
+      }
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const parsedSkills = typeof skills === 'string' 
-      ? skills.split(',').map(s => s.trim()).filter(Boolean) 
-      : (Array.isArray(skills) ? skills : []);
+    const parsedSkills = typeof secondarySkills === 'string' 
+      ? secondarySkills.split(',').map(s => s.trim()).filter(Boolean) 
+      : (Array.isArray(secondarySkills) ? secondarySkills : []);
 
     const user = await prisma.user.create({
       data: {
         email,
         password: hashedPassword,
-        name,
-        location,
+        fullName,
+        department,
+        year,
+        academicYearStart: academicYearStart ? parseInt(academicYearStart) : null,
+        academicYearEnd: academicYearEnd ? parseInt(academicYearEnd) : null,
+        primaryRole,
+        interestedDomain,
         primarySkill,
-        skills: parsedSkills.length > 0 ? parsedSkills : undefined,
+        secondarySkills: parsedSkills,
         githubUsername,
-        role: role || 'STUDENT'
+        githubVerified,
+        avatar,
+        role: 'STUDENT'
       }
     });
 
@@ -87,13 +156,56 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     );
 
     const { password: _, ...userWithoutPassword } = user;
-
-    res.status(201).json({
-      token,
-      user: userWithoutPassword
-    });
+    res.status(201).json({ token, user: userWithoutPassword });
   } catch (error) {
-    console.error('Register error:', error);
+    console.error('Student Register error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+export const registerStaff = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { email, password, fullName, designation, accessCode } = req.body;
+    
+    if (!email || !password || !fullName || !designation) {
+      res.status(400).json({ error: 'Missing required staff fields' });
+      return;
+    }
+    
+    const EXPECTED_ACCESS_CODE = process.env.STAFF_ACCESS_CODE || 'LYNC_STAFF_2026';
+    if (accessCode !== EXPECTED_ACCESS_CODE) {
+      res.status(403).json({ error: 'Invalid Staff Access Code' });
+      return;
+    }
+
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      res.status(400).json({ error: 'User already exists with this email' });
+      return;
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const user = await prisma.user.create({
+      data: {
+        email,
+        password: hashedPassword,
+        fullName,
+        designation,
+        role: 'INSTITUTION'
+      }
+    });
+
+    const token = jwt.sign(
+      { id: user.id, role: user.role, email: user.email },
+      JWT_SECRET,
+      { expiresIn: '1d' }
+    );
+
+    const { password: _, ...userWithoutPassword } = user;
+    res.status(201).json({ token, user: userWithoutPassword });
+  } catch (error) {
+    console.error('Staff Register error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
@@ -112,3 +224,4 @@ export const getMe = async (req: any, res: Response): Promise<void> => {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 }
+

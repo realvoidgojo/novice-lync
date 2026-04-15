@@ -11,7 +11,7 @@ type StudentProfileProps = {
     age: number;
     college: string;
     degree: string;
-    year: number;
+    year: string | number;
     email: string;
     id: string;
   };

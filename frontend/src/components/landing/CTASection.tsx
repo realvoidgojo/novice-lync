@@ -21,7 +21,7 @@ const CTASection = () => {
                   Join thousands of college students discovering new opportunities, building projects, and enhancing their skills together.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center md:justify-start">
-                  <Link to="/auth?register=true">
+                  <Link to="/get-started">
                     <Button size="lg" className="font-medium text-base px-6">
                       <Sparkles className="mr-2 h-5 w-5" /> Get Started
                     </Button>

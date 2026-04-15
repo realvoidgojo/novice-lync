@@ -49,11 +49,11 @@ import { CheckCircle2, XCircle, ExternalLink, RefreshCw, Search } from "lucide-r
 
 const SettingsPage = () => {
   const { user, login } = useAuth();
-  const [name, setName] = useState(user?.name || "");
+  const [name, setName] = useState(user?.fullName || "");
   const [email, setEmail] = useState(user?.email || "");
   const [major, setMajor] = useState(user?.primarySkill || "Computer Science");
-  const [university, setUniversity] = useState(user?.location || "University");
-  const [bio, setBio] = useState("");
+  const [university, setUniversity] = useState(user?.department || "University");
+  const [bio, setBio] = useState(user?.bio || "");
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [emailNotifications, setEmailNotifications] = useState(true);
@@ -110,9 +110,9 @@ const SettingsPage = () => {
 
   const handleSaveProfile = () => {
     updateProfileMutation.mutate({
-      name,
+      fullName: name,
       primarySkill: major,
-      location: university,
+      department: university,
       githubUsername,
       bio
     });
@@ -239,8 +239,24 @@ const SettingsPage = () => {
                   <Input id="github-username" value={githubUsername} onChange={(e) => setGithubUsername(e.target.value)} placeholder="e.g. realvoidgojo" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="major">Major</Label>
+                  <Label htmlFor="major">Primary Skill</Label>
                   <Input id="major" value={major} onChange={(e) => setMajor(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="university">Department</Label>
+                  <Input id="university" value={university} onChange={(e) => setUniversity(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="role">Primary Role</Label>
+                  <Input id="role" value={user?.primaryRole || ''} disabled placeholder="Set during onboarding" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="domain">Interested Domain</Label>
+                  <Input id="domain" value={user?.interestedDomain || ''} disabled placeholder="Set during onboarding" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="secondary-skills">Secondary Skills</Label>
+                  <Input id="secondary-skills" value={user?.secondarySkills?.join(', ') || ''} disabled placeholder="Skills" />
                 </div>
               </div>
 

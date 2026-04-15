@@ -71,7 +71,7 @@ const HeroSection = () => {
               isVisible ? "opacity-100 transform translate-y-0" : "opacity-0 transform translate-y-8"
             } transition-all duration-1000 delay-300 ease-out mt-10 flex flex-col sm:flex-row gap-4`}
           >
-            <Link to="/auth?register=true">
+            <Link to="/get-started">
               <Button size="lg" className="font-medium text-base px-6">
                 Get Started
               </Button>

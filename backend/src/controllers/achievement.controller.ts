@@ -12,7 +12,7 @@ export const getAchievements = async (req: any, res: Response) => {
     if (!user) return res.status(404).json({ error: 'User not found' });
     
     const response = {
-      name: user.name,
+      name: user.fullName || "User",
       level: Math.floor(user.points / 500) + 1,
       rank: "Rising Star",
       totalPoints: user.points,

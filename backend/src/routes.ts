@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { matchProjects } from './controllers/match.controller.js';
 import { authMiddleware } from './middleware/auth.middleware.js';
-import { login, register, getMe } from './controllers/auth.controller.js';
+import { login, registerStudent, registerStaff, verifyGithub, getMe } from './controllers/auth.controller.js';
 import { getStats, getActivity, getProjects, getEvents, getProjectById, updateProject, createProject, deleteProject } from './controllers/dashboard.controller.js';
 import { getRecommendedConnections, getPendingRequests, getAllUsers, getFriends, getMessages, sendMessage } from './controllers/connection.controller.js';
 import { getMyCommunities, getExploreCommunities, joinCommunity } from './controllers/community.controller.js';
@@ -14,7 +14,9 @@ import { handleGithubCallback, saveGithubInstallation, deleteGithubInstallation,
 const router = Router();
 
 router.post('/auth/login', login);
-router.post('/auth/register', register);
+router.post('/auth/register/student', registerStudent);
+router.post('/auth/register/staff', registerStaff);
+router.post('/auth/github/verify', verifyGithub);
 router.get('/users/me', authMiddleware, getMe);
 
 router.get('/dashboard/stats', authMiddleware, getStats);
