@@ -182,7 +182,7 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
           </div>
         </div>
 
-        {/* Right Column: Stats & Activity */}
+        {/* Right Column: Stats & Achievements */}
         <div className="lg:col-span-8 space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Card className="border-border/50 shadow-sm bg-card hover:border-primary/30 transition-colors">
@@ -225,8 +225,6 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
               </CardContent>
             </Card>
           </div>
-
-          <GithubHeatmap username={profile.githubUsername} />
 
           <Card className="border-border/50 shadow-sm overflow-hidden">
             <CardHeader className="border-b pb-4 px-6 pt-6 bg-muted/20">
@@ -281,7 +279,11 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
                </div>
             </CardContent>
           </Card>
+        </div>
 
+        {/* Bottom Section: GitHub Contributions - Full Width Row */}
+        <div className="lg:col-span-12 mt-4">
+          <GithubHeatmap username={profile.githubUsername} />
         </div>
       </div>
     </div>
