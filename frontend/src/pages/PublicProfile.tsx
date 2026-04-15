@@ -13,59 +13,8 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
+import GithubHeatmap from '@/components/shared/GithubHeatmap';
 
-// Generates a random color index from 0 to 4 to represent the GitHub heatmap intensity
-const generateMockHeatmap = () => {
-  const days = 365; // ~52 weeks * 7 days
-  return Array.from({ length: days }).map(() => {
-    // 60% chance of 0 activity, 40% chance of some activity
-    if (Math.random() < 0.6) return 0;
-    return Math.floor(Math.random() * 4) + 1;
-  });
-};
-
-const getColorClass = (level: number) => {
-  switch (level) {
-    case 1: return 'bg-primary/30';
-    case 2: return 'bg-primary/50';
-    case 3: return 'bg-primary/80';
-    case 4: return 'bg-primary';
-    default: return 'bg-muted/30'; // empty
-  }
-};
-
-const HeatmapMock = () => {
-  const data = useMemo(() => generateMockHeatmap(), []);
-  
-  return (
-    <div className="flex flex-col gap-2 p-4 rounded-xl border bg-card w-full overflow-x-auto">
-      <div className="flex justify-between items-center mb-2">
-        <h3 className="text-sm font-semibold">Activity Heatmap</h3>
-        <span className="text-xs text-muted-foreground">{data.filter(d => d > 0).length} contributions in the last year</span>
-      </div>
-      <div className="min-w-fit">
-        <div style={{ display: 'grid', gridTemplateRows: 'repeat(7, 1fr)', gridAutoFlow: 'column', gap: '3px' }}>
-          {data.map((level, i) => (
-            <div 
-              key={i} 
-              className={`w-3 h-3 rounded-[2px] ${getColorClass(level)} hover:ring-1 hover:ring-primary/50 transition-all cursor-pointer`}
-              title={`Activity level: ${level}`}
-            />
-          ))}
-        </div>
-        <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-2">
-          <span>Less</span>
-          <div className="flex gap-[3px]">
-            {[0, 1, 2, 3, 4].map(l => (
-               <div key={l} className={`w-3 h-3 rounded-[2px] ${getColorClass(l)}`} />
-            ))}
-          </div>
-          <span>More</span>
-        </div>
-      </div>
-    </div>
-  );
-};
 
 const ProfileSkeleton = () => (
   <div className="max-w-6xl mx-auto p-4 md:p-8 space-y-6">
@@ -277,7 +226,7 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
             </Card>
           </div>
 
-          <HeatmapMock />
+          <GithubHeatmap username={profile.githubUsername} />
 
           <Card className="border-border/50 shadow-sm overflow-hidden">
             <CardHeader className="border-b pb-4 px-6 pt-6 bg-muted/20">

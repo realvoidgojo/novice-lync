@@ -1,6 +1,6 @@
 import { format } from "date-fns";
 import { Users, Briefcase, Calendar, Award } from "lucide-react";
-import ActivityCalendar from "./ActivityCalendar";
+import GithubHeatmap from "@/components/shared/GithubHeatmap";
 import ProjectProgressChart from "./ProjectProgressChart";
 import StatCard from "./StatCard";
 import TeamMembers from "./TeamMembers";
@@ -17,10 +17,6 @@ const DashboardHome = () => {
     queryFn: () => api.get('/dashboard/stats')
   });
 
-  const { data: activityList } = useQuery({
-    queryKey: ['dashboard', 'activity'],
-    queryFn: () => api.get('/dashboard/activity')
-  });
 
   // Calculate studentData based on user
   const studentData = {
@@ -37,13 +33,6 @@ const DashboardHome = () => {
     secondarySkills: Array.isArray(user?.secondarySkills) ? user.secondarySkills : (user?.secondarySkills ? String(user.secondarySkills).split(",").map((s: string) => s.trim()) : [])
   };
 
-  // Convert array to Record<string, number>
-  const activityData: Record<string, number> = {};
-  if (activityList && Array.isArray(activityList)) {
-    activityList.forEach((item: any) => {
-      activityData[item.date] = item.count;
-    });
-  }
 
   return (
     <div className="space-y-6">
@@ -80,8 +69,8 @@ const DashboardHome = () => {
         />
       </div>
       
-      {/* Activity Calendar */}
-      <ActivityCalendar activityData={activityData} />
+      {/* GitHub Contributions */}
+      {user?.githubUsername && <GithubHeatmap username={user.githubUsername} />}
       
       {/* Charts and data */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
