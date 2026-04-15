@@ -1,26 +1,58 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import { createServer } from 'http';
+import { Server } from 'socket.io';
 import apiRoutes from './routes.js';
 import { handleGithubCallback } from './controllers/github.controller.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const httpServer = createServer(app);
+
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://localhost:8080',
+  'http://localhost:8081',
+  /\.vercel\.app$/, // Allow all Vercel deployments
+  'https://lync-spark-connect.vercel.app' // Optional: explicit production URL
+];
 
 app.use(cors({
-  origin: [
-    'http://localhost:5173',
-    'http://localhost:8080',
-    'http://localhost:8081',
-    /\.vercel\.app$/, // Allow all Vercel deployments
-    'https://lync-spark-connect.vercel.app' // Optional: explicit production URL
-  ],
+  origin: allowedOrigins,
   credentials: true
 }));
 app.use(express.json());
 
 // Main API Router
 app.use('/api', apiRoutes);
+
+// Socket.io Setup
+export const io = new Server(httpServer, {
+  cors: {
+    origin: allowedOrigins,
+    credentials: true
+  }
+});
+
+// Map to structure userId -> socketId
+export const userSocketMap = new Map<string, string>();
+
+io.on('connection', (socket) => {
+  const userId = socket.handshake.query.userId as string;
+
+  if (userId && userId !== "undefined") {
+    userSocketMap.set(userId, socket.id);
+    console.log(`[Socket] User ${userId} connected (${socket.id})`);
+  }
+
+  socket.on('disconnect', () => {
+    if (userId) {
+      userSocketMap.delete(userId);
+      console.log(`[Socket] User ${userId} disconnected`);
+    }
+  });
+});
 
 // Proxy for GitHub redirect URL (if configured without /api)
 app.get('/auth/github/callback', handleGithubCallback);
@@ -29,6 +61,6 @@ app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok', uptime: process.uptime() });
 });
 
-app.listen(PORT, () => {
+httpServer.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
 });

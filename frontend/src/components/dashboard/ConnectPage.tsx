@@ -1,28 +1,9 @@
-
-import { useState } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { 
-  Search, 
-  UserPlus, 
-  X, 
-  Users,
-  Check, 
-  MapPin, 
-  Filter, 
-  Clock, 
-  Plus,
-  UserCheck,
-  ChevronDown,
-  MessageCircle,
-  Send,
-  GraduationCap,
-  Github
+  Search, UserPlus, X, Users, Check, MapPin, Filter, Clock, 
+  UserCheck, MessageCircle, Send, GraduationCap, Github, Sparkles
 } from "lucide-react";
-import { 
-  Dialog, 
-  DialogContent, 
-  DialogHeader, 
-  DialogTitle 
-} from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -30,55 +11,48 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { 
-  DropdownMenu, 
-  DropdownMenuContent, 
-  DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuTrigger,
   DropdownMenuCheckboxItem
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { useEffect } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { useChatSocket } from "@/hooks/useChatSocket";
 
-// Types for our data
-type Skill = {
-  id: string;
-  name: string;
-};
-
+// Types
+type Skill = { id: string; name: string };
 type Student = {
-  id: string;
-  name: string;
-  avatar?: string;
-  location: string;
-  githubUsername?: string;
-  primarySkill: string;
-  skills: Skill[];
-  timeAgo: string;
+  id: string; name: string; avatar?: string; location: string;
+  githubUsername?: string; primarySkill: string; skills: Skill[]; timeAgo: string;
 };
-
-type PendingRequest = Student & {
-  type: "incoming" | "outgoing";
-};
+type PendingRequest = Student & { type: "incoming" | "outgoing" };
 
 const ConnectPage = () => {
-  const [recommendedStudents, setRecommendedStudents] = useState<Student[]>([]);
-  const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([]);
-  const [allUsers, setAllUsers] = useState<Student[]>([]);
-  const [friends, setFriends] = useState<Student[]>([]);
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { socket } = useChatSocket(user?.id);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState("recommended");
   const [activeChat, setActiveChat] = useState<Student | null>(null);
   const [messageText, setMessageText] = useState("");
-  const queryClient = useQueryClient();
+  
+  const chatScrollRef = useRef<HTMLDivElement>(null);
 
+  // Auto-scroll chat
+  useEffect(() => {
+    if (chatScrollRef.current) {
+      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+    }
+  }, [activeChat, chatScrollRef]);
+
+  // Data Fetching
   const { data: dbRecommended } = useQuery({
     queryKey: ['recommendedConnections'],
     queryFn: async () => await api.get('/dashboard/connections/recommended')
-  });
-
-  const { data: dbAll } = useQuery({
-    queryKey: ['allConnections'],
-    queryFn: async () => await api.get('/dashboard/connections/all')
   });
 
   const { data: dbPending } = useQuery({
@@ -86,11 +60,44 @@ const ConnectPage = () => {
     queryFn: async () => await api.get('/dashboard/connections/pending')
   });
 
-  const { data: dbFriends } = useQuery({
-    queryKey: ['friendsConnections'],
-    queryFn: async () => await api.get('/dashboard/connections/friends')
+  // Infinite Queries for All Users & Friends
+  const fetchAllUsers = async ({ pageParam }: { pageParam: string | undefined }) => {
+    const params = new URLSearchParams();
+    if (pageParam) params.append('cursor', pageParam);
+    if (searchQuery) params.append('search', searchQuery);
+    selectedSkills.forEach(skill => params.append('skill', skill));
+    return await api.get(`/dashboard/connections/all?${params.toString()}`);
+  };
+
+  const { 
+    data: allUsersData, fetchNextPage: fetchNextAllUsers, 
+    hasNextPage: hasNextAllUsers, isFetchingNextPage: isFetchingAllUsers 
+  } = useInfiniteQuery({
+    queryKey: ['allConnections', searchQuery, selectedSkills],
+    queryFn: fetchAllUsers,
+    getNextPageParam: (lastPage: any) => lastPage?.meta?.nextCursor || undefined,
+    initialPageParam: undefined
   });
 
+  const fetchFriends = async ({ pageParam }: { pageParam: string | undefined }) => {
+    const params = new URLSearchParams();
+    if (pageParam) params.append('cursor', pageParam);
+    if (searchQuery) params.append('search', searchQuery);
+    selectedSkills.forEach(skill => params.append('skill', skill));
+    return await api.get(`/dashboard/connections/friends?${params.toString()}`);
+  };
+
+  const { 
+    data: friendsData, fetchNextPage: fetchNextFriends, 
+    hasNextPage: hasNextFriends, isFetchingNextPage: isFetchingFriends 
+  } = useInfiniteQuery({
+    queryKey: ['friendsConnections', searchQuery, selectedSkills],
+    queryFn: fetchFriends,
+    getNextPageParam: (lastPage: any) => lastPage?.meta?.nextCursor || undefined,
+    initialPageParam: undefined
+  });
+
+  // Chat Data (No Polling now, handled by socket)
   const { data: chatMessages, refetch: refetchMessages } = useQuery({
     queryKey: ['chatMessages', activeChat?.id],
     queryFn: async () => {
@@ -98,14 +105,17 @@ const ConnectPage = () => {
       return await api.get(`/dashboard/connections/chat/${activeChat.id}`);
     },
     enabled: !!activeChat,
-    refetchInterval: 3000
   });
 
+  // Mutations
   const sendMessageMutation = useMutation({
     mutationFn: (content: string) => api.post(`/dashboard/connections/chat/${activeChat?.id}`, { content }),
-    onSuccess: () => {
+    onSuccess: (newMessage) => {
       setMessageText("");
-      refetchMessages();
+      queryClient.setQueryData(['chatMessages', activeChat?.id], (oldData: any) => {
+        if (!oldData) return [newMessage];
+        return [...oldData, newMessage];
+      });
     }
   });
 
@@ -119,6 +129,7 @@ const ConnectPage = () => {
     mutationFn: (requestId: string) => api.post('/dashboard/connections/accept', { requestId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pendingConnections'] });
+      queryClient.invalidateQueries({ queryKey: ['friendsConnections'] });
       toast.success("Connection request accepted!");
     }
   });
@@ -131,64 +142,6 @@ const ConnectPage = () => {
     }
   });
 
-  const handleAccept = (id: string) => {
-    acceptMutation.mutate(id);
-  };
-
-  const handleDecline = (id: string) => {
-    declineMutation.mutate(id);
-  };
-
-  useEffect(() => {
-    if (dbRecommended) setRecommendedStudents(dbRecommended);
-  }, [dbRecommended]);
-
-  useEffect(() => {
-    if (dbAll) setAllUsers(dbAll);
-  }, [dbAll]);
-
-  useEffect(() => {
-    if (dbPending) setPendingRequests(dbPending);
-  }, [dbPending]);
-
-  useEffect(() => {
-    if (dbFriends) setFriends(dbFriends);
-  }, [dbFriends]);
-
-  // All available skills for filtering
-  const allSkills: Skill[] = [
-    { id: "s1", name: "React" },
-    { id: "s2", name: "JavaScript" },
-    { id: "s3", name: "Node.js" },
-    { id: "s4", name: "React Native" },
-    { id: "s5", name: "Flutter" },
-    { id: "s6", name: "Swift" },
-    { id: "s7", name: "Python" },
-    { id: "s8", name: "TensorFlow" },
-    { id: "s9", name: "Machine Learning" },
-    { id: "s10", name: "Figma" },
-    { id: "s11", name: "Adobe XD" },
-    { id: "s12", name: "Sketch" },
-    { id: "s13", name: "Java" },
-    { id: "s14", name: "Spring Boot" },
-    { id: "s15", name: "Microservices" },
-    { id: "s16", name: "AWS" },
-    { id: "s17", name: "Docker" },
-    { id: "s18", name: "Kubernetes" },
-    { id: "s19", name: "CI/CD" },
-    { id: "s20", name: "Jenkins" },
-    { id: "s21", name: "GitLab" },
-    { id: "s22", name: "Solidity" },
-    { id: "s23", name: "Web3.js" },
-    { id: "s24", name: "Ethereum" }
-  ];
-
-  // State for search and filters
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
-  const [activeTab, setActiveTab] = useState("recommended");
-
-  // Handler for sending connection request
   const connectMutation = useMutation({
     mutationFn: (receiverId: string) => api.post('/dashboard/connections/request', { receiverId }),
     onSuccess: () => {
@@ -201,157 +154,109 @@ const ConnectPage = () => {
     }
   });
 
-  const handleConnect = (id: string) => {
-    console.log(`[Connect Debug] Initiating connection to ID: ${id}`);
-    connectMutation.mutate(id);
-  };
+  // Derived state
+  const recommendedStudents: Student[] = dbRecommended || [];
+  const pendingRequests: PendingRequest[] = dbPending || [];
+  
+  const allUsers = allUsersData?.pages.flatMap((page: any) => page.data) || [];
+  const friends = friendsData?.pages.flatMap((page: any) => page.data) || [];
 
-  // Filter students based on search query and selected skills
-  const filteredStudents = recommendedStudents.filter(student => {
-    const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         student.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         student.githubUsername?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         student.primarySkill.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesSkills = selectedSkills.length === 0 || 
-                         student.skills.some(skill => selectedSkills.includes(skill.id));
-    
-    return matchesSearch && matchesSkills;
+  const filteredRecommended = recommendedStudents.filter(student => {
+    const s = searchQuery.toLowerCase();
+    const matchSearch = student.name.toLowerCase().includes(s) || student.primarySkill.toLowerCase().includes(s) || student.location.toLowerCase().includes(s);
+    const matchSkill = selectedSkills.length === 0 || student.skills.some(sk => selectedSkills.includes(sk.id));
+    return matchSearch && matchSkill;
   });
 
-  const filteredAllUsers = allUsers.filter(student => {
-    const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         student.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         student.githubUsername?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         student.primarySkill.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesSkills = selectedSkills.length === 0 || 
-                         student.skills.some(skill => selectedSkills.includes(skill.id));
-    
-    return matchesSearch && matchesSkills;
+  const filteredPending = pendingRequests.filter(req => {
+    const s = searchQuery.toLowerCase();
+    return req.name.toLowerCase().includes(s) || req.primarySkill.toLowerCase().includes(s);
   });
 
-  const filteredFriends = friends.filter(student => {
-    const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         student.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         student.githubUsername?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         student.primarySkill.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesSkills = selectedSkills.length === 0 || 
-                         student.skills.some(skill => selectedSkills.includes(skill.id));
-    
-    return matchesSearch && matchesSkills;
-  });
+  // Local skills map for dummy filter matching
+  const allSkills: Skill[] = [
+    { id: "React", name: "React" }, { id: "Node.js", name: "Node.js" },
+    { id: "Python", name: "Python" }, { id: "Java", name: "Java" },
+    { id: "TypeScript", name: "TypeScript" }, { id: "Machine Learning", name: "Machine Learning" }
+  ];
 
-  // Filter requests based on search query
-  const filteredRequests = pendingRequests.filter(request => {
-    return request.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-           request.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-           request.githubUsername?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-           request.primarySkill.toLowerCase().includes(searchQuery.toLowerCase());
-  });
-
-  // Toggle skill selection
   const toggleSkill = (skillId: string) => {
-    setSelectedSkills(prev => 
-      prev.includes(skillId)
-        ? prev.filter(id => id !== skillId)
-        : [...prev, skillId]
-    );
+    setSelectedSkills(prev => prev.includes(skillId) ? prev.filter(id => id !== skillId) : [...prev, skillId]);
   };
 
-  // Clear all selected skills
-  const clearSkills = () => {
-    setSelectedSkills([]);
-  };
-
-  // Render student card
-  const renderStudentCard = (student: Student) => (
-    <div key={student.id} className="flex items-start gap-4 p-4 bg-card rounded-lg border">
-      <Avatar className="h-12 w-12">
-        <AvatarImage src={student.avatar} alt={student.name} />
-        <AvatarFallback>{student.name.split(' ').map(n => n[0]).join('')}</AvatarFallback>
-      </Avatar>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-start justify-between">
-          <div>
-            <h3 className="font-medium">{student.name}</h3>
-            <div className="flex flex-col gap-1 mt-1">
-              <div className="flex items-center text-sm text-muted-foreground">
-                <GraduationCap className="w-3.5 h-3.5 mr-1" />
-                <span>{student.location}</span>
-              </div>
-              {student.githubUsername && (
-                <div className="flex items-center text-xs text-primary font-medium">
-                  <Github className="w-3.5 h-3.5 mr-1" />
-                  <span>@{student.githubUsername}</span>
-                </div>
-              )}
+  // Card UI Render
+  const renderStudentCard = (student: Student, actionSlot?: React.ReactNode) => (
+    <Card key={student.id} className="relative overflow-hidden group hover:border-primary/50 transition-all shadow-sm">
+      <CardContent className="p-5 flex items-start gap-4">
+        <div className="relative">
+          <Avatar className="h-14 w-14 border border-border/50">
+            <AvatarImage src={student.avatar} alt={student.name} />
+            <AvatarFallback>{student.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+          </Avatar>
+          {/* Mock Online Indicator - in real app, check via socket map presence */}
+          <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-background rounded-full"></span>
+        </div>
+        <div className="flex-1 min-w-0">
+          <h3 className="font-semibold text-lg leading-tight truncate">{student.name}</h3>
+          <div className="flex flex-col gap-1 mt-1">
+            <div className="flex items-center text-sm text-muted-foreground">
+              <GraduationCap className="w-3.5 h-3.5 mr-1" />
+              <span className="truncate">{student.location}</span>
             </div>
+            {student.githubUsername && (
+              <a href={`https://github.com/${student.githubUsername}`} target="_blank" rel="noreferrer" className="flex items-center text-xs text-primary font-medium hover:underline">
+                <Github className="w-3.5 h-3.5 mr-1" />
+                <span>@{student.githubUsername}</span>
+              </a>
+            )}
           </div>
-          <div className="text-xs text-muted-foreground flex items-center">
-            <Clock className="w-3.5 h-3.5 mr-1" />
-            {student.timeAgo}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Badge variant="secondary">{student.primarySkill}</Badge>
+            {student.skills.slice(0, 2).map((skill, idx) => (
+              <Badge key={idx} variant="outline">{skill.name}</Badge>
+            ))}
+            {student.skills.length > 2 && (
+              <Badge variant="outline">+{student.skills.length - 2}</Badge>
+            )}
           </div>
         </div>
-        
-        <div className="mt-2">
-          <Badge variant="secondary" className="mr-2">{student.primarySkill}</Badge>
-          {student.skills.slice(0, 2).map(skill => (
-            <Badge key={skill.id} variant="outline" className="mr-2">{skill.name}</Badge>
-          ))}
-          {student.skills.length > 2 && (
-            <Badge variant="outline">+{student.skills.length - 2}</Badge>
-          )}
+        <div>
+          {actionSlot}
         </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight">Connect with Students</h1>
-        
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 sm:min-w-[300px]">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by name, department, skills..."
-              className="pl-9"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+    <div className="space-y-8 animate-in fade-in duration-500">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-muted/40 p-4 rounded-xl border border-border">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Connect</h1>
+          <p className="text-muted-foreground mt-1">Discover peers, find mentors, and build your network.</p>
+        </div>
+        <div className="flex items-center gap-3 w-full md:w-auto">
+          <div className="relative flex-1 md:w-64">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input placeholder="Search students..." className="pl-9 bg-background" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
           </div>
-          
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="flex gap-2">
+              <Button variant="outline" className="flex gap-2 bg-background">
                 <Filter className="h-4 w-4" />
-                <span className="hidden sm:inline-block">Filter Skills</span>
-                {selectedSkills.length > 0 && (
-                  <Badge variant="secondary" className="ml-1">
-                    {selectedSkills.length}
-                  </Badge>
-                )}
+                <span className="hidden sm:inline">Filter</span>
+                {selectedSkills.length > 0 && <Badge variant="secondary" className="ml-1">{selectedSkills.length}</Badge>}
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-[200px] max-h-[400px] overflow-y-auto">
+            <DropdownMenuContent align="end" className="w-[200px]">
               {selectedSkills.length > 0 && (
                 <div className="flex items-center justify-between px-2 py-1.5">
-                  <span className="text-sm font-medium">Selected: {selectedSkills.length}</span>
-                  <Button variant="ghost" size="sm" className="h-8 px-2" onClick={clearSkills}>
-                    Clear all
-                  </Button>
+                  <span className="text-sm font-medium">Clear filters</span>
+                  <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => setSelectedSkills([])}>Clear</Button>
                 </div>
               )}
-              {allSkills.map(skill => (
-                <DropdownMenuCheckboxItem
-                  key={skill.id}
-                  checked={selectedSkills.includes(skill.id)}
-                  onCheckedChange={() => toggleSkill(skill.id)}
-                >
-                  {skill.name}
+              {allSkills.map(s => (
+                <DropdownMenuCheckboxItem key={s.id} checked={selectedSkills.includes(s.id)} onCheckedChange={() => toggleSkill(s.id)}>
+                  {s.name}
                 </DropdownMenuCheckboxItem>
               ))}
             </DropdownMenuContent>
@@ -359,238 +264,183 @@ const ConnectPage = () => {
         </div>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="recommended" className="flex gap-2">
-            <UserPlus className="h-4 w-4" />
-            Recommended
-            <Badge variant="secondary">{filteredStudents.length}</Badge>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        <TabsList className="bg-muted w-full justify-start p-1 h-auto flex flex-wrap gap-1">
+          <TabsTrigger value="recommended" className="flex gap-2 py-2 px-4 data-[state=active]:bg-background">
+            <Sparkles className="h-4 w-4 text-amber-500" />
+            <span>Recommended</span>
+            <Badge variant="secondary" className="bg-muted-foreground/10">{filteredRecommended.length}</Badge>
           </TabsTrigger>
-          <TabsTrigger value="all" className="flex gap-2">
-            <Users className="h-4 w-4" />
-            All Users
-            <Badge variant="secondary">{filteredAllUsers.length}</Badge>
+          <TabsTrigger value="all" className="flex gap-2 py-2 px-4 data-[state=active]:bg-background">
+            <Users className="h-4 w-4 text-blue-500" />
+            <span>All Users</span>
           </TabsTrigger>
-          <TabsTrigger value="friends" className="flex gap-2">
-            <UserCheck className="h-4 w-4" />
-            Friends
-            <Badge variant="secondary">{filteredFriends.length}</Badge>
+          <TabsTrigger value="friends" className="flex gap-2 py-2 px-4 data-[state=active]:bg-background">
+            <UserCheck className="h-4 w-4 text-green-500" />
+            <span>Friends</span>
           </TabsTrigger>
-          <TabsTrigger value="pending" className="flex gap-2">
-            <Clock className="h-4 w-4" />
-            Pending
-            <Badge variant="secondary">{filteredRequests.length}</Badge>
+          <TabsTrigger value="pending" className="flex gap-2 py-2 px-4 data-[state=active]:bg-background relative">
+            <Clock className="h-4 w-4 text-purple-500" />
+            <span>Pending</span>
+            {filteredPending.length > 0 && (
+              <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+            )}
           </TabsTrigger>
         </TabsList>
         
-        <TabsContent value="recommended" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Recommended Students</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {filteredStudents.length > 0 ? (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {filteredStudents.map(student => (
-                    <div key={student.id} className="flex flex-col">
-                      {renderStudentCard(student)}
-                      <Button 
-                        className="mt-2 ml-auto" 
-                        size="sm"
-                        onClick={() => handleConnect(student.id)}
-                      >
-                        <UserPlus className="mr-2 h-4 w-4" />
-                        Connect
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-6">
-                  <p className="text-muted-foreground">No students match your criteria</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+        {/* Recommended */}
+        <TabsContent value="recommended" className="space-y-4 outline-none">
+          {filteredRecommended.length > 0 ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredRecommended.map(student => renderStudentCard(student, (
+                <Button size="icon" variant="secondary" className="rounded-full shadow-sm" onClick={() => connectMutation.mutate(student.id)}>
+                  <UserPlus className="h-4 w-4" />
+                </Button>
+              )))}
+            </div>
+          ) : (
+            <div className="text-center py-12 px-4 border rounded-xl bg-card border-dashed">
+              <Sparkles className="h-12 w-12 mx-auto text-muted-foreground opacity-50 mb-4" />
+              <p className="text-muted-foreground">No students match your criteria. Expand your search!</p>
+            </div>
+          )}
+        </TabsContent>
+
+        {/* All Users */}
+        <TabsContent value="all" className="space-y-4 outline-none">
+          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+            {allUsers.map((student: any) => renderStudentCard(student, (
+              <Button size="icon" variant="outline" className="rounded-full hover:bg-primary hover:text-primary-foreground transition-colors" onClick={() => connectMutation.mutate(student.id)}>
+                <UserPlus className="h-4 w-4" />
+              </Button>
+            )))}
+          </div>
+          {hasNextAllUsers && (
+            <div className="flex justify-center pt-6 pb-2">
+              <Button variant="outline" onClick={() => fetchNextAllUsers()} disabled={isFetchingAllUsers} className="rounded-full px-8 shadow-sm">
+                {isFetchingAllUsers ? "Loading..." : "Load More Users"}
+              </Button>
+            </div>
+          )}
+          {!hasNextAllUsers && allUsers.length > 0 && (
+            <p className="text-center text-sm text-muted-foreground py-6">You've reached the end of the list.</p>
+          )}
         </TabsContent>
         
-        <TabsContent value="all" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">All Users</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {filteredAllUsers.length > 0 ? (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {filteredAllUsers.map(student => (
-                    <div key={student.id} className="flex flex-col">
-                      {renderStudentCard(student)}
-                      <Button 
-                        className="mt-2 ml-auto" 
-                        size="sm"
-                        onClick={() => handleConnect(student.id)}
-                      >
-                        <UserPlus className="mr-2 h-4 w-4" />
-                        Connect
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-6">
-                  <p className="text-muted-foreground">No users match your criteria</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+        {/* Friends */}
+        <TabsContent value="friends" className="space-y-4 outline-none">
+          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+            {friends.map((student: any) => renderStudentCard(student, (
+              <Button size="icon" variant="default" className="rounded-full shadow-md" onClick={() => setActiveChat(student)}>
+                <MessageCircle className="h-4 w-4" />
+              </Button>
+            )))}
+          </div>
+          {hasNextFriends && (
+            <div className="flex justify-center pt-6 pb-2">
+              <Button variant="outline" onClick={() => fetchNextFriends()} disabled={isFetchingFriends} className="rounded-full px-8 shadow-sm">
+                {isFetchingFriends ? "Loading..." : "Load More Friends"}
+              </Button>
+            </div>
+          )}
         </TabsContent>
         
-        <TabsContent value="friends" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">My Friends</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {filteredFriends.length > 0 ? (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {filteredFriends.map(student => (
-                    <div key={student.id} className="flex flex-col">
-                      {renderStudentCard(student)}
-                      <Button 
-                        className="mt-2 ml-auto" 
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setActiveChat(student)}
-                      >
-                        <MessageCircle className="mr-2 h-4 w-4" />
-                        Chat
+        {/* Pending */}
+        <TabsContent value="pending" className="space-y-6 outline-none">
+          {filteredPending.length > 0 ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredPending.map(request => renderStudentCard(request, (
+                <div className="flex flex-col gap-2">
+                  {request.type === "incoming" ? (
+                    <>
+                      <Button size="icon" variant="default" className="rounded-full bg-green-500 hover:bg-green-600" onClick={() => acceptMutation.mutate(request.id)}>
+                        <Check className="h-4 w-4" />
                       </Button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-6">
-                  <p className="text-muted-foreground">No friends found</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-        
-        <TabsContent value="pending" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Pending Requests</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {filteredRequests.length > 0 ? (
-                <div className="space-y-6">
-                  {filteredRequests.length > 0 && (
-                    <div>
-                      <h3 className="text-sm font-medium mb-3">Incoming Requests</h3>
-                      <div className="space-y-4">
-                        {filteredRequests
-                          .filter(request => request.type === "incoming")
-                          .map(request => (
-                            <div key={request.id} className="flex flex-col">
-                              {renderStudentCard(request)}
-                              <div className="flex justify-end gap-2 mt-2">
-                                <Button 
-                                  variant="outline" 
-                                  size="sm"
-                                  onClick={() => handleDecline(request.id)}
-                                >
-                                  <X className="mr-2 h-4 w-4" />
-                                  Decline
-                                </Button>
-                                <Button 
-                                  size="sm"
-                                  onClick={() => handleAccept(request.id)}
-                                >
-                                  <Check className="mr-2 h-4 w-4" />
-                                  Accept
-                                </Button>
-                              </div>
-                            </div>
-                          ))}
-                      </div>
-                    </div>
-                  )}
-                  
-                  {filteredRequests.filter(request => request.type === "outgoing").length > 0 && (
-                    <div>
-                      <h3 className="text-sm font-medium mb-3">Outgoing Requests</h3>
-                      <div className="space-y-4">
-                        {filteredRequests
-                          .filter(request => request.type === "outgoing")
-                          .map(request => (
-                            <div key={request.id} className="flex flex-col">
-                              {renderStudentCard(request)}
-                              <div className="flex justify-end gap-2 mt-2">
-                                <Button 
-                                  variant="outline" 
-                                  size="sm"
-                                  onClick={() => handleDecline(request.id)}
-                                >
-                                  <X className="mr-2 h-4 w-4" />
-                                  Cancel
-                                </Button>
-                              </div>
-                            </div>
-                          ))}
-                      </div>
-                    </div>
+                      <Button size="icon" variant="outline" className="rounded-full border-red-200 text-red-500 hover:bg-red-50" onClick={() => declineMutation.mutate(request.id)}>
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </>
+                  ) : (
+                    <Button size="sm" variant="secondary" onClick={() => declineMutation.mutate(request.id)}>
+                      Cancel
+                    </Button>
                   )}
                 </div>
-              ) : (
-                <div className="text-center py-6">
-                  <p className="text-muted-foreground">No pending requests</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+              )))}
+            </div>
+          ) : (
+            <div className="text-center py-12 px-4 border rounded-xl bg-card border-dashed">
+              <Clock className="h-12 w-12 mx-auto text-muted-foreground opacity-50 mb-4" />
+              <p className="text-muted-foreground">You have no pending connection requests.</p>
+            </div>
+          )}
         </TabsContent>
       </Tabs>
 
-      <Dialog open={!!activeChat} onOpenChange={(open) => !open && setActiveChat(null)}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Chat with {activeChat?.name}</DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col h-[400px]">
-             <ScrollArea className="flex-1 pr-4 mb-4">
-                <div className="space-y-4">
-                  {chatMessages?.map((msg: any) => (
-                    <div key={msg.id} className={`flex flex-col ${msg.senderId === activeChat?.id ? 'items-start' : 'items-end'}`}>
-                      <div className={`px-4 py-2 rounded-lg max-w-[80%] ${msg.senderId === activeChat?.id ? 'bg-secondary text-secondary-foreground' : 'bg-primary text-primary-foreground'}`}>
-                        {msg.content}
-                      </div>
-                      <span className="text-xs text-muted-foreground mt-1">
-                        {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                  ))}
-                  {(!chatMessages || chatMessages.length === 0) && (
-                    <div className="text-center text-muted-foreground py-10">
-                      No messages yet. Say hi!
-                    </div>
-                  )}
+      {/* Slide-out Chat Sheet */}
+      <Sheet open={!!activeChat} onOpenChange={(open) => !open && setActiveChat(null)}>
+        <SheetContent className="w-full sm:max-w-md p-0 flex flex-col border-l shadow-2xl">
+          <SheetHeader className="p-4 border-b bg-card flex-row justify-between items-center space-y-0 text-left">
+            <div className="flex items-center gap-3">
+              <Avatar className="h-10 w-10 border shadow-sm">
+                <AvatarImage src={activeChat?.avatar} />
+                <AvatarFallback>{activeChat?.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+              </Avatar>
+              <div>
+                <SheetTitle className="text-base">{activeChat?.name}</SheetTitle>
+                <div className="flex items-center text-xs text-green-500 font-medium">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-500 mr-1.5 -ml-0.5 animate-pulse"></span>
+                  Online
                 </div>
-             </ScrollArea>
-             <div className="flex gap-2 mt-auto">
-               <Input 
-                 placeholder="Type a message..." 
-                 value={messageText}
-                 onChange={(e) => setMessageText(e.target.value)}
-                 onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-               />
-               <Button size="icon" onClick={handleSendMessage} disabled={!messageText.trim()}>
-                 <Send className="h-4 w-4" />
-               </Button>
-             </div>
+              </div>
+            </div>
+          </SheetHeader>
+          
+          <div className="flex-1 overflow-y-auto bg-muted/20 p-4 space-y-4" ref={chatScrollRef}>
+            {chatMessages?.map((msg: any) => {
+              const isMe = msg.senderId === user?.id;
+              return (
+                <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} animate-in slide-in-from-bottom-2`}>
+                  <div className={`px-4 py-2.5 rounded-2xl max-w-[85%] text-sm shadow-sm ${
+                    isMe ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-card border text-card-foreground rounded-bl-sm'
+                  }`}>
+                    {msg.content}
+                  </div>
+                  <span className="text-[10px] text-muted-foreground mt-1 px-1 font-medium">
+                    {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </div>
+              );
+            })}
+            {(!chatMessages || chatMessages.length === 0) && (
+              <div className="h-full flex flex-col items-center justify-center text-muted-foreground opacity-70">
+                <MessageCircle className="h-10 w-10 mb-2 opacity-50" />
+                <p className="text-sm">No messages yet. Say hi to {activeChat?.name}!</p>
+              </div>
+            )}
           </div>
-        </DialogContent>
-      </Dialog>
+          
+          <div className="p-4 border-t bg-background">
+            <div className="flex items-end gap-2 relative">
+              <Input 
+                placeholder="Type a message..." 
+                value={messageText}
+                onChange={(e) => setMessageText(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                className="rounded-full pr-12 py-6 bg-muted/40 focus-visible:ring-primary shadow-inner"
+              />
+              <Button 
+                size="icon" 
+                className="absolute right-1.5 bottom-1.5 h-9 w-9 rounded-full shadow-md"
+                onClick={handleSendMessage} 
+                disabled={!messageText.trim()}
+              >
+                <Send className="h-4 w-4 ml-0.5" />
+              </Button>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 };

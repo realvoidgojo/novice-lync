@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
-
+import { io, userSocketMap } from '../index.js';
 export const getRecommendedConnections = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
@@ -223,25 +223,60 @@ export const requestConnection = async (req: any, res: Response) => {
 export const getAllUsers = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
+    const { cursor, limit = 10, search, skill } = req.query;
+    const take = parseInt(limit as string) || 10;
+
+    const whereClause: any = {
+      id: { not: userId },
+      role: "STUDENT"
+    };
+
+    if (search) {
+      whereClause.OR = [
+        { fullName: { contains: String(search), mode: "insensitive" } },
+        { department: { contains: String(search), mode: "insensitive" } },
+        { primarySkill: { contains: String(search), mode: "insensitive" } },
+        { githubUsername: { contains: String(search), mode: "insensitive" } }
+      ];
+    }
+
+    if (skill) {
+      // Postgres array contains or simply string filtering
+      whereClause.secondarySkills = {
+        has: String(skill)
+      };
+    }
+
     const users = await prisma.user.findMany({
-      where: {
-        id: { not: userId },
-        role: "STUDENT"
-      }
+      where: whereClause,
+      take: take + 1, // Fetch one extra to know if there's a next page
+      ...(cursor ? { cursor: { id: String(cursor) }, skip: 1 } : {}),
+      orderBy: { id: 'asc' }
     });
     
-    const allUsers = users.map(user => ({
+    let nextCursor: string | undefined = undefined;
+    if (users.length > take) {
+      const nextItem = users.pop();
+      nextCursor = nextItem?.id;
+    }
+
+    const data = users.map(user => ({
       id: user.id,
       name: user.fullName || "Unknown",
       avatar: user.avatar,
       location: user.department || "Unknown Location",
       githubUsername: user.githubUsername,
       primarySkill: user.primarySkill || "Student",
-      skills: user.secondarySkills.map((s: string) => ({ id: s, name: s })),
+      skills: user.secondarySkills?.map((s: string) => ({ id: s, name: s })) || [],
       timeAgo: "Joined recently"
     }));
     
-    res.json(allUsers);
+    res.json({
+      data,
+      meta: {
+        nextCursor
+      }
+    });
   } catch (error) {
     console.error('GetAllUsers Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
@@ -251,40 +286,70 @@ export const getAllUsers = async (req: any, res: Response) => {
 export const getFriends = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
+    const { cursor, limit = 10, search, skill } = req.query;
+    const take = parseInt(limit as string) || 10;
     
-    // Get requests where we are sender or receiver and status is ACCEPTED
-    const incoming = await prisma.connectionRequest.findMany({
-      where: { receiverId: userId, status: "ACCEPTED" },
-      include: { sender: true }
+    // For friends, we get connection requests.
+    // Simplifying: we fetch accepted requests and then filter in memory if there is a search/skill, 
+    // because Prisma doesn't support complex union cursor pagination natively easily.
+    // Assuming friends list is typically < 1000 users, finding all requests first is ok for free tier,
+    // but the user wants actual pagination. We will cursor over ConnectionRequest.
+    const requests = await prisma.connectionRequest.findMany({
+      where: {
+        status: "ACCEPTED",
+        OR: [
+          { receiverId: userId },
+          { senderId: userId }
+        ]
+      },
+      take: take + 1,
+      ...(cursor ? { cursor: { id: String(cursor) }, skip: 1 } : {}),
+      orderBy: { id: 'asc' },
+      include: {
+        sender: true,
+        receiver: true
+      }
     });
-    
-    const outgoing = await prisma.connectionRequest.findMany({
-      where: { senderId: userId, status: "ACCEPTED" },
-      include: { receiver: true }
+
+    let nextCursor: string | undefined = undefined;
+    if (requests.length > take) {
+      const nextItem = requests.pop();
+      nextCursor = nextItem?.id;
+    }
+
+    let friends = requests.map(req => {
+      const friend = req.senderId === userId ? req.receiver : req.sender;
+      return {
+        id: friend.id,
+        name: friend.fullName || "Unknown",
+        avatar: friend.avatar,
+        location: friend.department || "Unknown Location",
+        githubUsername: friend.githubUsername,
+        primarySkill: friend.primarySkill || "Student",
+        skills: friend.secondarySkills?.map((s: string) => ({ id: s, name: s })) || []
+      };
     });
-    
-    const friends = [
-      ...incoming.map(req => ({
-        id: req.sender.id,
-        name: req.sender.fullName || "Unknown",
-        avatar: req.sender.avatar,
-        location: req.sender.department || "Unknown Location",
-        githubUsername: req.sender.githubUsername,
-        primarySkill: req.sender.primarySkill || "Student",
-        skills: req.sender.secondarySkills.map((s: string) => ({ id: s, name: s }))
-      })),
-      ...outgoing.map(req => ({
-        id: req.receiver.id,
-        name: req.receiver.fullName || "Unknown",
-        avatar: req.receiver.avatar,
-        location: req.receiver.department || "Unknown Location",
-        githubUsername: req.receiver.githubUsername,
-        primarySkill: req.receiver.primarySkill || "Student",
-        skills: req.receiver.secondarySkills.map((s: string) => ({ id: s, name: s }))
-      }))
-    ];
-    
-    res.json(friends);
+
+    // Client-side small filtering since Prisma schema doesn't allow easy nested conditional OR queries efficiently on relations
+    if (search) {
+      const s = String(search).toLowerCase();
+      friends = friends.filter(f => 
+        f.name.toLowerCase().includes(s) || 
+        f.location.toLowerCase().includes(s) || 
+        f.primarySkill.toLowerCase().includes(s) ||
+        (f.githubUsername && f.githubUsername.toLowerCase().includes(s))
+      );
+    }
+
+    if (skill) {
+      const sk = String(skill);
+      friends = friends.filter(f => f.skills.some((skObj: any) => skObj.id === sk));
+    }
+
+    res.json({
+      data: friends,
+      meta: { nextCursor }
+    });
   } catch (error) {
     console.error('GetFriends Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
@@ -331,6 +396,12 @@ export const sendMessage = async (req: any, res: Response) => {
         content
       }
     });
+
+    // Emit via Socket.io if the receiver is connected
+    const receiverSocketId = userSocketMap.get(friendId);
+    if (receiverSocketId) {
+      io.to(receiverSocketId).emit('new_message', message);
+    }
     
     res.json(message);
   } catch (error) {
