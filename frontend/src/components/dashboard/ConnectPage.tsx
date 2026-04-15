@@ -14,7 +14,8 @@ import {
   ChevronDown,
   MessageCircle,
   Send,
-  GraduationCap
+  GraduationCap,
+  Github
 } from "lucide-react";
 import { 
   Dialog, 
@@ -51,6 +52,7 @@ type Student = {
   name: string;
   avatar?: string;
   location: string;
+  githubUsername?: string;
   primarySkill: string;
   skills: Skill[];
   timeAgo: string;
@@ -193,10 +195,14 @@ const ConnectPage = () => {
       queryClient.invalidateQueries({ queryKey: ['pendingConnections'] });
       queryClient.invalidateQueries({ queryKey: ['recommendedConnections'] });
       toast.success("Connection request sent!");
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to send connection request");
     }
   });
 
   const handleConnect = (id: string) => {
+    console.log(`[Connect Debug] Initiating connection to ID: ${id}`);
     connectMutation.mutate(id);
   };
 
@@ -204,6 +210,7 @@ const ConnectPage = () => {
   const filteredStudents = recommendedStudents.filter(student => {
     const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          student.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         student.githubUsername?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          student.primarySkill.toLowerCase().includes(searchQuery.toLowerCase());
     
     const matchesSkills = selectedSkills.length === 0 || 
@@ -215,6 +222,7 @@ const ConnectPage = () => {
   const filteredAllUsers = allUsers.filter(student => {
     const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          student.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         student.githubUsername?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          student.primarySkill.toLowerCase().includes(searchQuery.toLowerCase());
     
     const matchesSkills = selectedSkills.length === 0 || 
@@ -226,6 +234,7 @@ const ConnectPage = () => {
   const filteredFriends = friends.filter(student => {
     const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          student.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         student.githubUsername?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          student.primarySkill.toLowerCase().includes(searchQuery.toLowerCase());
     
     const matchesSkills = selectedSkills.length === 0 || 
@@ -238,6 +247,7 @@ const ConnectPage = () => {
   const filteredRequests = pendingRequests.filter(request => {
     return request.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
            request.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
+           request.githubUsername?.toLowerCase().includes(searchQuery.toLowerCase()) ||
            request.primarySkill.toLowerCase().includes(searchQuery.toLowerCase());
   });
 
@@ -266,9 +276,17 @@ const ConnectPage = () => {
         <div className="flex items-start justify-between">
           <div>
             <h3 className="font-medium">{student.name}</h3>
-            <div className="flex items-center text-sm text-muted-foreground mt-1">
-              <GraduationCap className="w-3.5 h-3.5 mr-1" />
-              <span>{student.location}</span>
+            <div className="flex flex-col gap-1 mt-1">
+              <div className="flex items-center text-sm text-muted-foreground">
+                <GraduationCap className="w-3.5 h-3.5 mr-1" />
+                <span>{student.location}</span>
+              </div>
+              {student.githubUsername && (
+                <div className="flex items-center text-xs text-primary font-medium">
+                  <Github className="w-3.5 h-3.5 mr-1" />
+                  <span>@{student.githubUsername}</span>
+                </div>
+              )}
             </div>
           </div>
           <div className="text-xs text-muted-foreground flex items-center">

@@ -66,6 +66,7 @@ export const getRecommendedConnections = async (req: any, res: Response) => {
         name: user.fullName || "Unknown",
         avatar: user.avatar,
         location: user.department || "Unknown Location",
+        githubUsername: user.githubUsername,
         primarySkill: user.primarySkill || "Student",
         skills: user.secondarySkills ? user.secondarySkills.map((s: string) => ({ id: s, name: s })) : [],
         timeAgo: "Recently active",
@@ -107,6 +108,7 @@ export const getPendingRequests = async (req: any, res: Response) => {
         name: req.sender.fullName || "Unknown",
         avatar: req.sender.avatar,
         location: req.sender.department || "Unknown Location",
+        githubUsername: req.sender.githubUsername,
         primarySkill: req.sender.primarySkill || "Student",
         skills: req.sender.secondarySkills.map((s: string) => ({ id: s, name: s })),
         timeAgo: "2 hours ago",
@@ -117,6 +119,7 @@ export const getPendingRequests = async (req: any, res: Response) => {
         name: req.receiver.fullName || "Unknown",
         avatar: req.receiver.avatar,
         location: req.receiver.department || "Unknown Location",
+        githubUsername: req.receiver.githubUsername,
         primarySkill: req.receiver.primarySkill || "Student",
         skills: req.receiver.secondarySkills.map((s: string) => ({ id: s, name: s })),
         timeAgo: "2 hours ago",
@@ -164,6 +167,28 @@ export const requestConnection = async (req: any, res: Response) => {
     const { receiverId } = req.body;
     const senderId = req.user.id;
     
+    console.log(`[Connection Debug] Request from ${senderId} to ${receiverId}`);
+
+    if (!receiverId) {
+      console.log(`[Connection Debug] Rejected: Missing receiverId`);
+      res.status(400).json({ error: "Receiver ID is required" });
+      return;
+    }
+
+    if (senderId === receiverId) {
+      console.log(`[Connection Debug] Rejected: Self-connection attempt`);
+      res.status(400).json({ error: "You cannot connect with yourself" });
+      return;
+    }
+
+    // Check if receiver exists
+    const receiver = await prisma.user.findUnique({ where: { id: receiverId } });
+    if (!receiver) {
+      console.log(`[Connection Debug] Rejected: User ${receiverId} not found`);
+      res.status(404).json({ error: "Receiver not found" });
+      return;
+    }
+    
     // Check if already exists
     const existing = await prisma.connectionRequest.findFirst({
       where: {
@@ -175,7 +200,8 @@ export const requestConnection = async (req: any, res: Response) => {
     });
 
     if (existing) {
-      res.status(400).json({ error: "Request already exists" });
+      console.log(`[Connection Debug] Rejected: Request already exists (Status: ${existing.status})`);
+      res.status(400).json({ error: "Connection request or friendship already exists" });
       return;
     }
 
@@ -209,6 +235,7 @@ export const getAllUsers = async (req: any, res: Response) => {
       name: user.fullName || "Unknown",
       avatar: user.avatar,
       location: user.department || "Unknown Location",
+      githubUsername: user.githubUsername,
       primarySkill: user.primarySkill || "Student",
       skills: user.secondarySkills.map((s: string) => ({ id: s, name: s })),
       timeAgo: "Joined recently"
@@ -242,6 +269,7 @@ export const getFriends = async (req: any, res: Response) => {
         name: req.sender.fullName || "Unknown",
         avatar: req.sender.avatar,
         location: req.sender.department || "Unknown Location",
+        githubUsername: req.sender.githubUsername,
         primarySkill: req.sender.primarySkill || "Student",
         skills: req.sender.secondarySkills.map((s: string) => ({ id: s, name: s }))
       })),
@@ -250,6 +278,7 @@ export const getFriends = async (req: any, res: Response) => {
         name: req.receiver.fullName || "Unknown",
         avatar: req.receiver.avatar,
         location: req.receiver.department || "Unknown Location",
+        githubUsername: req.receiver.githubUsername,
         primarySkill: req.receiver.primarySkill || "Student",
         skills: req.receiver.secondarySkills.map((s: string) => ({ id: s, name: s }))
       }))

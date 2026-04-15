@@ -23,7 +23,7 @@ export const updateProfile = async (req: any, res: Response): Promise<void> => {
         interestedDomain,
         bio,
         ...(parsedSkills !== undefined && { secondarySkills: parsedSkills })
-      }
+      } as any
     });
     
     res.json(user);
