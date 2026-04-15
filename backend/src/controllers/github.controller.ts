@@ -4,9 +4,9 @@ import { getRepoInsights, getRepoCommits, getRepoBranches, getRepoCollaborators,
 import { App } from 'octokit';
 
 export const handleGithubCallback = async (req: Request, res: Response) => {
-  const { installation_id, setup_action } = req.query;
+  const { installation_id, setup_action, code, state } = req.query;
   const frontendUrl = process.env.FRONTEND_URL || 'https://lync-spark-connect.vercel.app';
-  const fallbackFrontendUrl = 'http://localhost:8080';
+  const fallbackFrontendUrl = 'http://localhost:5173';
 
   // Try to use the production URL if available, otherwise localhost
   const returnUrl = frontendUrl !== 'http://localhost:8080' && !frontendUrl.includes('localhost')
@@ -14,13 +14,12 @@ export const handleGithubCallback = async (req: Request, res: Response) => {
     : fallbackFrontendUrl;
 
   try {
-    // In a real scenario, you might pass a state parameter securely tracking the student ID
-    // Since we don't have that directly from the GitHub callback if we just redirect,
-    // a common pattern is having them login or track the state.
-    // For now, assuming the student is authenticated in the dashboard, we would normally use a bearer token.
-    // BUT the callback is a browser redirect!
-    // Since we don't have the user token easily in a redirect callback (unless passed via 'state'),
-    // we'll redirect back with the installation_id, and have the frontend send an API call to save it!
+    // If this was initiated from the student wizard (standard OAuth flow)
+    // The state contains the exact frontend origin (localhost or vercel) so we redirect perfectly back
+    if (state && typeof state === 'string' && state.startsWith('http') && code) {
+      res.redirect(`${state}/get-started?code=${code}`);
+      return;
+    }
 
     if (installation_id) {
       // Redirect to the frontend with the installation ID so the frontend can securely save it.

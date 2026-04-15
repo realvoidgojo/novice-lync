@@ -115,8 +115,8 @@ const GetStarted = () => {
     sessionStorage.setItem("signupStudentData", JSON.stringify(studentData));
 
     const clientId = (import.meta as any).env.VITE_GITHUB_OAUTH_CLIENT_ID;
-    const redirectUri = window.location.origin + "/get-started";
-    window.open(`https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=read:user`, '_blank');
+    const returnPath = encodeURIComponent(window.location.origin);
+    window.open(`https://github.com/login/oauth/authorize?client_id=${clientId}&state=${returnPath}&scope=read:user`, '_blank');
   };
 
   const handleStudentSubmit = async (e: React.FormEvent) => {
