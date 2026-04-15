@@ -26,9 +26,9 @@ const DashboardHome = () => {
   const studentData = {
     name: user?.fullName || "Unknown User",
     profilePic: user?.avatar || "/lovable-uploads/35718b0a-d8ec-44fc-909d-67a2b6b3ba04.png",
-    age: 21,
-    college: user?.department || "University",
-    degree: user?.primarySkill || "Computer Science",
+    role: user?.primaryRole || "Student",
+    department: user?.department || "University",
+    skill: user?.primarySkill || "Computer Science",
     year: user?.year || "I",
     email: user?.email || "",
     id: user?.id || "N/A"

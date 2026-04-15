@@ -13,7 +13,8 @@ import {
   UserCheck,
   ChevronDown,
   MessageCircle,
-  Send
+  Send,
+  GraduationCap
 } from "lucide-react";
 import { 
   Dialog, 
@@ -266,7 +267,7 @@ const ConnectPage = () => {
           <div>
             <h3 className="font-medium">{student.name}</h3>
             <div className="flex items-center text-sm text-muted-foreground mt-1">
-              <MapPin className="w-3.5 h-3.5 mr-1" />
+              <GraduationCap className="w-3.5 h-3.5 mr-1" />
               <span>{student.location}</span>
             </div>
           </div>
@@ -298,7 +299,7 @@ const ConnectPage = () => {
           <div className="relative flex-1 sm:min-w-[300px]">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search by name, location, skills..."
+              placeholder="Search by name, department, skills..."
               className="pl-9"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

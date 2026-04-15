@@ -8,9 +8,9 @@ type StudentProfileProps = {
   student: {
     name: string;
     profilePic?: string;
-    age: number;
-    college: string;
-    degree: string;
+    role: string;
+    department: string;
+    skill: string;
     year: string | number;
     email: string;
     id: string;
@@ -42,16 +42,16 @@ const StudentProfile = ({ student, className }: StudentProfileProps) => {
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 mt-4">
               <div className="text-sm">
-                <span className="text-muted-foreground">Age:</span> {student.age} years
+                <span className="text-muted-foreground">Role:</span> {student.role}
               </div>
               <div className="text-sm">
                 <span className="text-muted-foreground">Email:</span> {student.email}
               </div>
               <div className="text-sm">
-                <span className="text-muted-foreground">College:</span> {student.college}
+                <span className="text-muted-foreground">Department:</span> {student.department}
               </div>
               <div className="text-sm">
-                <span className="text-muted-foreground">Degree:</span> {student.degree}
+                <span className="text-muted-foreground">Skill:</span> {student.skill}
               </div>
               <div className="text-sm">
                 <span className="text-muted-foreground">Year:</span> {student.year}

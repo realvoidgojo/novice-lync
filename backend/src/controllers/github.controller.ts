@@ -17,7 +17,10 @@ export const handleGithubCallback = async (req: Request, res: Response) => {
     // If this was initiated from the student wizard (standard OAuth flow)
     // The state contains the exact frontend origin (localhost or vercel) so we redirect perfectly back
     if (state && typeof state === 'string' && state.startsWith('http') && code) {
-      res.redirect(`${state}/get-started?code=${code}`);
+      const parts = state.split('|');
+      const origin = parts[0];
+      const path = parts[1] || '/get-started';
+      res.redirect(`${origin}${path}?code=${code}`);
       return;
     }
 

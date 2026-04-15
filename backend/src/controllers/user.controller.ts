@@ -1,11 +1,16 @@
 import { Response } from 'express';
+import bcrypt from 'bcryptjs';
 import { prisma } from '../lib/prisma.js';
 
-export const updateProfile = async (req: any, res: Response) => {
+export const updateProfile = async (req: any, res: Response): Promise<void> => {
   try {
     const userId = req.user.id;
-    const { fullName, avatar, primarySkill, department, githubUsername } = req.body;
+    const { fullName, avatar, primarySkill, department, githubUsername, primaryRole, interestedDomain, secondarySkills, bio } = req.body;
     
+    const parsedSkills = typeof secondarySkills === 'string' 
+      ? secondarySkills.split(',').map((s: string) => s.trim()).filter(Boolean) 
+      : (Array.isArray(secondarySkills) ? secondarySkills : undefined);
+
     const user = await prisma.user.update({
       where: { id: userId },
       data: {
@@ -13,13 +18,142 @@ export const updateProfile = async (req: any, res: Response) => {
         avatar,
         primarySkill,
         department,
-        githubUsername
+        githubUsername,
+        primaryRole,
+        interestedDomain,
+        bio,
+        ...(parsedSkills !== undefined && { secondarySkills: parsedSkills })
       }
     });
     
     res.json(user);
   } catch (error) {
     console.error('Update Profile Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+export const changePassword = async (req: any, res: Response): Promise<void> => {
+  try {
+    const userId = req.user.id;
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      res.status(400).json({ error: 'Missing password fields' });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      res.status(401).json({ error: 'Incorrect current password' });
+      return;
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { password: hashedPassword }
+    });
+
+    res.json({ success: true, message: 'Password updated successfully' });
+  } catch (error) {
+    console.error('Change Password Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+export const verifyAndUpdateGithub = async (req: any, res: Response): Promise<void> => {
+  try {
+    const { code } = req.body;
+    const userId = req.user.id;
+
+    if (!code) {
+      res.status(400).json({ error: 'Code is required' });
+      return;
+    }
+
+    if (!process.env.GITHUB_OAUTH_CLIENT_ID || !process.env.GITHUB_OAUTH_CLIENT_SECRET) {
+      res.status(500).json({ error: "GitHub OAuth secrets not configured properly" });
+      return;
+    }
+
+    // 1. Exchange code for access token
+    const tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({
+        client_id: process.env.GITHUB_OAUTH_CLIENT_ID,
+        client_secret: process.env.GITHUB_OAUTH_CLIENT_SECRET,
+        code
+      })
+    });
+
+    const tokenData = await tokenResponse.json();
+    if (tokenData.error) {
+      res.status(400).json({ error: tokenData.error_description || 'Invalid GitHub code' });
+      return;
+    }
+
+    const { access_token } = tokenData;
+
+    // 2. Get GitHub user info
+    const userResponse = await fetch('https://api.github.com/user', {
+      headers: {
+        'Authorization': `Bearer ${access_token}`,
+        'Accept': 'application/vnd.github.v3+json'
+      }
+    });
+
+    const userData = await userResponse.json();
+    const githubUsername = userData.login;
+    const avatarUrl = userData.avatar_url;
+
+    if (!githubUsername) {
+      res.status(400).json({ error: 'Could not fetch GitHub user info' });
+      return;
+    }
+
+    // 3. Check if this GitHub username is already linked to another person
+    const existingUser = await prisma.user.findFirst({
+      where: {
+        githubUsername,
+        id: { not: userId }
+      }
+    });
+
+    if (existingUser) {
+      res.status(400).json({ error: 'This GitHub account is already linked to another user' });
+      return;
+    }
+
+    // 4. Update the user
+    const updatedUser = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        githubUsername,
+        githubVerified: true,
+        avatar: avatarUrl // Sync avatar as well
+      }
+    });
+
+    res.json({
+      success: true,
+      githubUsername,
+      avatar: avatarUrl,
+      message: `GitHub account @${githubUsername} verified and linked successfully.`
+    });
+
+  } catch (error) {
+    console.error('GitHub Verify Update Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };

@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import {
   Palette,
@@ -47,13 +48,26 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, XCircle, ExternalLink, RefreshCw, Search } from "lucide-react";
 
+const DOMAINS = [
+  "AI/Machine Learning", "Cybersecurity", "Data Science & Analytics", 
+  "Cloud Computing", "DevOps & SRE", "Robotics & Automation", 
+  "Web Development", "Mobile Development", "IoT", 
+  "Blockchain", "Mechanical Engineering", "Networking"
+];
+
 const SettingsPage = () => {
   const { user, login } = useAuth();
   const [name, setName] = useState(user?.fullName || "");
   const [email, setEmail] = useState(user?.email || "");
   const [major, setMajor] = useState(user?.primarySkill || "Computer Science");
   const [university, setUniversity] = useState(user?.department || "University");
+  const [role, setRole] = useState(user?.primaryRole || "");
+  const [domain, setDomain] = useState(user?.interestedDomain || "");
+  const [secondarySkills, setSecondarySkills] = useState(user?.secondarySkills?.join(', ') || "");
   const [bio, setBio] = useState(user?.bio || "");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [emailNotifications, setEmailNotifications] = useState(true);
@@ -98,7 +112,29 @@ const SettingsPage = () => {
       toast.error(`GitHub Connection Failed: ${githubError}`);
       navigate("/dashboard/settings", { replace: true });
     }
-  }, [location, navigate]);
+
+    // Handle GitHub User Verification Code
+    const code = params.get("code");
+    const isVerifying = sessionStorage.getItem("github_verifying") === "true";
+    
+    if (code && isVerifying) {
+      sessionStorage.removeItem("github_verifying");
+      toast("Finalizing GitHub verification...");
+      
+      api.post("/users/verify-github", { code })
+        .then((res: any) => {
+          toast.success(res.message || "GitHub account verified!");
+          setGithubUsername(res.githubUsername);
+          // Invalidate user query to refresh context
+          queryClient.invalidateQueries({ queryKey: Array.from(['auth', 'me']) });
+          navigate("/dashboard/settings", { replace: true });
+        })
+        .catch((err: any) => {
+          toast.error(err.response?.data?.error || "Failed to verify GitHub account");
+          navigate("/dashboard/settings", { replace: true });
+        });
+    }
+  }, [location, navigate, queryClient]);
 
   const updateProfileMutation = useMutation({
     mutationFn: (data: any) => api.patch("/users/profile", data),
@@ -108,14 +144,53 @@ const SettingsPage = () => {
     }
   });
 
-  const handleSaveProfile = () => {
+  const handleSaveProfile = async () => {
     updateProfileMutation.mutate({
       fullName: name,
       primarySkill: major,
       department: university,
-      githubUsername,
+      primaryRole: role,
+      interestedDomain: domain,
+      secondarySkills: secondarySkills,
       bio
     });
+  };
+
+  const handleInitiateGithubVerify = () => {
+    const clientId = (import.meta as any).env.VITE_GITHUB_OAUTH_CLIENT_ID;
+    if (!clientId) {
+      toast.error("GitHub Client ID not configured");
+      return;
+    }
+    
+    sessionStorage.setItem("github_verifying", "true");
+    const state = `${window.location.origin}|/dashboard/settings`;
+    window.location.href = `https://github.com/login/oauth/authorize?client_id=${clientId}&state=${encodeURIComponent(state)}&scope=read:user`;
+  };
+
+  const updatePasswordMutation = useMutation({
+    mutationFn: (data: any) => api.post("/users/change-password", data),
+    onSuccess: () => {
+      toast.success("Password updated successfully");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Failed to update password");
+    }
+  });
+
+  const handleUpdatePassword = () => {
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      toast.error("Please fill in all password fields");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("New passwords do not match");
+      return;
+    }
+    updatePasswordMutation.mutate({ currentPassword, newPassword });
   };
 
   const handleSaveNotifications = () => {
@@ -236,7 +311,22 @@ const SettingsPage = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="github-username">GitHub Username</Label>
-                  <Input id="github-username" value={githubUsername} onChange={(e) => setGithubUsername(e.target.value)} placeholder="e.g. realvoidgojo" />
+                  <div className="flex flex-col gap-2">
+                    <div className="flex gap-2">
+                      <Input id="github-username" value={githubUsername} readOnly className="bg-muted flex-1" placeholder="Not linked" />
+                      {!githubUsername && (
+                        <Button type="button" variant="outline" size="sm" onClick={handleInitiateGithubVerify} className="shrink-0 gap-2">
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          Link Account
+                        </Button>
+                      )}
+                    </div>
+                    {githubUsername && (
+                      <p className="text-[10px] text-muted-foreground italic flex items-center gap-1">
+                        <Github size={10} /> GitHub identity is locked once linked. Contact support to change.
+                      </p>
+                    )}
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="major">Primary Skill</Label>
@@ -248,21 +338,41 @@ const SettingsPage = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="role">Primary Role</Label>
-                  <Input id="role" value={user?.primaryRole || ''} disabled placeholder="Set during onboarding" />
+                  <Input id="role" value={role} onChange={(e) => setRole(e.target.value)} placeholder="e.g. Student, Mentor" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="domain">Interested Domain</Label>
-                  <Input id="domain" value={user?.interestedDomain || ''} disabled placeholder="Set during onboarding" />
+                  <Select value={domain} onValueChange={(v) => setDomain(v)}>
+                    <SelectTrigger id="domain">
+                      <SelectValue placeholder="Select a domain" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DOMAINS.map((d) => (
+                        <SelectItem key={d} value={d}>
+                          {d}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="secondary-skills">Secondary Skills</Label>
-                  <Input id="secondary-skills" value={user?.secondarySkills?.join(', ') || ''} disabled placeholder="Skills" />
+                  <Input id="secondary-skills" value={secondarySkills} onChange={(e) => setSecondarySkills(e.target.value)} placeholder="Comma separated, e.g. React, Node.js" />
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="bio">Bio</Label>
-                <Input id="bio" value={bio} onChange={(e) => setBio(e.target.value)} />
+                <div className="flex justify-between items-center">
+                  <Label htmlFor="bio">Bio</Label>
+                  <span className="text-[10px] text-muted-foreground">{bio.length}/500</span>
+                </div>
+                <Textarea 
+                  id="bio" 
+                  value={bio} 
+                  onChange={(e) => setBio(e.target.value.slice(0, 500))} 
+                  placeholder="Tell us about yourself, your goals, and what you're passionate about..."
+                  className="min-h-[120px] resize-none focus-visible:ring-primary/30"
+                />
               </div>
             </CardContent>
             <CardFooter className="flex justify-end">
@@ -280,22 +390,21 @@ const SettingsPage = () => {
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="current-password">Current Password</Label>
-                <Input id="current-password" type="password" />
+                <Input id="current-password" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="new-password">New Password</Label>
-                  <Input id="new-password" type="password" />
+                  <Input id="new-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="confirm-password">Confirm Password</Label>
-                  <Input id="confirm-password" type="password" />
+                  <Input id="confirm-password" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
                 </div>
               </div>
             </CardContent>
-            <CardFooter className="flex justify-between">
-              <Button variant="outline">Enable 2FA</Button>
-              <Button>Update Password</Button>
+            <CardFooter className="flex justify-end">
+              <Button onClick={handleUpdatePassword}>Update Password</Button>
             </CardFooter>
           </Card>
         </TabsContent>
@@ -643,7 +752,7 @@ const SettingsPage = () => {
                           <DialogHeader>
                             <DialogTitle>Find Existing Installation</DialogTitle>
                             <DialogDescription>
-                              Enter your GitHub username to manually find and link your installation.
+                              Search for an existing GitHub App installation linked to your verified account.
                             </DialogDescription>
                           </DialogHeader>
                           <div className="py-4 space-y-4">
@@ -653,10 +762,9 @@ const SettingsPage = () => {
                                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">@</span>
                                 <Input
                                   id="manual-github-username"
-                                  placeholder="e.g. realvoidgojo"
                                   value={manualUsernameInput}
-                                  onChange={(e) => setManualUsernameInput(e.target.value)}
-                                  className="pl-8"
+                                  readOnly
+                                  className="pl-8 bg-muted cursor-not-allowed"
                                 />
                               </div>
                             </div>

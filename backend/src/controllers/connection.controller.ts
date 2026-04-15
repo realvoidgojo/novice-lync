@@ -199,7 +199,8 @@ export const getAllUsers = async (req: any, res: Response) => {
     const userId = req.user.id;
     const users = await prisma.user.findMany({
       where: {
-        id: { not: userId }
+        id: { not: userId },
+        role: "STUDENT"
       }
     });
     
