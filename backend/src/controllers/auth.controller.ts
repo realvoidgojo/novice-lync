@@ -54,6 +54,12 @@ export const verifyGithub = async (req: Request, res: Response): Promise<void> =
       return;
     }
 
+    if (!process.env.GITHUB_OAUTH_CLIENT_ID || !process.env.GITHUB_OAUTH_CLIENT_SECRET) {
+      console.error("[GitHub Setup Error] Missing GITHUB_OAUTH_CLIENT_ID or GITHUB_OAUTH_CLIENT_SECRET in backend environment variables.");
+      res.status(500).json({ error: "Server authentication misconfigured: Missing secrets. Add GITHUB_OAUTH_CLIENT_SECRET to the Render/Server environment variables." });
+      return;
+    }
+
     const tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
       method: 'POST',
       headers: {
