@@ -19,6 +19,48 @@ async function main() {
 
   const defaultPassword = await bcrypt.hash('pass123', 10);
 
+  const manoj = await prisma.user.create({
+    data: {
+      email: 'sec22cb073@sairamtap.edu.in',
+      password: defaultPassword,
+      fullName: 'MANOJ V',
+      role: Role.STUDENT,
+      department: 'CSBS',
+      year: Year.IV,
+      academicYearStart: 2022,
+      academicYearEnd: 2026,
+      primaryRole: 'Web Developer',
+      interestedDomain: 'Cyber Security',
+      primarySkill: 'C++',
+      secondarySkills: ['UI', 'UX', 'Design', 'Vibe Coding'],
+      githubUsername: 'SPARKY-manoj',
+      githubVerified: true,
+      avatar: 'https://avatars.githubusercontent.com/u/110444861?v=4',
+    },
+  });
+
+
+  const harish = await prisma.user.create({
+    data: {
+      email: 'sec22cb104@sairamtap.edu.in',
+      password: defaultPassword,
+      fullName: 'HARISH S',
+      role: Role.STUDENT,
+      department: 'CSBS',
+      year: Year.IV,
+      academicYearStart: 2022,
+      academicYearEnd: 2026,
+      primaryRole: 'Backend Developer',
+      interestedDomain: 'Cyber Security',
+      primarySkill: 'Typescript',
+      secondarySkills: ['Python', 'Flask', 'Express'],
+      githubUsername: 'realvoidgojo',
+      githubVerified: true,
+      avatar: 'https://avatars.githubusercontent.com/u/88236519?v=4',
+    },
+  });
+
+
   // ── Staff / Admin ─────────────────────────────────────────────────────────
   const admin = await prisma.user.create({
     data: {
