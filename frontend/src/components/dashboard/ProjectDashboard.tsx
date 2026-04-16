@@ -58,9 +58,13 @@ const ProjectDashboard = () => {
     ...(projectData.analytics || {}),
     // Transform Prisma relational objects into the flat arrays expected by the UI
     team: Array.isArray(projectData.team) 
-      ? projectData.team 
+      ? projectData.team.map((member: any) => ({
+          ...member,
+          name: member.name || member.fullName || "User"
+        }))
       : (projectData.team?.members?.map((m: any) => ({
           ...m.user,
+          name: m.user?.fullName || m.user?.name || "User",
           contribution: m.contribution || Math.floor(Math.random() * 30) + 10,
           role: m.role || "Developer"
         })) || []),
@@ -309,7 +313,7 @@ const ProjectDashboard = () => {
               {project.team.map((member: any) => (
                 <Avatar key={member.id} className="h-8 w-8 border-2 border-background">
                   <AvatarImage src={member.avatar} alt={member.name} />
-                  <AvatarFallback>{member.name.split(' ').map((n: string) => n[0]).join('')}</AvatarFallback>
+                  <AvatarFallback>{(member.name || "User").split(' ').map((n: string) => n[0]).join('').toUpperCase()}</AvatarFallback>
                 </Avatar>
               ))}
             </div>
@@ -605,7 +609,7 @@ const ProjectDashboard = () => {
                   <div key={member.id} className="flex items-start gap-4 pb-6 border-b last:border-0 last:pb-0">
                     <Avatar className="h-12 w-12">
                       <AvatarImage src={member.avatar} alt={member.name} />
-                      <AvatarFallback>{member.name.split(' ').map((n: string) => n[0]).join('')}</AvatarFallback>
+                      <AvatarFallback>{(member.name || "User").split(' ').map((n: string) => n[0]).join('').toUpperCase()}</AvatarFallback>
                     </Avatar>
                     <div className="flex-1">
                       <div className="font-medium text-lg">{member.name}</div>
@@ -687,7 +691,7 @@ const ProjectDashboard = () => {
                           <div className="flex items-center gap-2">
                             <Avatar className="h-6 w-6">
                               <AvatarFallback className="text-xs">
-                                {task.assignee.split(' ').map((n: string) => n[0]).join('')}
+                                {(task.assignee || "User").split(' ').map((n: string) => n[0]).join('').toUpperCase()}
                               </AvatarFallback>
                             </Avatar>
                             <span>{task.assignee}</span>
