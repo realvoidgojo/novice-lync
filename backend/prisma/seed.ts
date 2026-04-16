@@ -19,30 +19,7 @@ async function main() {
 
   const defaultPassword = await bcrypt.hash('pass123', 10);
 
-  // ── Students ──────────────────────────────────────────────────────────────
-
-
-  const manoj = await prisma.user.create({
-    data: {
-      email: 'sec22cb073@sairamtap.edu.in',
-      password: defaultPassword,
-      fullName: 'MANOJ V',
-      role: Role.STUDENT,
-      department: 'CSBS',
-      year: Year.IV,
-      academicYearStart: 2022,
-      academicYearEnd: 2026,
-      primaryRole: 'Web Developer',
-      interestedDomain: 'Cyber Security',
-      primarySkill: 'C++',
-      secondarySkills: ['UI', 'UX', 'Design', 'Vibe Coding'],
-      githubUsername: 'SPARKY-manoj',
-      githubVerified: true,
-    },
-  });
-
   // ── Staff / Admin ─────────────────────────────────────────────────────────
-
   const admin = await prisma.user.create({
     data: {
       email: 'admin@novicelync.com',
@@ -56,7 +33,6 @@ async function main() {
 
   console.log('Seeding completed successfully.');
   console.log('─────────────────────────────────────────────');
-  console.log('Student  → sec22cb073@sairamtap.edu.in  | pass123');
   console.log('Admin    → admin@novicelync.com          | pass123');
   console.log('─────────────────────────────────────────────');
 }
