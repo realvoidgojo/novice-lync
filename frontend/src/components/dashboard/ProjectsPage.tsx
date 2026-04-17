@@ -1,347 +1,324 @@
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import ProjectProgressChart from "./ProjectProgressChart";
-import { Check, Clock, Github, Code, Plus, Search, Trash2, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import { toast } from "sonner";
+import { Github, Clock, Settings, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { useForm, Controller } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+
+const projectSchema = z.object({
+  title: z.string().min(3, "Title must be at least 3 characters"),
+  name: z.string().min(3, "Name must be at least 3 characters"),
+  description: z.string().min(10, "Description is required"),
+  githubRepo: z.string().url("Must be a valid URL"),
+  teamId: z.string().min(1, "Please select a team"),
+  techStack: z.string().optional(),
+  startDate: z.string().optional(),
+  targetDeadline: z.string().optional()
+});
 
 const ProjectsPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [searchTerm, setSearchTerm] = useState("");
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [projectToDelete, setProjectToDelete] = useState<string | null>(null);
-  const [formData, setFormData] = useState({ title: "", description: "", repository: "", techStack: "", startDate: "", deadline: "" });
-  
-  const { data: dbProjects = [], isLoading } = useQuery({
-    queryKey: ['projects'],
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [isAcademicDialogOpen, setIsAcademicDialogOpen] = useState(false);
+  const [isTempDialogOpen, setIsTempDialogOpen] = useState(false);
+
+  useQuery({
+    queryKey: ['currentUser'],
     queryFn: async () => {
-      const response = await api.get('/dashboard/projects');
-      return response.map((p: any) => ({
-        id: p.id,
-        name: p.title,
-        description: p.description,
-        progress: p.progress !== undefined ? p.progress : 0,
-        status: p.status || "In Progress",
-        role: "Team Member",
-        techStack: p.requiredRoles || [],
-        team: p.team ? [p.team.name] : ["Unknown Team"],
-        deadline: p.deadline ? new Date(p.deadline).toISOString() : new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString(),
-        startDate: p.startDate ? new Date(p.startDate).toISOString() : new Date().toISOString(),
-        github: p.repository || "#"
-      }));
+      const res = await api.get('/users/me');
+      setCurrentUser(res);
+      return res;
     }
   });
 
-  const filteredProjects = dbProjects.filter((project: any) => 
-    project.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    project.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    project.techStack.some((tech: string) => tech.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
-  
+  const { data: projects = [], isLoading: loadingProjects } = useQuery({
+    queryKey: ['projects'],
+    queryFn: async () => await api.get('/dashboard/projects')
+  });
+
+  const { data: myTeams = [] } = useQuery({
+    queryKey: ['myTeams'],
+    queryFn: async () => await api.get('/dashboard/teams/mine')
+  });
+
   const createProjectMutation = useMutation({
     mutationFn: (data: any) => api.post('/dashboard/projects', data),
-    onSuccess: (newProject) => {
-      toast.success("Project created successfully!");
-      setIsDialogOpen(false);
-      setFormData({ title: "", description: "", repository: "", techStack: "", startDate: "", deadline: "" });
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
-      // Optionally redirect straight to the new project dashboard:
-      // navigate(`/dashboard/projects/${newProject.id}`);
+      toast.success("Project created successfully!");
+      setIsAcademicDialogOpen(false);
+      setIsTempDialogOpen(false);
     },
-    onError: (error: any) => {
-      toast.error(error.response?.data?.error || "Failed to create project");
+    onError: (err: any) => {
+      toast.error(err.response?.data?.error || "Failed to create project.");
     }
   });
 
   const deleteProjectMutation = useMutation({
-    mutationFn: (projectId: string) => api.delete(`/dashboard/projects/${projectId}`),
+    mutationFn: (id: string) => api.delete(`/dashboard/projects/${id}`),
     onSuccess: () => {
-      toast.success("Project removed successfully!");
       queryClient.invalidateQueries({ queryKey: ['projects'] });
+      toast.success("Project deleted successfully!");
     },
-    onError: (error: any) => {
-      toast.error(error.message || "Failed to remove project");
+    onError: (err: any) => {
+      toast.error(err.response?.data?.error || "Failed to delete project.");
     }
   });
 
-  const verifyConnectionMutation = useMutation({
-    mutationFn: (repoUrl: string) => api.get(`/github/insights?repoUrl=${repoUrl}`),
-    onSuccess: () => {
-      toast.success("GitHub repository connection verified & synced!");
-    },
-    onError: (error: any) => {
-      toast.error(error.message || "Failed to verify repository connection");
-    }
+  const academicProjects = projects.filter((p: any) => p.type === 'ACADEMIC');
+  const tempProjects = projects.filter((p: any) => p.type === 'TEMPORARY');
+  
+  // A user can create an Academic Project if they LEAD an Academic Team that doesn't have one yet.
+  const academicTeamsLed = myTeams.filter((t: any) => t.type === 'ACADEMIC' && t.leadId === currentUser?.id);
+  const isAcceptedAcademicMember = myTeams.some((t: any) => t.type === 'ACADEMIC' && t.leadId !== currentUser?.id && t.members.find((m:any) => m.userId === currentUser?.id)?.status === 'ACCEPTED');
+  
+  const tempTeamsLed = myTeams.filter((t: any) => t.type === 'TEMPORARY' && t.leadId === currentUser?.id);
+
+  const { control: academicControl, handleSubmit: handleAcademicSubmit, reset: resetAcademic } = useForm({
+    resolver: zodResolver(projectSchema),
+    defaultValues: { title: "", name: "", description: "", githubRepo: "", teamId: "", techStack: "", startDate: "", targetDeadline: "" }
   });
 
-  const handleVerifyConnection = (e: React.MouseEvent, repoUrl?: string) => {
-    e.stopPropagation();
-    if (!repoUrl || repoUrl === "#") {
-      toast.error("No repository linked to this project");
-      return;
-    }
-    toast.info("Verifying project connection...");
-    verifyConnectionMutation.mutate(repoUrl);
+  const { control: tempControl, handleSubmit: handleTempSubmit, reset: resetTemp } = useForm({
+    resolver: zodResolver(projectSchema),
+    defaultValues: { title: "", name: "", description: "", githubRepo: "", teamId: "", techStack: "", startDate: "", targetDeadline: "" }
+  });
+
+  const onSubmitAcademic = (data: any) => {
+    createProjectMutation.mutate({ ...data, type: 'ACADEMIC' });
   };
 
-  const handleDeleteProject = (e: React.MouseEvent, projectId: string) => {
-    e.stopPropagation();
-    setProjectToDelete(projectId);
+  const onSubmitTemp = (data: any) => {
+    createProjectMutation.mutate({ ...data, type: 'TEMPORARY' });
   };
 
-  const confirmDelete = () => {
-    if (projectToDelete) {
-      deleteProjectMutation.mutate(projectToDelete);
-      setProjectToDelete(null);
-    }
+  const renderProjectCard = (project: any) => {
+    const isLead = currentUser?.id === project.team.leadId;
+    return (
+      <Card key={project.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`/dashboard/projects/${project.id}`)}>
+        <CardHeader className="pb-2">
+          <div className="flex justify-between items-start">
+            <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
+              {project.team.name}
+            </Badge>
+            {isLead && (
+              <div className="flex gap-1">
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={(e) => e.stopPropagation()}>
+                  <Settings size={16} />
+                </Button>
+                {project.type === 'TEMPORARY' && (
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); deleteProjectMutation.mutate(project.id); }}>
+                    <Trash2 size={16} />
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+          <CardTitle className="mt-2 text-xl">{project.title}</CardTitle>
+          <CardDescription className="line-clamp-2">{project.description}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap gap-1 mt-4">
+            {project.techStack?.split(',').map((tech: string, i: number) => (
+              <Badge key={i} variant="secondary" className="text-xs">
+                {tech.trim()}
+              </Badge>
+            ))}
+          </div>
+        </CardContent>
+        <CardFooter className="flex justify-between text-sm text-muted-foreground pt-4 border-t">
+          {project.targetDeadline && (
+            <div className="flex items-center gap-1">
+              <Clock size={14} />
+              <span>Due: {new Date(project.targetDeadline).toLocaleDateString()}</span>
+            </div>
+          )}
+          {project.githubRepo && (
+            <a href={project.githubRepo} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-primary transition-colors">
+              <Github size={14} />
+              <span>Repo</span>
+            </a>
+          )}
+        </CardFooter>
+      </Card>
+    );
   };
 
-  const handleCreateProject = () => {
-    if (!formData.title || !formData.description) {
-      toast.error("Please fill in the title and description");
-      return;
-    }
-    createProjectMutation.mutate(formData);
-  };
-  
-  const navigateToProject = (projectId: string) => {
-    navigate(`/dashboard/projects/${projectId}`);
-  };
-  
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "In Progress": return "bg-blue-500";
-      case "Nearly Complete": return "bg-green-500";
-      case "Just Started": return "bg-amber-500";
-      case "Completed": return "bg-gray-500";
-      default: return "bg-gray-500";
-    }
-  };
-
-  const chartData = filteredProjects.map((p: any) => ({
-    name: p.name,
-    completed: p.progress,
-    remaining: 100 - p.progress
-  }));
+  const renderProjectForm = (control: any, teams: any[], isAcademic: boolean) => (
+    <div className="grid gap-4 py-4">
+      <div className="grid gap-2">
+        <Label>Project Title</Label>
+        <Controller name="title" control={control} render={({field, fieldState}) => (
+          <div>
+            <Input {...field} placeholder="e.g. Smart IoT Dashboard" />
+            {fieldState.error && <span className="text-xs text-destructive">{fieldState.error.message}</span>}
+          </div>
+        )} />
+      </div>
+      <div className="grid gap-2">
+        <Label>Project Name (Short)</Label>
+        <Controller name="name" control={control} render={({field, fieldState}) => (
+           <div>
+             <Input {...field} placeholder="e.g. smart-iot" />
+             {fieldState.error && <span className="text-xs text-destructive">{fieldState.error.message}</span>}
+           </div>
+        )} />
+      </div>
+      <div className="grid gap-2">
+        <Label>Description</Label>
+        <Controller name="description" control={control} render={({field, fieldState}) => (
+           <div>
+             <Textarea {...field} placeholder="Detailed description..." />
+             {fieldState.error && <span className="text-xs text-destructive">{fieldState.error.message}</span>}
+           </div>
+        )} />
+      </div>
+      <div className="grid gap-2">
+        <Label>GitHub Repository</Label>
+        <Controller name="githubRepo" control={control} render={({field, fieldState}) => (
+           <div>
+             <Input {...field} placeholder="https://github.com/..." />
+             {fieldState.error && <span className="text-xs text-destructive">{fieldState.error.message}</span>}
+           </div>
+        )} />
+      </div>
+      <div className="grid gap-2">
+        <Label>Assign Team</Label>
+        <Controller name="teamId" control={control} render={({field, fieldState}) => (
+           <div>
+             <Select onValueChange={field.onChange} value={field.value}>
+               <SelectTrigger><SelectValue placeholder="Select team you lead" /></SelectTrigger>
+               <SelectContent>
+                 {teams.map((t: any) => (
+                   <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                 ))}
+               </SelectContent>
+             </Select>
+             {fieldState.error && <span className="text-xs text-destructive">{fieldState.error.message}</span>}
+           </div>
+        )} />
+      </div>
+      <div className="grid gap-2">
+        <Label>Tech Stack (Optional)</Label>
+        <Controller name="techStack" control={control} render={({field}) => (
+           <Input {...field} placeholder="React, Node.js, etc." />
+        )} />
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-2">
+          <Label>Start Date (Optional)</Label>
+          <Controller name="startDate" control={control} render={({field}) => (
+             <Input type="date" {...field} />
+          )} />
+        </div>
+        <div className="grid gap-2">
+          <Label>Target Deadline (Optional)</Label>
+          <Controller name="targetDeadline" control={control} render={({field}) => (
+             <Input type="date" {...field} />
+          )} />
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Projects</h1>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="flex items-center gap-1">
-              <Plus size={18} /> New Project
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[425px]">
-            <DialogHeader>
-              <DialogTitle>Create New Project</DialogTitle>
-              <DialogDescription>
-                Start a new project. You can link your GitHub repository now or later.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="grid gap-2">
-                <Label htmlFor="title">Project Title</Label>
-                <Input 
-                  id="title" 
-                  value={formData.title} 
-                  onChange={(e) => setFormData({...formData, title: e.target.value})} 
-                  placeholder="e.g. AI Study Buddy" 
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="description">Description</Label>
-                <Textarea 
-                  id="description" 
-                  value={formData.description} 
-                  onChange={(e) => setFormData({...formData, description: e.target.value})} 
-                  placeholder="What is this project about?" 
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="repository">GitHub Repository URL (Optional)</Label>
-                <Input 
-                  id="repository" 
-                  value={formData.repository} 
-                  onChange={(e) => setFormData({...formData, repository: e.target.value})} 
-                  placeholder="https://github.com/username/repo" 
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="tech">Tech Stack (Optional)</Label>
-                <Input 
-                  id="tech" 
-                  value={formData.techStack} 
-                  onChange={(e) => setFormData({...formData, techStack: e.target.value})} 
-                  placeholder="React, Node.js, Prisma (comma separated)" 
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="startDate">Start Date</Label>
-                  <Input 
-                    id="startDate" 
-                    type="date"
-                    value={formData.startDate} 
-                    onChange={(e) => setFormData({...formData, startDate: e.target.value})} 
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="deadline">Target Deadline</Label>
-                  <Input 
-                    id="deadline" 
-                    type="date"
-                    value={formData.deadline} 
-                    onChange={(e) => setFormData({...formData, deadline: e.target.value})} 
-                  />
-                </div>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
-              <Button onClick={handleCreateProject} disabled={createProjectMutation.isPending}>
-                {createProjectMutation.isPending ? "Creating..." : "Create Project"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
-      
-      <div className="flex mb-6">
-        <div className="relative flex-grow">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search projects by name, description, or tech stack..."
-            className="pl-8"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Projects</h1>
+          <p className="text-muted-foreground">Manage your Academic and Hackathon projects.</p>
         </div>
       </div>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredProjects.map((project) => (
-          <Card 
-            key={project.id} 
-            className="hover:shadow-md transition-shadow cursor-pointer"
-            onClick={() => navigateToProject(project.id)}
-          >
-            <CardHeader className="pb-2">
-              <div className="flex justify-between items-start">
-                <div className="flex gap-2">
-                  <Badge variant="outline" className={`${getStatusColor(project.status)} text-white`}>
-                    {project.status}
-                  </Badge>
-                  <Badge variant="secondary">{project.role}</Badge>
-                </div>
-                <div className="flex gap-1">
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors"
-                    onClick={(e) => handleVerifyConnection(e, project.github)}
-                    disabled={verifyConnectionMutation.isPending}
-                    title="Verify Connection"
-                  >
-                    <RefreshCw size={14} className={verifyConnectionMutation.isPending ? "animate-spin" : ""} />
-                  </Button>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors"
-                    onClick={(e) => handleDeleteProject(e, project.id)}
-                    disabled={deleteProjectMutation.isPending}
-                    title="Remove Project"
-                  >
-                    <Trash2 size={16} />
-                  </Button>
-                </div>
-              </div>
-              <CardTitle className="mt-2">{project.name}</CardTitle>
-              <CardDescription className="line-clamp-2">{project.description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span>Progress</span>
-                    <span>{project.progress}%</span>
-                  </div>
-                  <Progress value={project.progress} className="h-2" />
-                </div>
-                
-                <div className="flex flex-wrap gap-1">
-                  {project.techStack.map((tech, index) => (
-                    <Badge key={index} variant="outline" className="bg-muted/50">
-                      {tech}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            </CardContent>
-            <CardFooter className="flex justify-between text-sm text-muted-foreground">
-              <div className="flex items-center gap-1">
-                <Clock size={14} />
-                <span>Due {new Date(project.deadline).toLocaleDateString()}</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <Github size={14} />
-                <span>GitHub</span>
-              </div>
-            </CardFooter>
-          </Card>
-        ))}
-      </div>
-      
-      <div className="mt-12">
-        <h2 className="text-xl font-semibold mb-4">Project Progress Overview</h2>
-        <ProjectProgressChart data={chartData} />
-      </div>
 
-      <AlertDialog open={!!projectToDelete} onOpenChange={(open) => !open && setProjectToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the project
-              and its associated team data.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={confirmDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {deleteProjectMutation.isPending ? "Removing..." : "Remove Project"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <Tabs defaultValue="academic" className="w-full">
+        <TabsList className="grid w-full sm:w-[400px] grid-cols-2">
+          <TabsTrigger value="academic">Academic Projects</TabsTrigger>
+          <TabsTrigger value="temporary">Hackathon / Temp Projects</TabsTrigger>
+        </TabsList>
+        
+        {/* Academic Projects */}
+        <TabsContent value="academic" className="mt-6 space-y-6">
+          <div className="flex justify-between items-center">
+            <h2 className="text-xl font-semibold">Your Academic Projects</h2>
+            
+            {isAcceptedAcademicMember ? (
+              <p className="text-sm text-amber-500 bg-amber-500/10 px-3 py-1 rounded-md font-medium">Your Team Lead must create the Academic Project.</p>
+            ) : (
+              <Dialog open={isAcademicDialogOpen} onOpenChange={setIsAcademicDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button disabled={academicTeamsLed.length === 0} onClick={() => {resetAcademic(); setIsAcademicDialogOpen(true);}}>
+                    Create Academic Project
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[500px]">
+                  <DialogHeader>
+                    <DialogTitle>Create Academic Project</DialogTitle>
+                    <DialogDescription>Link your academic project repository here.</DialogDescription>
+                  </DialogHeader>
+                  <form onSubmit={handleAcademicSubmit(onSubmitAcademic)}>
+                    {renderProjectForm(academicControl, academicTeamsLed, true)}
+                    <DialogFooter>
+                      <Button type="submit" disabled={createProjectMutation.isPending}>Submit</Button>
+                    </DialogFooter>
+                  </form>
+                </DialogContent>
+              </Dialog>
+            )}
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {academicProjects.length > 0 ? academicProjects.map(renderProjectCard) : (
+              <p className="text-muted-foreground col-span-full py-8 text-center border-2 border-dashed rounded-lg">No academic projects found.</p>
+            )}
+          </div>
+        </TabsContent>
+
+        {/* Temporary Projects */}
+        <TabsContent value="temporary" className="mt-6 space-y-6">
+           <div className="flex justify-between items-center">
+            <h2 className="text-xl font-semibold">Your Hackathon Projects</h2>
+            
+            <Dialog open={isTempDialogOpen} onOpenChange={setIsTempDialogOpen}>
+              <DialogTrigger asChild>
+                <Button disabled={tempTeamsLed.length === 0} onClick={() => {resetTemp(); setIsTempDialogOpen(true);}}>
+                  Create Hackathon Project
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[500px]">
+                <DialogHeader>
+                  <DialogTitle>Create Hackathon Project</DialogTitle>
+                  <DialogDescription>Link your temporary team's project here.</DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleTempSubmit(onSubmitTemp)}>
+                  {renderProjectForm(tempControl, tempTeamsLed, false)}
+                  <DialogFooter>
+                    <Button type="submit" disabled={createProjectMutation.isPending}>Submit</Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {tempProjects.length > 0 ? tempProjects.map(renderProjectCard) : (
+              <p className="text-muted-foreground col-span-full py-8 text-center border-2 border-dashed rounded-lg">No hackathon projects found.</p>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 };

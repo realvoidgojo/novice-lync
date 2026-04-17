@@ -2,12 +2,13 @@ import { Router } from 'express';
 import { matchProjects } from './controllers/match.controller.js';
 import { authMiddleware } from './middleware/auth.middleware.js';
 import { login, registerStudent, registerStaff, verifyGithub, getMe } from './controllers/auth.controller.js';
-import { getStats, getActivity, getProjects, getProjectById, updateProject, createProject, deleteProject } from './controllers/dashboard.controller.js';
+import { getStats, getActivity } from './controllers/dashboard.controller.js';
+import { getProjects, getProjectById, updateProject, createProject, deleteProject } from './controllers/project.controller.js';
 import { getAllEvents, createEvent, deleteEvent } from './controllers/event.controller.js';
 import { getRecommendedConnections, getPendingRequests, getAllUsers, getFriends, getMessages, sendMessage } from './controllers/connection.controller.js';
 import { getMyCommunities, getExploreCommunities, joinCommunity } from './controllers/community.controller.js';
 import { getAchievements } from './controllers/achievement.controller.js';
-import { getMyTeams, getAllTeams, joinTeam, createTeam } from './controllers/team.controller.js';
+import { getMyTeams, getAllTeams, createTeam, deleteTeam, acceptInvite, getMentors } from './controllers/team.controller.js';
 import { requestConnection, acceptConnection, declineConnection } from './controllers/connection.controller.js';
 import { updateProfile, changePassword, verifyAndUpdateGithub, getPublicProfile } from './controllers/user.controller.js';
 import { handleGithubCallback, saveGithubInstallation, deleteGithubInstallation, getStudentInsights, handleGithubWebhook, syncGithubInstallation, getProjectCommits, getProjectBranches, getProjectCollaborators, getProjectContributorStats } from './controllers/github.controller.js';
@@ -51,8 +52,10 @@ router.get('/dashboard/achievements', authMiddleware, getAchievements);
 // Team Routes
 router.get('/dashboard/teams/mine', authMiddleware, getMyTeams);
 router.get('/dashboard/teams/all', authMiddleware, getAllTeams);
-router.post('/dashboard/teams/join', authMiddleware, joinTeam);
+router.get('/dashboard/teams/mentors', authMiddleware, getMentors);
 router.post('/dashboard/teams/create', authMiddleware, createTeam);
+router.delete('/dashboard/teams/:id', authMiddleware, deleteTeam);
+router.post('/dashboard/teams/:teamId/accept', authMiddleware, acceptInvite);
 
 // User Profile Routes
 router.patch('/users/profile', authMiddleware, updateProfile);

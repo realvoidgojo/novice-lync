@@ -4,196 +4,319 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
-import { Users, UserPlus, Plus, Shield, Briefcase } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Users, Info, Shield, Trash2, UserPlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { useForm, Controller } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Checkbox } from "@/components/ui/checkbox";
+
+const teamSchema = z.object({
+  name: z.string().min(3, "Team name must be at least 3 characters"),
+  mentorId: z.string().optional(),
+  memberIds: z.array(z.string()).default([])
+});
 
 const TeamsPage = () => {
   const queryClient = useQueryClient();
-  const [newTeamName, setNewTeamName] = useState("");
+  const [currentUser, setCurrentUser] = useState<any>(null);
 
-  const { data: myTeams = [], isLoading: loadingMy } = useQuery({
+  // Fetch Current User
+  useQuery({
+    queryKey: ['currentUser'],
+    queryFn: async () => {
+      const res = await api.get('/users/me');
+      setCurrentUser(res);
+      return res;
+    }
+  });
+
+  const { data: myTeams = [], isLoading: loadingTeams } = useQuery({
     queryKey: ['myTeams'],
     queryFn: async () => await api.get('/dashboard/teams/mine')
   });
 
-  const { data: allTeams = [], isLoading: loadingAll } = useQuery({
-    queryKey: ['allTeams'],
-    queryFn: async () => await api.get('/dashboard/teams/all')
+  const { data: mentors = [] } = useQuery({
+    queryKey: ['mentors'],
+    queryFn: async () => await api.get('/dashboard/teams/mentors')
+  });
+
+  const { data: connections = [] } = useQuery({
+    queryKey: ['connections'],
+    queryFn: async () => {
+      const res: any = await api.get('/dashboard/connections/friends');
+      return res.data || [];
+    }
   });
 
   const createTeamMutation = useMutation({
-    mutationFn: (name: string) => api.post('/dashboard/teams/create', { name }),
+    mutationFn: (data: any) => api.post('/dashboard/teams/create', data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['myTeams'] });
-      queryClient.invalidateQueries({ queryKey: ['allTeams'] });
-      setNewTeamName("");
       toast.success("Team created successfully!");
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.error || "Failed to create team.");
     }
   });
 
-  const joinTeamMutation = useMutation({
-    mutationFn: (teamId: string) => api.post('/dashboard/teams/join', { teamId }),
+  const deleteTeamMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/dashboard/teams/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['myTeams'] });
-      queryClient.invalidateQueries({ queryKey: ['allTeams'] });
-      toast.success("Joined team successfully!");
+      toast.success("Team deleted successfully!");
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.error || "Failed to delete team.");
     }
   });
 
-  const handleCreateTeam = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTeamName.trim()) return;
-    createTeamMutation.mutate(newTeamName);
+  const acceptInviteMutation = useMutation({
+    mutationFn: (teamId: string) => api.post(`/dashboard/teams/${teamId}/accept`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['myTeams'] });
+      toast.success("Joined team successfully!");
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.error || "Failed to join team.");
+    }
+  });
+
+  const academicTeams = myTeams.filter((t: any) => t.type === 'ACADEMIC');
+  const tempTeams = myTeams.filter((t: any) => t.type === 'TEMPORARY');
+
+  const hasAcademicTeam = academicTeams.some((t: any) => 
+    t.leadId === currentUser?.id || 
+    t.members.some((m: any) => m.userId === currentUser?.id && m.status === 'ACCEPTED')
+  );
+
+  const { control: academicControl, handleSubmit: handleAcademicSubmit, reset: resetAcademic } = useForm({
+    resolver: zodResolver(teamSchema),
+    defaultValues: { name: "", mentorId: "", memberIds: [] }
+  });
+
+  const { control: tempControl, handleSubmit: handleTempSubmit, reset: resetTemp } = useForm({
+    resolver: zodResolver(teamSchema),
+    defaultValues: { name: "", memberIds: [] }
+  });
+
+  const onSubmitAcademic = (data: any) => {
+    if (!data.mentorId) {
+      toast.error("Mentor is required for Academic Teams.");
+      return;
+    }
+    createTeamMutation.mutate({ ...data, type: 'ACADEMIC' }, {
+      onSuccess: () => resetAcademic()
+    });
   };
 
-  const isUserInTeam = (teamId: string) => {
-    return myTeams.some((t: any) => t.id === teamId);
+  const onSubmitTemp = (data: any) => {
+    createTeamMutation.mutate({ ...data, type: 'TEMPORARY' }, {
+      onSuccess: () => resetTemp()
+    });
+  };
+
+  const renderTeamCard = (team: any) => {
+    const isLead = currentUser?.id === team.leadId;
+    const isPending = team.members.find((m: any) => m.userId === currentUser?.id)?.status === 'PENDING';
+
+    return (
+      <Card key={team.id} className="overflow-hidden border-primary/10">
+        <CardHeader className="pb-4">
+          <div className="flex justify-between items-start">
+            <CardTitle className="text-xl font-bold">{team.name}</CardTitle>
+            <Badge variant="secondary" className="gap-1">
+              <Users className="h-3 w-3" />
+              {team.members.length}
+            </Badge>
+          </div>
+          <CardDescription className="flex items-center gap-2 mt-1">
+            <Shield className="h-3 w-3 text-primary" />
+            Lead: {team.lead.fullName || team.lead.email}
+          </CardDescription>
+          {team.mentor && (
+            <CardDescription className="text-blue-500 text-sm font-medium">
+              Mentor: {team.mentor.fullName || team.mentor.email}
+            </CardDescription>
+          )}
+        </CardHeader>
+        <CardContent className="pb-6 text-sm">
+          <div className="font-semibold mb-2">Members:</div>
+          <ul className="space-y-1">
+            {team.members.map((m: any) => (
+              <li key={m.id} className="flex justify-between">
+                <span>{m.user.fullName || m.user.email}</span>
+                <Badge variant={m.status === 'ACCEPTED' ? 'default' : 'outline'}>{m.status}</Badge>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+        <CardFooter className="bg-muted/30 pt-4 flex gap-2">
+          {isPending && (
+            <Button onClick={() => acceptInviteMutation.mutate(team.id)} className="w-full">
+              Accept Invite
+            </Button>
+          )}
+          {isLead && team.type === 'TEMPORARY' && (
+            <Button variant="destructive" onClick={() => deleteTeamMutation.mutate(team.id)} className="w-full gap-2">
+              <Trash2 className="h-4 w-4" /> Delete Team
+            </Button>
+          )}
+        </CardFooter>
+      </Card>
+    );
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Teams</h1>
-          <p className="text-muted-foreground">Manage your collaborations and discover new teams.</p>
-        </div>
-        <div className="flex gap-2">
-          <Button className="gap-2">
-            <Plus className="h-4 w-4" />
-            Create Team
-          </Button>
-        </div>
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Teams</h1>
+        <p className="text-muted-foreground">Manage your Academic and Temporary teams.</p>
       </div>
 
-      <Tabs defaultValue="mine" className="w-full">
+      <Tabs defaultValue="academic" className="w-full">
         <TabsList className="grid w-full sm:w-[400px] grid-cols-2">
-          <TabsTrigger value="mine">My Teams</TabsTrigger>
-          <TabsTrigger value="explore">Explore Teams</TabsTrigger>
+          <TabsTrigger value="academic">Academic Teams</TabsTrigger>
+          <TabsTrigger value="temporary">My Teams (Temp)</TabsTrigger>
         </TabsList>
-        
-        <TabsContent value="mine" className="mt-6">
+
+        {/* Academic Teams Tab */}
+        <TabsContent value="academic" className="mt-6 space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {loadingMy ? (
-              <p>Loading teams...</p>
-            ) : myTeams.length === 0 ? (
-              <Card className="col-span-full py-12">
-                <CardContent className="flex flex-col items-center justify-center text-center">
-                  <Users className="h-12 w-12 text-muted-foreground mb-4 opacity-20" />
-                  <h3 className="text-lg font-medium">No teams yet</h3>
-                  <p className="text-muted-foreground mt-2 max-w-sm">
-                    You haven't joined any teams. Explore existing teams or create your own to start collaborating.
-                  </p>
-                </CardContent>
-              </Card>
-            ) : (
-              myTeams.map((team: any) => (
-                <Card key={team.id} className="overflow-hidden border-primary/10 hover:border-primary/30 transition-colors">
-                  <CardHeader className="pb-4">
-                    <div className="flex justify-between items-start">
-                      <CardTitle className="text-xl font-bold">{team.name}</CardTitle>
-                      <Badge variant="secondary" className="gap-1">
-                        <Users className="h-3 w-3" />
-                        {team.members.length}
-                      </Badge>
-                    </div>
-                    <CardDescription className="flex items-center gap-2 mt-1">
-                      <Shield className="h-3 w-3 text-primary" />
-                      Lead: {team.lead.name}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-6">
-                    <div className="flex -space-x-2 overflow-hidden mb-4">
-                      {team.members.slice(0, 5).map((member: any) => (
-                        <Avatar key={member.user.id} className="inline-block border-2 border-background ring-2 ring-background">
-                          <AvatarImage src={member.user.avatar} />
-                          <AvatarFallback>{member.user.name.substring(0, 2)}</AvatarFallback>
-                        </Avatar>
-                      ))}
-                      {team.members.length > 5 && (
-                        <div className="flex items-center justify-center h-10 w-10 rounded-full bg-muted text-muted-foreground text-xs font-medium border-2 border-background ring-2 ring-background">
-                          +{team.members.length - 5}
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex items-center text-sm text-muted-foreground gap-2">
-                      <Briefcase className="h-4 w-4" />
-                      {team.projects.length} Projects
-                    </div>
-                  </CardContent>
-                  <CardFooter className="bg-muted/30 pt-4 flex gap-2">
-                    <Button variant="outline" className="w-full">Dashboard</Button>
-                    <Button className="w-full">Details</Button>
-                  </CardFooter>
-                </Card>
-              ))
+            {academicTeams.length > 0 ? academicTeams.map(renderTeamCard) : (
+              <p className="text-muted-foreground col-span-full">No Academic Teams found.</p>
             )}
           </div>
-        </TabsContent>
-        
-        <TabsContent value="explore" className="mt-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {loadingAll ? (
-              <p>Loading all teams...</p>
-            ) : allTeams.map((team: any) => (
-              <Card key={team.id} className="overflow-hidden">
-                <CardHeader>
-                  <CardTitle>{team.name}</CardTitle>
-                  <CardDescription>Led by {team.lead.name}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Users className="h-4 w-4" />
-                    {team.members.length} members
+
+          {!hasAcademicTeam ? (
+            <Card className="border-dashed border-2">
+              <CardHeader>
+                <CardTitle>Create Academic Team</CardTitle>
+                <CardDescription>Strictly limited to 1 per user. Requires a mentor.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Alert className="bg-blue-500/10 border-blue-500/50 mb-6">
+                  <Info className="h-4 w-4 text-blue-500" />
+                  <AlertTitle className="text-blue-500">Disclaimer</AlertTitle>
+                  <AlertDescription className="text-blue-500/90 text-sm">
+                    The Team Lead is responsible for managing the GitHub repository and all related administrative tasks. This team is permanent.
+                  </AlertDescription>
+                </Alert>
+                <form onSubmit={handleAcademicSubmit(onSubmitAcademic)} className="space-y-4">
+                  <div className="grid gap-2">
+                    <Label>Team Name</Label>
+                    <Controller name="name" control={academicControl} render={({ field }) => <Input {...field} placeholder="Enter team name" />} />
                   </div>
-                </CardContent>
-                <CardFooter>
-                  {isUserInTeam(team.id) ? (
-                    <Button variant="secondary" disabled className="w-full">Already a Member</Button>
-                  ) : (
-                    <Button 
-                      className="w-full gap-2" 
-                      onClick={() => joinTeamMutation.mutate(team.id)}
-                      disabled={joinTeamMutation.isPending}
-                    >
-                      <UserPlus className="h-4 w-4" />
-                      Join Team
-                    </Button>
-                  )}
-                </CardFooter>
-              </Card>
-            ))}
+                  <div className="grid gap-2">
+                    <Label>Team Mentor</Label>
+                    <Controller
+                      name="mentorId"
+                      control={academicControl}
+                      render={({ field }) => (
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <SelectTrigger><SelectValue placeholder="Select a mentor" /></SelectTrigger>
+                          <SelectContent>
+                            {mentors.map((m: any) => (
+                              <SelectItem key={m.id} value={m.id}>{m.fullName || m.email}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label>Add Members from Connections</Label>
+                    <Controller
+                      name="memberIds"
+                      control={academicControl}
+                      render={({ field }) => (
+                        <div className="flex flex-col gap-2 p-4 border rounded-md max-h-40 overflow-y-auto">
+                          {Array.isArray(connections) && connections.map((c: any) => (
+                            <div key={c.id} className="flex items-center space-x-2">
+                              <Checkbox
+                                checked={field.value.includes(c.id)}
+                                onCheckedChange={(checked) => {
+                                  if (checked) field.onChange([...field.value, c.id]);
+                                  else field.onChange(field.value.filter((id: string) => id !== c.id));
+                                }}
+                              />
+                              <Label>{c.name || "Unknown User"}</Label>
+                            </div>
+                          ))}
+                          {(!connections || connections.length === 0) && <p className="text-xs text-muted-foreground">No connections found.</p>}
+                        </div>
+                      )}
+                    />
+                  </div>
+                  <Button type="submit" disabled={createTeamMutation.isPending}>Create Academic Team</Button>
+                </form>
+              </CardContent>
+            </Card>
+          ) : (
+            <Alert className="bg-amber-500/10 border-amber-500/50 mt-6">
+              <Info className="h-4 w-4 text-amber-500" />
+              <AlertTitle className="text-amber-500">Notice</AlertTitle>
+              <AlertDescription className="text-amber-500/90 text-sm">
+                You are already part of an Academic Team. A user can only belong to one Academic Team.
+              </AlertDescription>
+            </Alert>
+          )}
+        </TabsContent>
+
+        {/* Temporary Teams Tab */}
+        <TabsContent value="temporary" className="mt-6 space-y-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {tempTeams.length > 0 ? tempTeams.map(renderTeamCard) : (
+              <p className="text-muted-foreground col-span-full">No Temporary Teams found.</p>
+            )}
           </div>
-          
-          <Card className="mt-8 border-dashed border-2">
+
+          <Card className="border-dashed border-2">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Plus className="h-5 w-5 text-primary" />
-                Create a New Team
-              </CardTitle>
-              <CardDescription>Start a new collaboration project with other students.</CardDescription>
+              <CardTitle>Create My Team (Temporary)</CardTitle>
+              <CardDescription>Used for short-term things like hackathons. Can be deleted anytime.</CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleCreateTeam} className="flex gap-4">
-                <div className="flex-1 space-y-2">
-                  <Label htmlFor="teamName" className="sr-only">Team Name</Label>
-                  <Input 
-                    id="teamName" 
-                    placeholder="Enter team name..." 
-                    value={newTeamName}
-                    onChange={(e) => setNewTeamName(e.target.value)}
+              <form onSubmit={handleTempSubmit(onSubmitTemp)} className="space-y-4">
+                <div className="grid gap-2">
+                  <Label>Team Name</Label>
+                  <Controller name="name" control={tempControl} render={({ field }) => <Input {...field} placeholder="Enter team name" />} />
+                </div>
+                <div className="grid gap-2">
+                  <Label>Add Members from Connections</Label>
+                  <Controller
+                    name="memberIds"
+                    control={tempControl}
+                    render={({ field }) => (
+                      <div className="flex flex-col gap-2 p-4 border rounded-md max-h-40 overflow-y-auto">
+                        {Array.isArray(connections) && connections.map((c: any) => (
+                          <div key={c.id} className="flex items-center space-x-2">
+                            <Checkbox
+                              checked={field.value.includes(c.id)}
+                              onCheckedChange={(checked) => {
+                                if (checked) field.onChange([...field.value, c.id]);
+                                else field.onChange(field.value.filter((id: string) => id !== c.id));
+                              }}
+                            />
+                            <Label>{c.name || "Unknown User"}</Label>
+                          </div>
+                        ))}
+                        {(!connections || connections.length === 0) && <p className="text-xs text-muted-foreground">No connections found.</p>}
+                      </div>
+                    )}
                   />
                 </div>
-                <Button type="submit" disabled={createTeamMutation.isPending || !newTeamName.trim()}>
-                  Initialize Team
-                </Button>
+                <Button type="submit" disabled={createTeamMutation.isPending}>Create Temporary Team</Button>
               </form>
             </CardContent>
           </Card>
         </TabsContent>
+
       </Tabs>
     </div>
   );

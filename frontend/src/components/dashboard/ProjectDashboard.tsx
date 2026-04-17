@@ -75,8 +75,8 @@ const ProjectDashboard = () => {
     tasks: projectData.tasks || projectData.analytics?.tasks || [],
   } : null;
   
-  const isGithubAppConnected = !!user?.githubInstallationId;
-  const projectRepository = project?.repository;
+  const isGithubAppConnected = !!user?.githubInstallationId || !!projectData?.team?.lead?.githubInstallationId;
+  const projectRepository = project?.githubRepo || project?.repository;
 
   const { data: githubInsights } = useQuery({
     queryKey: ['githubInsights', projectRepository],
@@ -379,7 +379,7 @@ const ProjectDashboard = () => {
                     <span>Repository</span>
                   </div>
                   <Button size="sm" variant="outline" className="h-8" asChild>
-                    <a href={project.repository} target="_blank" rel="noreferrer">
+                    <a href={projectRepository || "#"} target="_blank" rel="noreferrer">
                       <Link2 size={14} className="mr-1" /> Open
                     </a>
                   </Button>
@@ -752,21 +752,21 @@ const ProjectDashboard = () => {
         <TabsContent value="github" className="space-y-6">
           <ProjectGitHubInsights 
             projectId={project.id as string} 
-            projectRepository={project.repository} 
-            isGithubAppConnected={!!user?.githubInstallationId} 
+            projectRepository={projectRepository} 
+            isGithubAppConnected={isGithubAppConnected} 
           />
         </TabsContent>
         
         <TabsContent value="commits" className="space-y-6">
           <ProjectCommitHistory 
             projectId={project.id as string} 
-            repoUrl={project.repository} 
+            repoUrl={projectRepository} 
           />
         </TabsContent>
         
         <TabsContent value="stats" className="space-y-6">
           <ProjectContributorStats 
-            repoUrl={project.repository} 
+            repoUrl={projectRepository} 
           />
         </TabsContent>
       </Tabs>

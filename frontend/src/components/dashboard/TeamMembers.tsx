@@ -36,11 +36,11 @@ const TeamMembers = () => {
                   <Avatar>
                     <AvatarImage src={member.avatar || undefined} />
                     <AvatarFallback className="bg-primary/10 text-primary">
-                      {member.name.substring(0, 2).toUpperCase()}
+                      {(member.fullName || member.name || member.email || "UN").substring(0, 2).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
                   <div>
-                    <p className="font-medium leading-none">{member.name}</p>
+                    <p className="font-medium leading-none">{member.fullName || member.name}</p>
                     <p className="text-xs text-muted-foreground">{member.primarySkill || "Team Member"}</p>
                   </div>
                 </div>

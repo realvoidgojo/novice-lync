@@ -68,50 +68,57 @@ enum Year {
   IV
 }
 
+enum TeamType {
+  ACADEMIC
+  TEMPORARY
+}
+
+enum ProjectType {
+  ACADEMIC
+  TEMPORARY
+}
+
 model Team {
-  id   String @id @default(uuid())
-  name String
-
-  leadId String
-  lead   User   @relation("TeamLead", fields: [leadId], references: [id])
-
-  mentorId String?
-  mentor   User?   @relation("TeamMentor", fields: [mentorId], references: [id])
-
-  members  TeamMember[]
-  projects Project[]
+  id          String       @id @default(uuid())
+  name        String
+  type        TeamType
+  leadId      String       // User who created it
+  mentorId    String?      // Staff ID (Only for ACADEMIC)
+  createdAt   DateTime     @default(now())
+  
+  lead        User         @relation("TeamLead", fields: [leadId], references: [id])
+  mentor      User?        @relation("TeamMentor", fields: [mentorId], references: [id])
+  members     TeamMember[]
+  projects    Project[]
 }
 
 model TeamMember {
-  id     String @id @default(uuid())
-  userId String
-  teamId String
-
-  user User @relation(fields: [userId], references: [id])
-  team Team @relation(fields: [teamId], references: [id])
+  id          String   @id @default(uuid())
+  teamId      String
+  userId      String
+  status      String   @default("PENDING") // PENDING, ACCEPTED
+  
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id])
 
   @@unique([userId, teamId])
 }
 
 model Project {
-  id            String                      @id @default(uuid())
-  title         String
-  description   String
-  requiredRoles String[]
-
-  status        String   @default("In Progress")
-  progress      Int      @default(0)
-  startDate     DateTime @default(now())
-  deadline      DateTime?
-  repository    String?
-  website       String?
-
-  analytics     Json?
-
-  teamId String
-  team   Team   @relation(fields: [teamId], references: [id])
-
-  embedding      Float[] @default([]) // Replaced unsupported vector for local dev
+  id             String       @id @default(uuid())
+  title          String
+  name           String
+  description    String
+  githubRepo     String
+  type           ProjectType
+  teamId         String       @unique // 1-to-1 for ACADEMIC, but enforced in code
+  techStack      String?      // Optional
+  startDate      DateTime?    // Optional
+  targetDeadline DateTime?    // Optional
+  createdAt      DateTime     @default(now())
+  
+  team           Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  embedding      Float[]      @default([]) // Replaced unsupported vector for local dev
 }
 
 model Event {

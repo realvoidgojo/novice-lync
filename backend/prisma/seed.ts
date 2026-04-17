@@ -65,6 +65,18 @@ async function main() {
   });
 
 
+  // ── Mentor ────────────────────────────────────────────────────────────────
+  const mentor = await prisma.user.create({
+    data: {
+      email: 'mentor@novicelync.com',
+      password: defaultPassword,
+      fullName: 'John Doe Mentor',
+      role: Role.MENTOR,
+      designation: 'Senior Software Engineer',
+      secondarySkills: ['Java', 'Spring Boot'],
+    },
+  });
+
   // ── Staff / Admin ─────────────────────────────────────────────────────────
   const admin = await prisma.user.create({
     data: {
@@ -80,6 +92,7 @@ async function main() {
   console.log('Seeding completed successfully.');
   console.log('─────────────────────────────────────────────');
   console.log('Admin    → admin@novicelync.com          | pass123');
+  console.log('Mentor   → mentor@novicelync.com         | pass123');
   console.log('─────────────────────────────────────────────');
 }
 

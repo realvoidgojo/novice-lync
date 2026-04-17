@@ -3,6 +3,22 @@ import { prisma } from '../lib/prisma.js';
 import { getRepoInsights, getRepoCommits, getRepoBranches, getRepoCollaborators, getRepoContributorStats } from '../services/github.service.js';
 import { App } from 'octokit';
 
+const getInstallationIdForRepo = async (userId: string, repoUrl: string): Promise<string | null> => {
+  const project = await prisma.project.findFirst({
+    where: { githubRepo: repoUrl },
+    include: { team: { include: { lead: true, members: true } } }
+  });
+  
+  if (project?.team?.lead?.githubInstallationId) {
+    // Only allow if the user is an accepted member of the team
+    const isMember = project.team.leadId === userId || project.team.members.some((m: any) => m.userId === userId && m.status === 'ACCEPTED');
+    if (isMember) return project.team.lead.githubInstallationId;
+  }
+  
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  return user?.githubInstallationId || null;
+};
+
 export const handleGithubCallback = async (req: Request, res: Response) => {
   const { installation_id, setup_action, code, state } = req.query;
   const frontendUrl = process.env.FRONTEND_URL || 'https://lync-spark-connect.vercel.app';
@@ -90,11 +106,10 @@ export const getStudentInsights = async (req: Request, res: Response): Promise<v
   }
 
   try {
-    // Find the user to get their installation ID
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+    const installationId = await getInstallationIdForRepo(userId, repoUrl as string);
 
-    if (!user || !user.githubInstallationId) {
-      res.status(400).json({ message: "Please connect your GitHub account first." });
+    if (!installationId) {
+      res.status(400).json({ message: "No GitHub App installation found for this repository." });
       return;
     }
 
@@ -111,7 +126,7 @@ export const getStudentInsights = async (req: Request, res: Response): Promise<v
     }
 
     const [, owner, repo] = match;
-    const insights = await getRepoInsights(user.githubInstallationId as string, owner as string, repo as string);
+    const insights = await getRepoInsights(installationId, owner as string, repo as string);
 
     res.status(200).json(insights);
   } catch (error: any) {
@@ -223,7 +238,7 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
     // Extract owners from project repositories linked to user's teams
     const projectRepoOwners = user.teams
       .flatMap(tm => tm.team.projects)
-      .map(p => p.repository)
+      .map(p => p.githubRepo)
       .filter((url): url is string => !!url)
       .map(url => {
         const match = url.match(/github\.com\/([^/]+)/);
@@ -303,9 +318,9 @@ export const getProjectCommits = async (req: Request, res: Response): Promise<vo
   }
 
   try {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user || !user.githubInstallationId) {
-      res.status(400).json({ message: "Please connect your GitHub account first." });
+    const installationId = await getInstallationIdForRepo(userId, repoUrl as string);
+    if (!installationId) {
+      res.status(400).json({ message: "No GitHub App installation found for this repository." });
       return;
     }
 
@@ -321,7 +336,7 @@ export const getProjectCommits = async (req: Request, res: Response): Promise<vo
     }
 
     const [, owner, repo] = match;
-    const commits = await getRepoCommits(user.githubInstallationId as string, owner as string, repo as string, {
+    const commits = await getRepoCommits(installationId, owner as string, repo as string, {
       sha: branch as string,
       author: author as string,
       since: since as string,
@@ -345,9 +360,9 @@ export const getProjectBranches = async (req: Request, res: Response): Promise<v
   }
 
   try {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user || !user.githubInstallationId) {
-      res.status(400).json({ message: "Please connect your GitHub account first." });
+    const installationId = await getInstallationIdForRepo(userId, repoUrl as string);
+    if (!installationId) {
+      res.status(400).json({ message: "No GitHub App installation found for this repository." });
       return;
     }
 
@@ -358,7 +373,7 @@ export const getProjectBranches = async (req: Request, res: Response): Promise<v
     }
 
     const [, owner, repo] = match;
-    const branches = await getRepoBranches(user.githubInstallationId as string, owner as string, repo as string);
+    const branches = await getRepoBranches(installationId, owner as string, repo as string);
 
     res.status(200).json(branches);
   } catch (error: any) {
@@ -377,9 +392,9 @@ export const getProjectCollaborators = async (req: Request, res: Response): Prom
   }
 
   try {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user || !user.githubInstallationId) {
-      res.status(400).json({ message: "Please connect your GitHub account first." });
+    const installationId = await getInstallationIdForRepo(userId, repoUrl as string);
+    if (!installationId) {
+      res.status(400).json({ message: "No GitHub App installation found for this repository." });
       return;
     }
 
@@ -390,7 +405,7 @@ export const getProjectCollaborators = async (req: Request, res: Response): Prom
     }
 
     const [, owner, repo] = match;
-    const contributors = await getRepoCollaborators(user.githubInstallationId as string, owner as string, repo as string);
+    const contributors = await getRepoCollaborators(installationId, owner as string, repo as string);
 
     res.status(200).json(contributors);
   } catch (error: any) {
@@ -408,9 +423,9 @@ export const getProjectContributorStats = async (req: Request, res: Response): P
   }
 
   try {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user || !user.githubInstallationId) {
-      res.status(400).json({ message: "Please connect your GitHub account first." });
+    const installationId = await getInstallationIdForRepo(userId, repoUrl as string);
+    if (!installationId) {
+      res.status(400).json({ message: "No GitHub App installation found for this repository." });
       return;
     }
 
@@ -421,7 +436,7 @@ export const getProjectContributorStats = async (req: Request, res: Response): P
     }
 
     const [, owner, repo] = match;
-    const stats = await getRepoContributorStats(user.githubInstallationId as string, owner as string, repo as string);
+    const stats = await getRepoContributorStats(installationId, owner as string, repo as string);
 
     // Forward the status code from GitHub (e.g., 202)
     res.status(stats.status).json(stats.data);

@@ -50,7 +50,7 @@ const ProjectGitHubInsights = ({ projectId, projectRepository, isGithubAppConnec
 
   // Mutation to save project repository
   const saveRepoMutation = useMutation({
-    mutationFn: (newUrl: string) => api.patch(`/dashboard/projects/${projectId}`, { repository: newUrl }),
+    mutationFn: (newUrl: string) => api.patch(`/dashboard/projects/${projectId}`, { githubRepo: newUrl }),
     onSuccess: () => {
       toast.success("GitHub repository linked to project");
       setIsEditingUrl(false);
