@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { matchProjects } from './controllers/match.controller.js';
 import { authMiddleware } from './middleware/auth.middleware.js';
 import { login, registerStudent, registerStaff, verifyGithub, getMe } from './controllers/auth.controller.js';
-import { getStats, getActivity, getProjects, getEvents, getProjectById, updateProject, createProject, deleteProject } from './controllers/dashboard.controller.js';
+import { getStats, getActivity, getProjects, getProjectById, updateProject, createProject, deleteProject } from './controllers/dashboard.controller.js';
+import { getAllEvents, createEvent, deleteEvent } from './controllers/event.controller.js';
 import { getRecommendedConnections, getPendingRequests, getAllUsers, getFriends, getMessages, sendMessage } from './controllers/connection.controller.js';
 import { getMyCommunities, getExploreCommunities, joinCommunity } from './controllers/community.controller.js';
 import { getAchievements } from './controllers/achievement.controller.js';
@@ -26,7 +27,11 @@ router.post('/dashboard/projects', authMiddleware, createProject);
 router.get('/dashboard/projects/:id', authMiddleware, getProjectById);
 router.patch('/dashboard/projects/:id', authMiddleware, updateProject);
 router.delete('/dashboard/projects/:id', authMiddleware, deleteProject);
-router.get('/dashboard/events', authMiddleware, getEvents);
+
+// Event Routes
+router.get('/events', getAllEvents);
+router.post('/events', authMiddleware, createEvent);
+router.delete('/events/:id', authMiddleware, deleteEvent);
 
 // New Student Persona Routes
 router.get('/dashboard/connections/recommended', authMiddleware, getRecommendedConnections);

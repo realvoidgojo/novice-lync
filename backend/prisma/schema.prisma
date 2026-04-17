@@ -51,12 +51,14 @@ model User {
   sentMessages         Message[]           @relation("SentMessages")
   receivedMessages     Message[]           @relation("ReceivedMessages")
   communities          CommunityMember[]
+  createdEvents        Event[]             @relation("CreatedEvents")
 }
 
 enum Role {
   STUDENT
   MENTOR
   INSTITUTION
+  ADMIN
 }
 
 enum Year {
@@ -113,15 +115,19 @@ model Project {
 }
 
 model Event {
-  id   String    @id @default(uuid())
-  name String
-  date DateTime
-  type EventType
-}
-
-enum EventType {
-  HACKATHON
-  WORKSHOP
+  id           String   @id @default(uuid())
+  orgName      String
+  name         String
+  location     String   // e.g., Chennai
+  date         DateTime
+  venue        String   // e.g., IIT Madras
+  isFree       Boolean  @default(true)
+  price        Int?     
+  websiteUrl   String
+  creatorId    String
+  createdAt    DateTime @default(now())
+  
+  creator      User     @relation("CreatedEvents", fields: [creatorId], references: [id], onDelete: Cascade)
 }
 
 model ConnectionRequest {

@@ -66,17 +66,6 @@ export const getProjects = async (req: any, res: Response): Promise<void> => {
   }
 }
 
-export const getEvents = async (req: any, res: Response): Promise<void> => {
-  try {
-    const events = await prisma.event.findMany({
-      orderBy: { date: 'asc' }
-    });
-    res.json(events);
-  } catch (error) {
-    console.error('Events Error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
-};
 
 export const getProjectById = async (req: any, res: Response): Promise<void> => {
   try {
