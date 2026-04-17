@@ -21,6 +21,7 @@ async function main() {
 
   const manoj = await prisma.user.create({
     data: {
+      id: '9c9b8ac8-cc07-4ab4-a5fb-c9d3d5b76e71',
       email: 'sec22cb073@sairamtap.edu.in',
       password: defaultPassword,
       fullName: 'MANOJ V',
@@ -35,6 +36,7 @@ async function main() {
       secondarySkills: ['UI', 'UX', 'Design', 'Vibe Coding'],
       githubUsername: 'SPARKY-manoj',
       githubVerified: true,
+      githubInstallationId: "124641536",
       avatar: 'https://avatars.githubusercontent.com/u/110444861?v=4',
     },
   });
@@ -42,6 +44,7 @@ async function main() {
 
   const harish = await prisma.user.create({
     data: {
+      id: "e637baf2-b8bb-4b98-9d02-7711daade111",
       email: 'sec22cb104@sairamtap.edu.in',
       password: defaultPassword,
       fullName: 'HARISH S',
@@ -56,6 +59,7 @@ async function main() {
       secondarySkills: ['Python', 'Flask', 'Express'],
       githubUsername: 'realvoidgojo',
       githubVerified: true,
+      githubInstallationId: "123086651",
       avatar: 'https://avatars.githubusercontent.com/u/88236519?v=4',
     },
   });
