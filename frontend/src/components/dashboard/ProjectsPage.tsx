@@ -81,10 +81,16 @@ const ProjectsPage = () => {
   const academicProjects = projects.filter((p: any) => p.type === 'ACADEMIC');
   const tempProjects = projects.filter((p: any) => p.type === 'TEMPORARY');
   
-  // A user can create an Academic Project if they LEAD an Academic Team that doesn't have one yet.
+  // Teams the current user leads
   const academicTeamsLed = myTeams.filter((t: any) => t.type === 'ACADEMIC' && t.leadId === currentUser?.id);
   const isAcceptedAcademicMember = myTeams.some((t: any) => t.type === 'ACADEMIC' && t.leadId !== currentUser?.id && t.members.find((m:any) => m.userId === currentUser?.id)?.status === 'ACCEPTED');
-  
+
+  // Academic teams that do NOT yet have a project (lead can create one for these)
+  const academicProjectTeamIds = new Set(academicProjects.map((p: any) => p.teamId));
+  const academicTeamsWithoutProject = academicTeamsLed.filter((t: any) => !academicProjectTeamIds.has(t.id));
+  // Does the lead already have a project for every team they lead?
+  const allAcademicTeamsHaveProject = academicTeamsLed.length > 0 && academicTeamsWithoutProject.length === 0;
+
   const tempTeamsLed = myTeams.filter((t: any) => t.type === 'TEMPORARY' && t.leadId === currentUser?.id);
 
   const { control: academicControl, handleSubmit: handleAcademicSubmit, reset: resetAcademic } = useForm({
@@ -256,10 +262,15 @@ const ProjectsPage = () => {
             
             {isAcceptedAcademicMember ? (
               <p className="text-sm text-amber-500 bg-amber-500/10 px-3 py-1 rounded-md font-medium">Your Team Lead must create the Academic Project.</p>
+            ) : allAcademicTeamsHaveProject ? (
+              <p className="text-sm text-green-500 bg-green-500/10 px-3 py-1 rounded-md font-medium">✓ Your academic team already has a project.</p>
             ) : (
               <Dialog open={isAcademicDialogOpen} onOpenChange={setIsAcademicDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button disabled={academicTeamsLed.length === 0} onClick={() => {resetAcademic(); setIsAcademicDialogOpen(true);}}>
+                  <Button
+                    disabled={academicTeamsWithoutProject.length === 0}
+                    onClick={() => { resetAcademic(); setIsAcademicDialogOpen(true); }}
+                  >
                     Create Academic Project
                   </Button>
                 </DialogTrigger>
@@ -269,7 +280,7 @@ const ProjectsPage = () => {
                     <DialogDescription>Link your academic project repository here.</DialogDescription>
                   </DialogHeader>
                   <form onSubmit={handleAcademicSubmit(onSubmitAcademic)}>
-                    {renderProjectForm(academicControl, academicTeamsLed, true)}
+                    {renderProjectForm(academicControl, academicTeamsWithoutProject, true)}
                     <DialogFooter>
                       <Button type="submit" disabled={createProjectMutation.isPending}>Submit</Button>
                     </DialogFooter>

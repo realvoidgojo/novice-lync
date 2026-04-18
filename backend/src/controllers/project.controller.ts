@@ -114,7 +114,7 @@ export const createProject = async (req: any, res: Response) => {
 export const updateProject = async (req: any, res: Response) => {
   try {
     const { id } = req.params;
-    const { title, name, description, githubRepo, techStack, startDate, targetDeadline } = req.body;
+    const { title, name, description, githubRepo, techStack, startDate, targetDeadline, deadline, analytics, progress, status } = req.body;
     const userId = req.user.id;
     
     const project = await prisma.project.findUnique({
@@ -128,17 +128,24 @@ export const updateProject = async (req: any, res: Response) => {
       return res.status(403).json({ error: 'Only the Team Lead can edit project details.' });
     }
     
+    // Build update data - only include fields that are explicitly provided
+    const updateData: any = {};
+    if (title !== undefined) updateData.title = title || project.title;
+    if (name !== undefined) updateData.name = name || project.name;
+    if (description !== undefined) updateData.description = description || project.description;
+    if (githubRepo !== undefined) updateData.githubRepo = githubRepo || project.githubRepo;
+    if (techStack !== undefined) updateData.techStack = techStack;
+    if (startDate !== undefined) updateData.startDate = startDate ? new Date(startDate) : project.startDate;
+    if (targetDeadline !== undefined) updateData.targetDeadline = targetDeadline ? new Date(targetDeadline) : project.targetDeadline;
+    if (deadline !== undefined) updateData.deadline = deadline ? new Date(deadline) : project.deadline;
+    // Analytics fields (milestones, tasks, progress)
+    if (analytics !== undefined) updateData.analytics = analytics;
+    if (progress !== undefined) updateData.progress = progress;
+    if (status !== undefined) updateData.status = status;
+
     const updated = await prisma.project.update({
       where: { id },
-      data: {
-        title: title || project.title,
-        name: name || project.name,
-        description: description || project.description,
-        githubRepo: githubRepo || project.githubRepo,
-        techStack: techStack || project.techStack,
-        startDate: startDate ? new Date(startDate) : project.startDate,
-        targetDeadline: targetDeadline ? new Date(targetDeadline) : project.targetDeadline
-      }
+      data: updateData
     });
     
     res.json(updated);

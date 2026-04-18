@@ -110,10 +110,17 @@ model Project {
   name           String
   description    String
   githubRepo     String
+  repository     String?      // Optional fallback for frontend
+  website        String?      // Optional website link
   type           ProjectType
   teamId         String       @unique // 1-to-1 for ACADEMIC, but enforced in code
   techStack      String?      // Optional
+  requiredRoles  String[]     @default([])
+  status         String       @default("Not Started")
+  progress       Int          @default(0)
+  analytics      Json?        @default("{}")
   startDate      DateTime?    // Optional
+  deadline       DateTime?    // Optional
   targetDeadline DateTime?    // Optional
   createdAt      DateTime     @default(now())
   

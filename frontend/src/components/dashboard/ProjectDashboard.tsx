@@ -56,6 +56,8 @@ const ProjectDashboard = () => {
   const project = projectData ? { 
     ...projectData, 
     ...(projectData.analytics || {}),
+    // Resolve deadline: prefer 'deadline', fallback to 'targetDeadline'
+    deadline: projectData.deadline || projectData.targetDeadline || null,
     // Transform Prisma relational objects into the flat arrays expected by the UI
     team: Array.isArray(projectData.team) 
       ? projectData.team.map((member: any) => ({
@@ -68,11 +70,13 @@ const ProjectDashboard = () => {
           contribution: m.contribution || Math.floor(Math.random() * 30) + 10,
           role: m.role || "Developer"
         })) || []),
-    activities: projectData.activities || projectData.analytics?.activities || [],
-    milestones: projectData.milestones || projectData.analytics?.milestones || [],
-    codeContribution: projectData.codeContribution || projectData.analytics?.codeContribution || [],
-    weeklyActivity: projectData.weeklyActivity || projectData.analytics?.weeklyActivity || [],
-    tasks: projectData.tasks || projectData.analytics?.tasks || [],
+    activities: projectData.analytics?.activities || projectData.activities || [],
+    milestones: projectData.analytics?.milestones || projectData.milestones || [],
+    codeContribution: projectData.analytics?.codeContribution || projectData.codeContribution || [],
+    weeklyActivity: projectData.analytics?.weeklyActivity || projectData.weeklyActivity || [],
+    tasks: projectData.analytics?.tasks || projectData.tasks || [],
+    progress: projectData.progress ?? (projectData.analytics?.progress || 0),
+    status: projectData.status || 'Not Started',
   } : null;
   
   const isGithubAppConnected = !!user?.githubInstallationId || !!projectData?.team?.lead?.githubInstallationId;
@@ -294,12 +298,18 @@ const ProjectDashboard = () => {
             <CardTitle className="text-sm font-medium text-muted-foreground">Timeline</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {calculateDaysLeft(project.deadline)} days left
-            </div>
-            <div className="text-xs text-muted-foreground mt-1">
-              {formatDate(project.startDate)} - {formatDate(project.deadline)}
-            </div>
+            {project.deadline ? (
+              <>
+                <div className="text-2xl font-bold">
+                  {calculateDaysLeft(project.deadline)} days left
+                </div>
+                <div className="text-xs text-muted-foreground mt-1">
+                  {project.startDate ? formatDate(project.startDate) : 'TBD'} → {formatDate(project.deadline)}
+                </div>
+              </>
+            ) : (
+              <div className="text-sm text-muted-foreground italic">No deadline set</div>
+            )}
           </CardContent>
         </Card>
         
