@@ -8,13 +8,20 @@ export interface Community {
   memberCount: number;
   postCount: number;
   isJoined: boolean;
+  type: 'GLOBAL' | 'LOCAL';
+  status?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  location?: string[];
+  websiteUrl?: string;
+  socialLinks?: {
+    twitter?: string;
+    discord?: string;
+    whatsapp?: string;
+    instagram?: string;
+    linkedin?: string;
+  };
   createdAt?: string;
   owner?: string;
   rules?: string[];
-  links?: {
-    title: string;
-    url: string;
-  }[];
 }
 
 export interface Post {

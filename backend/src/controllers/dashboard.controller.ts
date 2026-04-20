@@ -1,24 +1,113 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
-import { getRepoInsights } from '../services/github.service.js';
+import { getRepoInsights, getRepoContributorStats } from '../services/github.service.js';
 
 export const getStats = async (req: any, res: Response): Promise<void> => {
   try {
-    const userCount = await prisma.user.count();
-    const projectCount = await prisma.project.count();
     const userId = req.user.id;
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { points: true }
+      select: { fullName: true, githubUsername: true, githubInstallationId: true }
     });
-    
-    const mockActivityScore = 85; 
+
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    // 1. Connected Students (Accepted Friends count only)
+    const connectedStudents = await prisma.connectionRequest.count({
+      where: {
+        status: 'ACCEPTED',
+        OR: [
+          { senderId: userId },
+          { receiverId: userId }
+        ]
+      }
+    });
+
+    // 2. Find projects the user is involved in
+    const userProjects = await prisma.project.findMany({
+      where: {
+        OR: [
+          { team: { leadId: userId } },
+          { team: { members: { some: { userId: userId, status: 'ACCEPTED' } } } }
+        ]
+      },
+      include: {
+        team: {
+          include: {
+            lead: true
+          }
+        }
+      }
+    });
+
+    // 3. Filter for Active count based on user's projects
+    const activeProjectsCount = userProjects.filter((p: any) => p.status !== 'Completed').length;
+
+    let pendingTasks = 0;
+    let githubCommits = 0;
+    const projectProgress = [];
+
+    for (const project of userProjects) {
+      const analytics = (project.analytics as any) || {};
+      const tasks = analytics.tasks || [];
+      
+      // Calculate Pending Tasks assigned to user (match by Name or GitHub handle)
+      const userPendingTasks = tasks.filter((t: any) => 
+        (t.assignee === user.fullName || (user.githubUsername && t.assignee === user.githubUsername)) && 
+        t.status !== 'Done'
+      ).length;
+      pendingTasks += userPendingTasks;
+
+      // Calculate Project Progress
+      const totalTasks = tasks.length;
+      const completedTasks = tasks.filter((t: any) => t.status === 'Done').length;
+      
+      projectProgress.push({
+        name: project.name,
+        completed: completedTasks,
+        remaining: totalTasks > 0 ? (totalTasks - completedTasks) : 0,
+        total: totalTasks,
+        percentage: totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0
+      });
+
+      // Calculate GitHub Commits (aggregated from linked projects)
+      if (project.githubRepo) {
+        try {
+          const match = project.githubRepo.match(/github\.com\/([^/]+)\/([^/.]+)/);
+          const installationId = project.team.lead.githubInstallationId || user.githubInstallationId;
+          
+          if (match && installationId) {
+            const [, owner, repo] = match;
+            // Use Contributor Stats for accurate, non-capped, per-user counting
+            const stats = await getRepoContributorStats(installationId, owner, repo);
+            
+            if (stats.status === 200 && Array.isArray(stats.data)) {
+              const userStats = stats.data.find((c: any) => 
+                c.author.login === user.githubUsername || 
+                c.author.login === user.fullName
+              );
+              githubCommits += (userStats?.total || 0);
+            } else {
+              // Fallback to general insights count if stats are still compiling (status 202)
+              const insights = await getRepoInsights(installationId, owner, repo);
+              githubCommits += (insights.totalCommits || 0);
+            }
+          }
+        } catch (err) {
+          console.error(`Failed to fetch commits for project ${project.id}:`, err);
+        }
+      }
+    }
 
     res.json({
-      connectedStudents: userCount,
-      activeProjects: projectCount,
-      activityScore: mockActivityScore,
-      points: user?.points || 0
+      connectedStudents,
+      activeProjects: activeProjectsCount,
+      pendingTasks,
+      githubCommits,
+      projectProgress
     });
   } catch (error) {
     console.error('Dashboard Stats Error:', error);

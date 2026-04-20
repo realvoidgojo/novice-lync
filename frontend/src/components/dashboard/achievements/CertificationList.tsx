@@ -1,5 +1,5 @@
 
-import { CertificationType } from "./achievementTypes";
+import { CertificationType, AchievementType } from "./achievementTypes";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -17,35 +17,38 @@ import {
   Clock,
   XCircle,
   Award,
+  Trophy,
 } from "lucide-react";
 import { toast } from "sonner";
 
 type CertificationListProps = {
-  certifications: CertificationType[];
+  items: (CertificationType | AchievementType)[];
   isAdminView?: boolean;
 };
 
-const CertificationList = ({ certifications, isAdminView = false }: CertificationListProps) => {
-  if (!certifications.length) {
+const CertificationList = ({ items, isAdminView = false }: CertificationListProps) => {
+  if (!items.length) {
     return (
-      <div className="flex flex-col items-center justify-center py-12 border border-dashed rounded-lg">
-        <FileText className="h-12 w-12 text-muted-foreground mb-4" />
-        <h3 className="text-lg font-medium">No certifications found</h3>
-        <p className="text-muted-foreground mt-1">
+      <div className="flex flex-col items-center justify-center py-20 border-2 border-dashed rounded-xl bg-muted/30">
+        <div className="h-20 w-20 rounded-full bg-muted flex items-center justify-center mb-6">
+          <Trophy className="h-10 w-10 text-muted-foreground/40" />
+        </div>
+        <h3 className="text-xl font-semibold text-foreground">No records found</h3>
+        <p className="text-muted-foreground mt-2 max-w-xs text-center">
           {isAdminView 
-            ? "There are no pending certifications to review" 
-            : "Upload your certificates and achievements to get started"}
+            ? "There are no pending submissions to review at this time." 
+            : "Upload your professional certificates and competitive achievements to start building your profile."}
         </p>
       </div>
     );
   }
 
   const handleApprove = (id: string) => {
-    toast.success(`Certification ${id} approved successfully`);
+    toast.success(`Submission ${id} approved successfully`);
   };
 
   const handleReject = (id: string) => {
-    toast.error(`Certification ${id} rejected`);
+    toast.error(`Submission ${id} rejected`);
   };
 
   const getStatusBadge = (status: string) => {
@@ -78,60 +81,86 @@ const CertificationList = ({ certifications, isAdminView = false }: Certificatio
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      {certifications.map((cert) => (
-        <Card key={cert.id} className="transition-all hover:shadow-md">
-          <CardHeader className="pb-2">
-            <div className="flex justify-between items-start">
-              <div>
-                <CardTitle className="text-base">{cert.name}</CardTitle>
-                <CardDescription>
-                  Issued by {cert.issuer} on{" "}
-                  {new Date(cert.issueDate).toLocaleDateString()}
-                </CardDescription>
+      {items.map((item) => {
+        const isAchievement = item.type === 'achievement';
+        
+        return (
+          <Card key={item.id} className="transition-all hover:shadow-md">
+            <CardHeader className="pb-2">
+              <div className="flex justify-between items-start">
+                <div className="flex gap-2">
+                  <div className={`mt-1 h-8 w-8 rounded-full flex items-center justify-center ${isAchievement ? 'bg-purple-100 text-purple-600' : 'bg-blue-100 text-blue-600'}`}>
+                    {isAchievement ? <Trophy className="h-4 w-4" /> : <Award className="h-4 w-4" />}
+                  </div>
+                  <div>
+                    <CardTitle className="text-base">
+                      {isAchievement ? (item as AchievementType).eventName : (item as CertificationType).name}
+                    </CardTitle>
+                    <CardDescription>
+                      {isAchievement 
+                        ? (item as AchievementType).organizationName 
+                        : `Issued by ${(item as CertificationType).issuer}`}
+                      {" • "}
+                      {new Date(item.date).toLocaleDateString()}
+                    </CardDescription>
+                  </div>
+                </div>
+                {getStatusBadge(item.status)}
               </div>
-              {getStatusBadge(cert.status)}
-            </div>
-          </CardHeader>
-          <CardContent className="py-2">
-            <div className="text-sm text-muted-foreground mb-2">
-              {cert.description}
-            </div>
-            <div className="flex items-center gap-2 mt-2">
-              <Badge variant="secondary">{cert.domain}</Badge>
-              <Badge variant="outline" className="gap-1 ml-auto">
-                <Award className="h-3 w-3" />
-                {cert.points} points
-              </Badge>
-            </div>
-          </CardContent>
-          <CardFooter className="pt-2 flex justify-between">
-            <Button variant="outline" size="sm" className="gap-1">
-              <Download className="h-3 w-3" />
-              View
-            </Button>
-            
-            {isAdminView && cert.status === "pending" && (
-              <div className="flex gap-2">
-                <Button 
-                  size="sm" 
-                  variant="outline" 
-                  className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
-                  onClick={() => handleReject(cert.id)}
-                >
-                  Reject
-                </Button>
-                <Button 
-                  size="sm" 
-                  className="bg-green-600 hover:bg-green-700"
-                  onClick={() => handleApprove(cert.id)}
-                >
-                  Approve
-                </Button>
+            </CardHeader>
+            <CardContent className="py-2">
+              {isAchievement ? (
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {(item as AchievementType).tags.map(tag => (
+                    <Badge key={tag} variant="secondary" className="text-[10px] px-1.5 py-0">
+                      {tag}
+                    </Badge>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-sm text-muted-foreground">
+                  {(item as CertificationType).description || "No description provided"}
+                  {(item as CertificationType).credentialId && (
+                    <div className="mt-1 text-xs font-mono bg-muted p-1 rounded">
+                      ID: {(item as CertificationType).credentialId}
+                    </div>
+                  )}
+                </div>
+              )}
+              
+              <div className="flex items-center gap-2 mt-3">
+                <Badge variant="outline" className="gap-1 ml-auto">
+                  <Award className="h-3 w-3" />
+                  {(item as any).score || 0} points
+                </Badge>
               </div>
-            )}
-          </CardFooter>
-        </Card>
-      ))}
+            </CardContent>
+            <CardFooter className="pt-2 flex justify-between">
+              {/* Removed View Doc button as requested */}
+              
+              {isAdminView && item.status === "pending" && (
+                <div className="flex gap-2 ml-auto">
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+                    onClick={() => handleReject(item.id)}
+                  >
+                    Reject
+                  </Button>
+                  <Button 
+                    size="sm" 
+                    className="bg-green-600 hover:bg-green-700"
+                    onClick={() => handleApprove(item.id)}
+                  >
+                    Approve
+                  </Button>
+                </div>
+              )}
+            </CardFooter>
+          </Card>
+        );
+      })}
     </div>
   );
 };

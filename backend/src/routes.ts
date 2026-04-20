@@ -6,8 +6,8 @@ import { getStats, getActivity } from './controllers/dashboard.controller.js';
 import { getProjects, getProjectById, updateProject, createProject, deleteProject } from './controllers/project.controller.js';
 import { getAllEvents, createEvent, deleteEvent } from './controllers/event.controller.js';
 import { getRecommendedConnections, getPendingRequests, getAllUsers, getFriends, getMessages, sendMessage } from './controllers/connection.controller.js';
-import { getMyCommunities, getExploreCommunities, joinCommunity } from './controllers/community.controller.js';
-import { getAchievements } from './controllers/achievement.controller.js';
+import { getMyCommunities, getExploreCommunities, joinCommunity, submitCommunity, updateCommunityStatus } from './controllers/community.controller.js';
+import { getAchievements, createCertification, createAchievement, getRankings } from './controllers/achievement.controller.js';
 import { getMyTeams, getAllTeams, createTeam, deleteTeam, acceptInvite, getMentors } from './controllers/team.controller.js';
 import { requestConnection, acceptConnection, declineConnection } from './controllers/connection.controller.js';
 import { updateProfile, changePassword, verifyAndUpdateGithub, getPublicProfile } from './controllers/user.controller.js';
@@ -47,7 +47,12 @@ router.post('/dashboard/connections/decline', authMiddleware, declineConnection)
 router.get('/dashboard/communities/mine', authMiddleware, getMyCommunities);
 router.get('/dashboard/communities/explore', authMiddleware, getExploreCommunities);
 router.post('/dashboard/communities/join', authMiddleware, joinCommunity);
+router.post('/dashboard/communities/submit', authMiddleware, submitCommunity);
+router.patch('/dashboard/communities/status', authMiddleware, updateCommunityStatus);
 router.get('/dashboard/achievements', authMiddleware, getAchievements);
+router.post('/dashboard/achievements/certifications', authMiddleware, createCertification);
+router.post('/dashboard/achievements/competitive', authMiddleware, createAchievement);
+router.get('/dashboard/achievements/rankings', authMiddleware, getRankings);
 
 // Team Routes
 router.get('/dashboard/teams/mine', authMiddleware, getMyTeams);

@@ -56,16 +56,16 @@ const DashboardHome = () => {
           trend={{ value: 5, isPositive: true }}
         />
         <StatCard 
-          title="Activity Score" 
-          value={stats?.activityScore?.toString() || "0"} 
+          title="Pending Tasks" 
+          value={stats?.pendingTasks?.toString() || "0"} 
           icon={Calendar}
-          trend={{ value: 2, isPositive: true }}
+          subtitle="Assigned to you"
         />
         <StatCard 
-          title="Skills Gained" 
-          value={stats?.points?.toString() || "0"} 
+          title="GitHub Commits" 
+          value={stats?.githubCommits?.toString() || "0"} 
           icon={Award}
-          trend={{ value: 8, isPositive: true }}
+          subtitle="From linked projects"
         />
       </div>
       
@@ -74,7 +74,7 @@ const DashboardHome = () => {
       
       {/* Charts and data */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ProjectProgressChart />
+        <ProjectProgressChart data={stats?.projectProgress || []} />
         <TeamMembers />
       </div>
     </div>

@@ -6,11 +6,10 @@ import * as z from "zod";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { Upload, Calendar, Loader2 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { CertificationDomain } from "./achievementTypes";
 import {
   Form,
   FormControl,
@@ -32,6 +31,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { api } from "@/lib/api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 const formSchema = z.object({
   name: z.string().min(2, {
@@ -44,6 +45,7 @@ const formSchema = z.object({
     required_error: "Issue date is required.",
   }),
   expiryDate: z.date().optional(),
+  credentialId: z.string().optional(),
   domain: z.enum(["Technology", "Business", "Science", "Arts", "Healthcare", "Engineering", "Other"] as const),
   description: z.string().min(10, {
     message: "Description must be at least 10 characters.",
@@ -57,39 +59,37 @@ type AddCertificationFormProps = {
 };
 
 const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
-  const [file, setFile] = useState<File | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const queryClient = useQueryClient();
 
   const form = useForm<CertificationFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       domain: "Technology",
       description: "",
+      credentialId: "",
     },
   });
 
-  const onSubmit = (values: CertificationFormValues) => {
-    setIsSubmitting(true);
-    
-    if (!file) {
-      toast.error("Please upload a certificate document");
-      setIsSubmitting(false);
-      return;
-    }
-    
-    // Simulate form submission
-    setTimeout(() => {
-      toast.success("Certificate submitted for review");
-      console.log({ ...values, file });
-      setIsSubmitting(false);
+  const mutation = useMutation({
+    mutationFn: (values: CertificationFormValues) => 
+      api.post('/dashboard/achievements/certifications', {
+        name: values.name,
+        issuer: values.issuer,
+        date: values.issueDate,
+        credentialId: values.credentialId,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['achievements'] });
+      toast.success("Certificate submitted for review!");
       onCancel();
-    }, 1500);
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Failed to submit certificate");
     }
+  });
+
+  const onSubmit = (values: CertificationFormValues) => {
+    mutation.mutate(values);
   };
 
   return (
@@ -171,6 +171,22 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
               
               <FormField
                 control={form.control}
+                name="credentialId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Credential ID (Optional)</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g. CERT-123-456" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <FormField
+                control={form.control}
                 name="domain"
                 render={({ field }) => (
                   <FormItem>
@@ -215,46 +231,18 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
               )}
             />
 
-            <div className="border-2 border-dashed rounded-lg p-6 text-center">
-              <div className="mb-4">
-                <Upload className="mx-auto h-10 w-10 text-muted-foreground" />
-              </div>
-              <h3 className="text-lg font-medium mb-2">Upload Certificate Document</h3>
-              <p className="text-sm text-muted-foreground mb-4">PDF, PNG, JPG or JPEG (max. 5MB)</p>
-              
-              <Input
-                type="file"
-                accept=".pdf,.png,.jpg,.jpeg"
-                className="hidden"
-                id="certificate-upload"
-                onChange={handleFileChange}
-              />
-              <Button
-                variant="outline"
-                asChild
-                className="relative"
-              >
-                <label htmlFor="certificate-upload">Choose File</label>
-              </Button>
-              
-              {file && (
-                <div className="mt-4 text-sm">
-                  <span className="font-medium">Selected file:</span> {file.name}
-                </div>
-              )}
-            </div>
 
             <div className="flex justify-end gap-3">
               <Button 
                 type="button" 
                 variant="outline" 
                 onClick={onCancel} 
-                disabled={isSubmitting}
+                disabled={mutation.isPending}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <Button type="submit" disabled={mutation.isPending}>
+                {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Submit for Review
               </Button>
             </div>

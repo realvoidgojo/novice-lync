@@ -184,7 +184,7 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
 
         {/* Right Column: Stats & Achievements */}
         <div className="lg:col-span-8 space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Card className="border-border/50 shadow-sm bg-card hover:border-primary/30 transition-colors">
               <CardContent className="p-6 flex flex-col justify-center">
                 <div className="flex items-center gap-2 mb-2">
@@ -208,22 +208,6 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
                 </div>
               </CardContent>
             </Card>
-
-            <Card className="border-border/50 shadow-sm bg-card hover:border-primary/30 transition-colors relative overflow-hidden">
-              <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none">
-                <Shield className="w-24 h-24" />
-              </div>
-              <CardContent className="p-6 flex flex-col justify-center relative z-10">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="p-1.5 bg-amber-500/10 text-amber-500 rounded-md"><Shield className="w-4 h-4" /></div>
-                  <span className="text-sm font-medium text-muted-foreground">Platform Rank</span>
-                </div>
-                <div className="text-3xl font-bold flex items-baseline gap-2">
-                  {profile.points || 0}
-                  <span className="text-xs text-muted-foreground font-normal">pts</span>
-                </div>
-              </CardContent>
-            </Card>
           </div>
 
           <Card className="border-border/50 shadow-sm overflow-hidden">
@@ -236,46 +220,80 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
               </div>
             </CardHeader>
             <CardContent className="p-0">
-               {/* Achievement List */}
                <div className="divide-y">
-                 <div className="p-4 sm:p-6 flex items-start gap-4 hover:bg-primary/5 transition-colors">
-                   <div className="bg-amber-500/10 p-2.5 rounded-xl text-amber-500 shrink-0 border border-amber-500/20">
-                     <Award className="w-5 h-5" />
+                 {profile.achievements && profile.achievements.length > 0 ? (
+                   profile.achievements.map((achievement: any) => (
+                    <div key={achievement.id} className="p-4 sm:p-6 flex items-start gap-4 hover:bg-primary/5 transition-colors">
+                      <div className="bg-amber-500/10 p-2.5 rounded-xl text-amber-500 shrink-0 border border-amber-500/20">
+                        <Award className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold">{achievement.eventName}</p>
+                        <p className="text-xs text-muted-foreground mt-1">{achievement.organizationName}</p>
+                        {achievement.tags && achievement.tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-2">
+                            {achievement.tags.map((tag: string, i: number) => (
+                              <Badge key={i} variant="outline" className="text-[9px] px-1.5 py-0 h-4 bg-muted/30">{tag}</Badge>
+                            ))}
+                          </div>
+                        )}
+                        <p className="text-[10px] text-primary/80 font-mono mt-2 flex items-center gap-1 uppercase">
+                          <Shield className="w-3 h-3" /> {achievement.status} ACHIEVEMENT
+                        </p>
+                      </div>
+                    </div>
+                   ))
+                 ) : (
+                   <div className="p-12 text-center">
+                     <Award className="w-8 h-8 text-muted-foreground mx-auto mb-3 opacity-20" />
+                     <p className="text-sm text-muted-foreground italic">No achievements listed yet.</p>
                    </div>
-                   <div>
-                     <p className="text-sm font-bold">Hackathon Winner</p>
-                     <p className="text-xs text-muted-foreground mt-1">First place in the "Code for Change" National Hackathon 2025.</p>
-                     <p className="text-[10px] text-primary/80 font-mono mt-2 flex items-center gap-1">
-                       <Shield className="w-3 h-3" /> VERIFIED ACHIEVEMENT
-                     </p>
-                   </div>
-                 </div>
-                 
-                 <div className="p-4 sm:p-6 flex items-start gap-4 hover:bg-primary/5 transition-colors">
-                   <div className="bg-blue-500/10 p-2.5 rounded-xl text-blue-500 shrink-0 border border-blue-500/20">
-                     <FolderKanban className="w-5 h-5" />
-                   </div>
-                   <div>
-                     <p className="text-sm font-bold">Top Contributor</p>
-                     <p className="text-xs text-muted-foreground mt-1">Successfully merged 5+ major pull requests into core platform projects.</p>
-                     <p className="text-[10px] text-primary/80 font-mono mt-2 flex items-center gap-1">
-                       <Shield className="w-3 h-3" /> VERIFIED ACHIEVEMENT
-                     </p>
-                   </div>
-                 </div>
+                 )}
+               </div>
+            </CardContent>
+          </Card>
 
-                 <div className="p-4 sm:p-6 flex items-start gap-4 hover:bg-primary/5 transition-colors">
-                   <div className="bg-green-500/10 p-2.5 rounded-xl text-green-500 shrink-0 border border-green-500/20">
-                     <Users className="w-5 h-5" />
+          {/* New Certificates Section */}
+          <Card className="border-border/50 shadow-sm overflow-hidden">
+            <CardHeader className="border-b pb-4 px-6 pt-6 bg-muted/20">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Shield className="w-5 h-5 text-primary" />
+                Certifications
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+               <div className="divide-y">
+                 {profile.certifications && profile.certifications.length > 0 ? (
+                   profile.certifications.map((cert: any) => (
+                    <div key={cert.id} className="p-4 sm:p-6 flex items-start gap-4 hover:bg-primary/5 transition-colors">
+                      <div className="bg-blue-500/10 p-2.5 rounded-xl text-blue-500 shrink-0 border border-blue-500/20">
+                        <GraduationCap className="w-5 h-5" />
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-bold">{cert.name}</p>
+                          {cert.status === 'APPROVED' && (
+                            <Badge variant="secondary" className="bg-green-500/10 text-green-500 border-green-500/20 text-[9px] px-1.5 py-0">Verified</Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">{cert.issuer}</p>
+                        <div className="flex items-center gap-3 mt-2 text-[10px] font-mono text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Calendar className="w-3 h-3" /> {new Date(cert.date).toLocaleDateString()}
+                          </span>
+                          {cert.credentialId && (
+                            <span className="opacity-70">ID: {cert.credentialId}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                   ))
+                 ) : (
+                   <div className="p-12 text-center">
+                     <GraduationCap className="w-8 h-8 text-muted-foreground mx-auto mb-3 opacity-20" />
+                     <p className="text-sm text-muted-foreground italic">No certifications listed yet.</p>
                    </div>
-                   <div>
-                     <p className="text-sm font-bold">Community Mentor</p>
-                     <p className="text-xs text-muted-foreground mt-1">Helped 20+ junior developers debug and ship their first projects.</p>
-                     <p className="text-[10px] text-primary/80 font-mono mt-2 flex items-center gap-1">
-                       <Shield className="w-3 h-3" /> VERIFIED ACHIEVEMENT
-                     </p>
-                   </div>
-                 </div>
+                 )}
                </div>
             </CardContent>
           </Card>

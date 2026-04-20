@@ -29,10 +29,11 @@ import {
   Trash2
 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import ProjectCommunication from "./project/ProjectCommunication";
 import ProjectGitHubInsights from "./project/ProjectGitHubInsights";
 import ProjectCommitHistory from "./project/ProjectCommitHistory";
 import ProjectContributorStats from "./project/ProjectContributorStats";
+import ProjectKanbanBoard from "./project/ProjectKanbanBoard";
+import ProjectActivityFeed from "./project/ProjectActivityFeed";
 import { useAuth } from "@/contexts/AuthContext";
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -105,6 +106,16 @@ const ProjectDashboard = () => {
       return (query.state.data === null && !query.state.error) ? 3000 : false;
     },
     retry: 3
+  });
+
+  const { data: recentCommits } = useQuery({
+    queryKey: ['projectRecentCommits', projectRepository],
+    queryFn: async () => {
+      const params = new URLSearchParams({ repoUrl: projectRepository || "" });
+      params.append("per_page", "5");
+      return api.get(`/github/commits?${params.toString()}`);
+    },
+    enabled: !!projectRepository && isGithubAppConnected,
   });
 
   // Calculate tech stack from github language data if available
@@ -237,7 +248,9 @@ const ProjectDashboard = () => {
     return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
-      day: 'numeric'
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
     });
   };
   
@@ -357,11 +370,7 @@ const ProjectDashboard = () => {
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="milestones">Milestones</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
-          <TabsTrigger value="tasks">Tasks</TabsTrigger>
-          <TabsTrigger value="communication" className="flex items-center gap-1">
-            <MessageSquare size={14} />
-            <span>Communication</span>
-          </TabsTrigger>
+          <TabsTrigger value="tasks">Tasks (Kanban)</TabsTrigger>
           <TabsTrigger value="github" className="flex items-center gap-1">
             <Github size={14} />
             <span>GitHub</span>
@@ -421,23 +430,16 @@ const ProjectDashboard = () => {
             
             <Card className="lg:col-span-2">
               <CardHeader>
-                <CardTitle className="text-lg">Recent Activities</CardTitle>
+                <CardTitle className="text-lg">Project Milestone & Activity Feed</CardTitle>
+                <CardDescription>Real-time updates from tasks, activities, and GitHub commits</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  {project.activities.map((activity: any, index: number) => (
-                    <div key={index} className="flex items-start gap-2 pb-4 border-b last:border-0 last:pb-0">
-                      <div className="h-2 w-2 rounded-full bg-primary mt-2"></div>
-                      <div className="flex-1">
-                        <div className="font-medium">{activity.user}</div>
-                        <div className="text-sm text-muted-foreground">{activity.action}</div>
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {formatDate(activity.date)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <ProjectActivityFeed 
+                  activities={project.activities}
+                  tasks={project.tasks}
+                  commits={recentCommits || []}
+                  repoUrl={projectRepository}
+                />
               </CardContent>
             </Card>
           </div>
@@ -671,93 +673,14 @@ const ProjectDashboard = () => {
         </TabsContent>
         
         <TabsContent value="tasks" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-lg">Project Tasks</CardTitle>
-                  <CardDescription>Track and manage project tasks</CardDescription>
-                </div>
-                <CreateTaskDialog onTaskSave={handleTaskSave} teamMembers={teamMembersList} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Task</TableHead>
-                    <TableHead>Assignee</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Priority</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {project.tasks.map((task: any) => (
-                    <TableRow key={task.id}>
-                      <TableCell className="font-medium">{task.name}</TableCell>
-                      <TableCell>
-                        {task.assignee !== "Unassigned" ? (
-                          <div className="flex items-center gap-2">
-                            <Avatar className="h-6 w-6">
-                              <AvatarFallback className="text-xs">
-                                {(task.assignee || "User").split(' ').map((n: string) => n[0]).join('').toUpperCase()}
-                              </AvatarFallback>
-                            </Avatar>
-                            <span>{task.assignee}</span>
-                          </div>
-                        ) : (
-                          <span className="text-muted-foreground">Unassigned</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className={`${getStatusColor(task.status)} text-white`}>
-                          {task.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className={
-                          task.priority === "High" ? "border-red-500 text-red-500" :
-                          task.priority === "Medium" ? "border-amber-500 text-amber-500" :
-                          "border-blue-500 text-blue-500"
-                        }>
-                          {task.priority}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <CreateTaskDialog 
-                            onTaskSave={handleTaskSave} 
-                            initialData={task} 
-                            teamMembers={teamMembersList}
-                          >
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary">
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                          </CreateTaskDialog>
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                            onClick={() => handleTaskDelete(task.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+          <ProjectKanbanBoard 
+            tasks={project.tasks}
+            onTaskUpdate={handleTaskSave}
+            onTaskDelete={handleTaskDelete}
+            teamMembers={teamMembersList}
+          />
         </TabsContent>
         
-        <TabsContent value="communication" className="space-y-6">
-          {project && (
-            <ProjectCommunication projectId={project.id} team={project.team} />
-          )}
-        </TabsContent>
         
         <TabsContent value="github" className="space-y-6">
           <ProjectGitHubInsights 

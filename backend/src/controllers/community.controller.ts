@@ -21,19 +21,32 @@ export const getMyCommunities = async (req: any, res: Response) => {
     }));
     
     res.json(mapped);
-  } catch (error) {
-    console.error('Community Error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+  } catch (error: any) {
+    console.error('getMyCommunities Error:', error.message, error.stack);
+    res.status(500).json({ error: 'Internal Server Error', details: error.message });
   }
 };
 
 export const getExploreCommunities = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
+    const { type, search } = req.query;
+    
     const myCommunityIds = (await prisma.communityMember.findMany({ where: { userId } })).map(cm => cm.communityId);
     
     const explore = await prisma.community.findMany({
-      where: { id: { notIn: myCommunityIds } },
+      where: { 
+        id: { notIn: myCommunityIds },
+        status: 'APPROVED',
+        ...(type ? { type: type.toUpperCase() as any } : {}),
+        ...(search ? {
+          OR: [
+            { name: { contains: search as string, mode: 'insensitive' } },
+            { description: { contains: search as string, mode: 'insensitive' } },
+            { location: { hasSome: [search as string] } }
+          ]
+        } : {})
+      },
       include: { members: true }
     });
     
@@ -44,13 +57,63 @@ export const getExploreCommunities = async (req: any, res: Response) => {
       memberCount: c.members.length,
       postCount: 0,
       banner: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&auto=format&fit=crop",
-      topics: [c.domain],
+      topics: [c.domain, ...c.location],
+      type: c.type,
+      websiteUrl: c.websiteUrl,
+      socialLinks: c.socialLinks,
       isJoined: false
     }));
     
     res.json(mapped);
+  } catch (error: any) {
+    console.error('getExploreCommunities Error:', error.message, error.stack);
+    res.status(500).json({ error: 'Internal Server Error', details: error.message });
+  }
+};
+
+export const submitCommunity = async (req: any, res: Response) => {
+  try {
+    const userId = req.user.id;
+    const { name, description, domain, websiteUrl, location, socialLinks } = req.body;
+    
+    const community = await prisma.community.create({
+      data: {
+        name,
+        description,
+        domain,
+        websiteUrl,
+        location: Array.isArray(location) ? location : [],
+        socialLinks: socialLinks || {},
+        type: 'LOCAL',
+        status: 'PENDING',
+        creatorId: userId
+      }
+    });
+    
+    res.status(201).json(community);
+  } catch (error: any) {
+    console.error('submitCommunity Error:', error.message, error.stack);
+    res.status(500).json({ error: 'Internal Server Error', details: error.message });
+  }
+};
+
+export const updateCommunityStatus = async (req: any, res: Response) => {
+  try {
+    const { communityId, status } = req.body;
+    const userRole = req.user.role;
+
+    if (userRole !== 'ADMIN' && userRole !== 'STAFF') {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+    
+    const community = await prisma.community.update({
+      where: { id: communityId },
+      data: { status }
+    });
+    
+    res.json(community);
   } catch (error) {
-    console.error('Community Error:', error);
+    console.error('Update Community Status Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
@@ -59,6 +122,12 @@ export const joinCommunity = async (req: any, res: Response) => {
   try {
     const { communityId } = req.body;
     const userId = req.user.id;
+
+    // Check if community exists and is approved or global
+    const community = await prisma.community.findUnique({ where: { id: communityId } });
+    if (!community || (community.type === 'LOCAL' && community.status !== 'APPROVED')) {
+      return res.status(404).json({ error: 'Community not found or not available' });
+    }
     
     const member = await prisma.communityMember.create({
       data: {

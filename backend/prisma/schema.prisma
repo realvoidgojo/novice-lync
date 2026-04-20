@@ -46,6 +46,7 @@ model User {
   teamsAsMentor        Team[]              @relation("TeamMentor")
   teams                TeamMember[]
   certifications       Certification[]
+  achievements         Achievement[]
   sentRequests         ConnectionRequest[] @relation("SentRequests")
   receivedRequests     ConnectionRequest[] @relation("ReceivedRequests")
   sentMessages         Message[]           @relation("SentMessages")
@@ -59,6 +60,7 @@ enum Role {
   MENTOR
   INSTITUTION
   ADMIN
+  STAFF
 }
 
 enum Year {
@@ -161,11 +163,28 @@ enum RequestStatus {
   REJECTED
 }
 
+enum CommunityType {
+  GLOBAL
+  LOCAL
+}
+
+enum CommunityStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model Community {
   id          String   @id @default(uuid())
   name        String
   description String
   domain      String
+  type        CommunityType @default(GLOBAL)
+  status      CommunityStatus @default(APPROVED)
+  location    String[] @default([])
+  websiteUrl  String?
+  socialLinks Json?    @default("{}")
+  creatorId   String?
   members     CommunityMember[]
 }
 
@@ -186,8 +205,21 @@ model Certification {
   date     DateTime
   status   CertStatus @default(PENDING)
   points   Int        @default(100)
+  credentialId String?
   userId   String
   user     User       @relation(fields: [userId], references: [id])
+}
+
+model Achievement {
+  id               String   @id @default(uuid())
+  eventName        String
+  organizationName String
+  tags             String[]
+  status           CertStatus @default(PENDING)
+  points           Int        @default(50)
+  userId           String
+  user             User     @relation(fields: [userId], references: [id])
+  createdAt        DateTime @default(now())
 }
 
 enum CertStatus {

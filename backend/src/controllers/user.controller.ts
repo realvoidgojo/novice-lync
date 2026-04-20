@@ -185,13 +185,32 @@ export const getPublicProfile = async (req: any, res: Response): Promise<void> =
         twitterUrl: true,
         avatar: true,
         points: true,
-        certifications: true,
+        certifications: {
+          select: {
+            id: true,
+            name: true,
+            issuer: true,
+            date: true,
+            status: true,
+            credentialId: true
+          }
+        },
+        achievements: {
+          select: {
+            id: true,
+            eventName: true,
+            organizationName: true,
+            tags: true,
+            status: true,
+            points: true
+          }
+        },
         _count: {
           select: {
             teams: true,
             communities: true,
-            sentRequests: { where: { status: 'ACCEPTED' } },
-            receivedRequests: { where: { status: 'ACCEPTED' } }
+            sentRequests: true,
+            receivedRequests: true
           }
         }
       }

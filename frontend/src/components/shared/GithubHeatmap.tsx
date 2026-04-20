@@ -63,10 +63,13 @@ const GithubHeatmap = ({ username, className }: GithubHeatmapProps) => {
               theme={{
                 dark: ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353'],
               }}
-              blockSize={12}
-              blockMargin={4}
-              fontSize={12}
+              blockSize={14}
+              blockMargin={5}
+              fontSize={14}
               showWeekdayLabels
+              labels={{
+                totalCount: "{{count}} contributions in the last year",
+              }}
             />
           </div>
         </div>
