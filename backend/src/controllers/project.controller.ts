@@ -64,7 +64,7 @@ export const getProjectById = async (req: any, res: Response) => {
 
 export const createProject = async (req: any, res: Response) => {
   try {
-    const { title, name, description, githubRepo, type, teamId, techStack, startDate, targetDeadline } = req.body;
+    const { title, name, description, githubRepo, website, documentation, type, teamId, techStack, startDate, targetDeadline } = req.body;
     const userId = req.user.id;
     
     const team = await prisma.team.findUnique({ where: { id: teamId } });
@@ -93,6 +93,8 @@ export const createProject = async (req: any, res: Response) => {
         name,
         description,
         githubRepo,
+        website,
+        documentation,
         type,
         teamId,
         techStack,
@@ -114,7 +116,7 @@ export const createProject = async (req: any, res: Response) => {
 export const updateProject = async (req: any, res: Response) => {
   try {
     const { id } = req.params;
-    const { title, name, description, githubRepo, techStack, startDate, targetDeadline, deadline, analytics, progress, status } = req.body;
+    const { title, name, description, githubRepo, website, documentation, techStack, startDate, targetDeadline, deadline, analytics, progress, status } = req.body;
     const userId = req.user.id;
     
     const project = await prisma.project.findUnique({
@@ -133,15 +135,34 @@ export const updateProject = async (req: any, res: Response) => {
     if (title !== undefined) updateData.title = title || project.title;
     if (name !== undefined) updateData.name = name || project.name;
     if (description !== undefined) updateData.description = description || project.description;
-    if (githubRepo !== undefined) updateData.githubRepo = githubRepo || project.githubRepo;
-    if (techStack !== undefined) updateData.techStack = techStack;
-    if (startDate !== undefined) updateData.startDate = startDate ? new Date(startDate) : project.startDate;
-    if (targetDeadline !== undefined) updateData.targetDeadline = targetDeadline ? new Date(targetDeadline) : project.targetDeadline;
-    if (deadline !== undefined) updateData.deadline = deadline ? new Date(deadline) : project.deadline;
-    // Analytics fields (milestones, tasks, progress)
+    
+    // Sync githubRepo and repository (both are same in this context)
+    if (githubRepo !== undefined) {
+      updateData.githubRepo = githubRepo || project.githubRepo;
+      updateData.repository = githubRepo || project.repository;
+    }
+    
+    if (website !== undefined) updateData.website = website || null;
+    if (documentation !== undefined) updateData.documentation = documentation || null;
+    if (techStack !== undefined) updateData.techStack = techStack || project.techStack;
+
+    // Safe Date conversions
+    const parseDate = (val: any, fallback: any) => {
+      if (!val) return fallback;
+      const d = new Date(val);
+      return isNaN(d.getTime()) ? fallback : d;
+    };
+
+    if (startDate !== undefined) updateData.startDate = parseDate(startDate, project.startDate);
+    if (targetDeadline !== undefined) updateData.targetDeadline = parseDate(targetDeadline, project.targetDeadline);
+    if (deadline !== undefined) updateData.deadline = parseDate(deadline, project.deadline);
+
+    // Analytics fields
     if (analytics !== undefined) updateData.analytics = analytics;
     if (progress !== undefined) updateData.progress = progress;
     if (status !== undefined) updateData.status = status;
+
+    console.log(`[Project] Updating project ${id}:`, updateData);
 
     const updated = await prisma.project.update({
       where: { id },
@@ -149,9 +170,18 @@ export const updateProject = async (req: any, res: Response) => {
     });
     
     res.json(updated);
-  } catch (error) {
-    console.error('Update Project Error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+  } catch (error: any) {
+    console.error('Update Project Error (Detailed):', {
+      message: error.message,
+      code: error.code,
+      meta: error.meta,
+      stack: error.stack
+    });
+    res.status(500).json({ 
+      error: 'Internal Server Error', 
+      details: error.message,
+      code: error.code 
+    });
   }
 };
 

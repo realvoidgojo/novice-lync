@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm, Controller } from "react-hook-form";
+import { FileUpload } from "@/components/shared/FileUpload";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 
@@ -25,7 +26,9 @@ const projectSchema = z.object({
   teamId: z.string().min(1, "Please select a team"),
   techStack: z.string().optional(),
   startDate: z.string().optional(),
-  targetDeadline: z.string().optional()
+  targetDeadline: z.string().optional(),
+  website: z.string().url("Must be a valid URL").optional().or(z.literal("")),
+  documentation: z.string().optional()
 });
 
 const ProjectsPage = () => {
@@ -95,12 +98,12 @@ const ProjectsPage = () => {
 
   const { control: academicControl, handleSubmit: handleAcademicSubmit, reset: resetAcademic } = useForm({
     resolver: zodResolver(projectSchema),
-    defaultValues: { title: "", name: "", description: "", githubRepo: "", teamId: "", techStack: "", startDate: "", targetDeadline: "" }
+    defaultValues: { title: "", name: "", description: "", githubRepo: "", teamId: "", techStack: "", startDate: "", targetDeadline: "", website: "", documentation: "" }
   });
 
   const { control: tempControl, handleSubmit: handleTempSubmit, reset: resetTemp } = useForm({
     resolver: zodResolver(projectSchema),
-    defaultValues: { title: "", name: "", description: "", githubRepo: "", teamId: "", techStack: "", startDate: "", targetDeadline: "" }
+    defaultValues: { title: "", name: "", description: "", githubRepo: "", teamId: "", techStack: "", startDate: "", targetDeadline: "", website: "", documentation: "" }
   });
 
   const onSubmitAcademic = (data: any) => {
@@ -199,6 +202,25 @@ const ProjectsPage = () => {
              <Input {...field} placeholder="https://github.com/..." />
              {fieldState.error && <span className="text-xs text-destructive">{fieldState.error.message}</span>}
            </div>
+        )} />
+      </div>
+      <div className="grid gap-2">
+        <Label>Website Link (Optional)</Label>
+        <Controller name="website" control={control} render={({field, fieldState}) => (
+           <div>
+             <Input {...field} placeholder="https://..." />
+             {fieldState.error && <span className="text-xs text-destructive">{fieldState.error.message}</span>}
+           </div>
+        )} />
+      </div>
+      <div className="grid gap-2">
+        <Label>Documentation (Upload)</Label>
+        <Controller name="documentation" control={control} render={({field}) => (
+           <FileUpload 
+             onUploadComplete={(url) => field.onChange(url)}
+             onRemove={() => field.onChange("")}
+             defaultValue={field.value}
+           />
         )} />
       </div>
       <div className="grid gap-2">

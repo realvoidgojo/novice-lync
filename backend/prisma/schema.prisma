@@ -1,13 +1,11 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider        = "prisma-client-js"
   previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider   = "postgresql"
+  extensions = [uuid_ossp(map: "uuid-ossp", schema: "extensions")]
 }
 
 model User {
@@ -20,8 +18,6 @@ model User {
   portfolioUrl         String?
   linkedinUrl          String?
   twitterUrl           String?
-  
-  // Student Specific
   department           String?
   year                 Year?
   academicYearStart    Int?
@@ -33,26 +29,152 @@ model User {
   githubUsername       String?             @unique
   githubVerified       Boolean             @default(false)
   githubInstallationId String?
-
-  // Staff Specific
   designation          String?
-
   points               Int                 @default(0)
   role                 Role                @default(STUDENT)
-  embedding            Float[]             @default([]) // Replaced unsupported vector for local dev
-
-  // Relations
+  embedding            Float[]             @default([])
+  achievements         Achievement[]
+  certifications       Certification[]
+  communities          CommunityMember[]
+  receivedRequests     ConnectionRequest[] @relation("ReceivedRequests")
+  sentRequests         ConnectionRequest[] @relation("SentRequests")
+  createdEvents        Event[]             @relation("CreatedEvents")
+  receivedMessages     Message[]           @relation("ReceivedMessages")
+  sentMessages         Message[]           @relation("SentMessages")
   teamsAsLead          Team[]              @relation("TeamLead")
   teamsAsMentor        Team[]              @relation("TeamMentor")
   teams                TeamMember[]
-  certifications       Certification[]
-  achievements         Achievement[]
-  sentRequests         ConnectionRequest[] @relation("SentRequests")
-  receivedRequests     ConnectionRequest[] @relation("ReceivedRequests")
-  sentMessages         Message[]           @relation("SentMessages")
-  receivedMessages     Message[]           @relation("ReceivedMessages")
-  communities          CommunityMember[]
-  createdEvents        Event[]             @relation("CreatedEvents")
+}
+
+model Team {
+  id        String       @id @default(uuid())
+  name      String
+  leadId    String
+  mentorId  String?
+  createdAt DateTime     @default(now())
+  type      TeamType
+  projects  Project?
+  lead      User         @relation("TeamLead", fields: [leadId], references: [id])
+  mentor    User?        @relation("TeamMentor", fields: [mentorId], references: [id])
+  members   TeamMember[]
+}
+
+model TeamMember {
+  id     String @id @default(uuid())
+  userId String
+  teamId String
+  status String @default("PENDING")
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([userId, teamId])
+}
+
+model Project {
+  id             String      @id @default(uuid())
+  title          String
+  description    String
+  startDate      DateTime?
+  teamId         String      @unique
+  embedding      Float[]     @default([])
+  createdAt      DateTime    @default(now())
+  githubRepo     String
+  name           String
+  targetDeadline DateTime?
+  techStack      String?
+  type           ProjectType
+  analytics      Json?       @default("{}")
+  progress       Int         @default(0)
+  requiredRoles  String[]    @default([])
+  status         String      @default("Not Started")
+  deadline       DateTime?
+  repository     String?
+  website        String?
+  documentation  String?
+  team           Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+}
+
+model Event {
+  id         String   @id @default(uuid())
+  name       String
+  date       DateTime
+  createdAt  DateTime @default(now())
+  creatorId  String
+  isFree     Boolean  @default(true)
+  location   String
+  orgName    String
+  price      Int?
+  venue      String
+  websiteUrl String
+  creator    User     @relation("CreatedEvents", fields: [creatorId], references: [id], onDelete: Cascade)
+}
+
+model ConnectionRequest {
+  id         String        @id @default(uuid())
+  senderId   String
+  receiverId String
+  status     RequestStatus @default(PENDING)
+  createdAt  DateTime      @default(now())
+  receiver   User          @relation("ReceivedRequests", fields: [receiverId], references: [id])
+  sender     User          @relation("SentRequests", fields: [senderId], references: [id])
+}
+
+model Community {
+  id          String            @id @default(uuid())
+  name        String
+  description String
+  domain      String
+  creatorId   String?
+  location    String[]          @default([])
+  socialLinks Json?             @default("{}")
+  status      CommunityStatus   @default(APPROVED)
+  type        CommunityType     @default(GLOBAL)
+  websiteUrl  String?
+  members     CommunityMember[]
+}
+
+model CommunityMember {
+  id          String    @id @default(uuid())
+  userId      String
+  communityId String
+  community   Community @relation(fields: [communityId], references: [id])
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@unique([userId, communityId])
+}
+
+model Certification {
+  id           String     @id @default(uuid())
+  name         String
+  issuer       String
+  date         DateTime
+  status       CertStatus @default(PENDING)
+  points       Int        @default(100)
+  userId       String
+  credentialId String?
+  user         User       @relation(fields: [userId], references: [id])
+}
+
+model Achievement {
+  id               String     @id @default(uuid())
+  eventName        String
+  organizationName String
+  tags             String[]
+  status           CertStatus @default(PENDING)
+  points           Int        @default(50)
+  userId           String
+  createdAt        DateTime   @default(now())
+  user             User       @relation(fields: [userId], references: [id])
+}
+
+model Message {
+  id         String   @id @default(uuid())
+  senderId   String
+  receiverId String
+  content    String
+  createdAt  DateTime @default(now())
+  receiver   User     @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  sender     User     @relation("SentMessages", fields: [senderId], references: [id])
 }
 
 enum Role {
@@ -80,83 +202,6 @@ enum ProjectType {
   TEMPORARY
 }
 
-model Team {
-  id          String       @id @default(uuid())
-  name        String
-  type        TeamType
-  leadId      String       // User who created it
-  mentorId    String?      // Staff ID (Only for ACADEMIC)
-  createdAt   DateTime     @default(now())
-  
-  lead        User         @relation("TeamLead", fields: [leadId], references: [id])
-  mentor      User?        @relation("TeamMentor", fields: [mentorId], references: [id])
-  members     TeamMember[]
-  projects    Project[]
-}
-
-model TeamMember {
-  id          String   @id @default(uuid())
-  teamId      String
-  userId      String
-  status      String   @default("PENDING") // PENDING, ACCEPTED
-  
-  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  user        User     @relation(fields: [userId], references: [id])
-
-  @@unique([userId, teamId])
-}
-
-model Project {
-  id             String       @id @default(uuid())
-  title          String
-  name           String
-  description    String
-  githubRepo     String
-  repository     String?      // Optional fallback for frontend
-  website        String?      // Optional website link
-  type           ProjectType
-  teamId         String       @unique // 1-to-1 for ACADEMIC, but enforced in code
-  techStack      String?      // Optional
-  requiredRoles  String[]     @default([])
-  status         String       @default("Not Started")
-  progress       Int          @default(0)
-  analytics      Json?        @default("{}")
-  startDate      DateTime?    // Optional
-  deadline       DateTime?    // Optional
-  targetDeadline DateTime?    // Optional
-  createdAt      DateTime     @default(now())
-  
-  team           Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  embedding      Float[]      @default([]) // Replaced unsupported vector for local dev
-}
-
-model Event {
-  id           String   @id @default(uuid())
-  orgName      String
-  name         String
-  location     String   // e.g., Chennai
-  date         DateTime
-  venue        String   // e.g., IIT Madras
-  isFree       Boolean  @default(true)
-  price        Int?     
-  websiteUrl   String
-  creatorId    String
-  createdAt    DateTime @default(now())
-  
-  creator      User     @relation("CreatedEvents", fields: [creatorId], references: [id], onDelete: Cascade)
-}
-
-model ConnectionRequest {
-  id         String   @id @default(uuid())
-  senderId   String
-  receiverId String
-  status     RequestStatus @default(PENDING)
-  createdAt  DateTime @default(now())
-  
-  sender     User     @relation("SentRequests", fields: [senderId], references: [id])
-  receiver   User     @relation("ReceivedRequests", fields: [receiverId], references: [id])
-}
-
 enum RequestStatus {
   PENDING
   ACCEPTED
@@ -174,67 +219,8 @@ enum CommunityStatus {
   REJECTED
 }
 
-model Community {
-  id          String   @id @default(uuid())
-  name        String
-  description String
-  domain      String
-  type        CommunityType @default(GLOBAL)
-  status      CommunityStatus @default(APPROVED)
-  location    String[] @default([])
-  websiteUrl  String?
-  socialLinks Json?    @default("{}")
-  creatorId   String?
-  members     CommunityMember[]
-}
-
-model CommunityMember {
-  id          String   @id @default(uuid())
-  userId      String
-  communityId String
-  user        User      @relation(fields: [userId], references: [id])
-  community   Community @relation(fields: [communityId], references: [id])
-
-  @@unique([userId, communityId])
-}
-
-model Certification {
-  id       String     @id @default(uuid())
-  name     String
-  issuer   String
-  date     DateTime
-  status   CertStatus @default(PENDING)
-  points   Int        @default(100)
-  credentialId String?
-  userId   String
-  user     User       @relation(fields: [userId], references: [id])
-}
-
-model Achievement {
-  id               String   @id @default(uuid())
-  eventName        String
-  organizationName String
-  tags             String[]
-  status           CertStatus @default(PENDING)
-  points           Int        @default(50)
-  userId           String
-  user             User     @relation(fields: [userId], references: [id])
-  createdAt        DateTime @default(now())
-}
-
 enum CertStatus {
   PENDING
   APPROVED
   REJECTED
-}
-
-model Message {
-  id         String   @id @default(uuid())
-  senderId   String
-  receiverId String
-  content    String
-  createdAt  DateTime @default(now())
-
-  sender     User     @relation("SentMessages", fields: [senderId], references: [id])
-  receiver   User     @relation("ReceivedMessages", fields: [receiverId], references: [id])
 }

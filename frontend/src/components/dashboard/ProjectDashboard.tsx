@@ -41,6 +41,11 @@ import { api } from '@/lib/api';
 import { CreateMilestoneDialog } from "./project/CreateMilestoneDialog";
 import { CreateTaskDialog } from "./project/CreateTaskDialog";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { FileUpload } from "@/components/shared/FileUpload";
+import { toast } from "sonner";
 
 // Project dashboard component
 const ProjectDashboard = () => {
@@ -48,10 +53,24 @@ const ProjectDashboard = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [isEditLinksOpen, setIsEditLinksOpen] = useState(false);
+  const [editData, setEditData] = useState({
+    githubRepo: "",
+    website: "",
+    documentation: ""
+  });
   
   const { data: projectData, isLoading, error } = useQuery({
     queryKey: ['projectDetails', projectId],
-    queryFn: async () => await api.get(`/dashboard/projects/${projectId}`)
+    queryFn: async () => {
+      const data = await api.get(`/dashboard/projects/${projectId}`);
+      setEditData({
+        githubRepo: data.githubRepo || "",
+        website: data.website || "",
+        documentation: data.documentation || ""
+      });
+      return data;
+    }
   });
 
   const project = projectData ? { 
@@ -175,6 +194,13 @@ const ProjectDashboard = () => {
     mutationFn: (data: any) => api.patch(`/dashboard/projects/${projectId}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projectDetails', projectId] });
+      toast.success("Project updated successfully");
+      setIsEditLinksOpen(false);
+    },
+    onError: (error: any) => {
+      const errorMessage = error.response?.data?.details || error.message || "Failed to update project";
+      toast.error(`Update Error: ${errorMessage}`);
+      console.error("Project update failed:", error);
     }
   });
 
@@ -387,43 +413,100 @@ const ProjectDashboard = () => {
         
         <TabsContent value="overview" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <Card className="lg:col-span-1">
-              <CardHeader>
+            <Card className="lg:col-span-1 border-primary/20 shadow-sm">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-lg">Project Links</CardTitle>
+                <Dialog open={isEditLinksOpen} onOpenChange={setIsEditLinksOpen}>
+                  <DialogTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary">
+                      <Edit size={16} />
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-[500px]">
+                    <DialogHeader>
+                      <DialogTitle>Edit Project Links</DialogTitle>
+                      <DialogDescription>Update your project's repository, website, and documentation.</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label>GitHub Repository</Label>
+                        <Input 
+                          value={editData.githubRepo} 
+                          onChange={(e) => setEditData({...editData, githubRepo: e.target.value})}
+                          placeholder="https://github.com/..."
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Website URL</Label>
+                        <Input 
+                          value={editData.website} 
+                          onChange={(e) => setEditData({...editData, website: e.target.value})}
+                          placeholder="https://..."
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Documentation (Upload)</Label>
+                        <FileUpload 
+                          onUploadComplete={(url) => setEditData({...editData, documentation: url})}
+                          onRemove={() => setEditData({...editData, documentation: ""})}
+                          defaultValue={editData.documentation}
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setIsEditLinksOpen(false)}>Cancel</Button>
+                      <Button onClick={() => updateProjectMutation.mutate(editData)}>Save Changes</Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Github size={20} className="text-muted-foreground" />
-                    <span>Repository</span>
+                    <span className="text-sm font-medium">Repository</span>
                   </div>
-                  <Button size="sm" variant="outline" className="h-8" asChild>
-                    <a href={projectRepository || "#"} target="_blank" rel="noreferrer">
-                      <Link2 size={14} className="mr-1" /> Open
-                    </a>
-                  </Button>
+                  {projectRepository ? (
+                    <Button size="sm" variant="outline" className="h-8" asChild>
+                      <a href={projectRepository} target="_blank" rel="noreferrer">
+                        <Link2 size={14} className="mr-1" /> Open
+                      </a>
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-muted-foreground italic">Not set</span>
+                  )}
                 </div>
                 
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Globe size={20} className="text-muted-foreground" />
-                    <span>Website</span>
+                    <span className="text-sm font-medium">Website</span>
                   </div>
-                  <Button size="sm" variant="outline" className="h-8" asChild>
-                    <a href={project.website} target="_blank" rel="noreferrer">
-                      <Link2 size={14} className="mr-1" /> Open
-                    </a>
-                  </Button>
+                  {project.website ? (
+                    <Button size="sm" variant="outline" className="h-8" asChild>
+                      <a href={project.website} target="_blank" rel="noreferrer">
+                        <Link2 size={14} className="mr-1" /> Open
+                      </a>
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-muted-foreground italic">Not set</span>
+                  )}
                 </div>
                 
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <FileText size={20} className="text-muted-foreground" />
-                    <span>Documentation</span>
+                    <span className="text-sm font-medium">Documentation</span>
                   </div>
-                  <Button size="sm" variant="outline" className="h-8" disabled>
-                    <Link2 size={14} className="mr-1" /> Open
-                  </Button>
+                  {project.documentation ? (
+                    <Button size="sm" variant="outline" className="h-8" asChild>
+                      <a href={project.documentation} target="_blank" rel="noreferrer">
+                        <Link2 size={14} className="mr-1" /> Open
+                      </a>
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-muted-foreground italic">Not set</span>
+                  )}
                 </div>
               </CardContent>
             </Card>
