@@ -65,15 +65,36 @@ async function main() {
   });
 
 
+  const janesh = await prisma.user.create({
+    data: {
+      id: "7eece6bf-d7af-4099-8085-70b29c261a48",
+      email: 'sec22cb115@sairamtap.edu.in',
+      password: defaultPassword,
+      fullName: 'JANESH E',
+      role: Role.STUDENT,
+      department: 'CSBS',
+      year: Year.IV,
+      academicYearStart: 2022,
+      academicYearEnd: 2026,
+      primaryRole: 'ML Developer',
+      interestedDomain: 'AI/Machine Learning',
+      primarySkill: 'AIML',
+      secondarySkills: ["Python", "Java"],
+      githubUsername: 'Janesh-e',
+      githubVerified: true,
+      avatar: 'https://avatars.githubusercontent.com/u/133851848?v=4',
+    },
+  });
+
+
   // ── Mentor ────────────────────────────────────────────────────────────────
   const mentor = await prisma.user.create({
     data: {
       email: 'mentor@novicelync.com',
       password: defaultPassword,
-      fullName: 'John Doe Mentor',
+      fullName: 'Saraswathy S',
       role: Role.MENTOR,
-      designation: 'Senior Software Engineer',
-      secondarySkills: ['Java', 'Spring Boot'],
+      designation: 'Assistant Professor',
     },
   });
 
@@ -89,11 +110,6 @@ async function main() {
     },
   });
 
-  console.log('Seeding completed successfully.');
-  console.log('─────────────────────────────────────────────');
-  console.log('Admin    → admin@novicelync.com          | pass123');
-  console.log('Mentor   → mentor@novicelync.com         | pass123');
-  console.log('─────────────────────────────────────────────');
 }
 
 main()

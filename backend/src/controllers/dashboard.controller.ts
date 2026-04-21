@@ -81,19 +81,21 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
           
           if (match && installationId) {
             const [, owner, repo] = match;
-            // Use Contributor Stats for accurate, non-capped, per-user counting
-            const stats = await getRepoContributorStats(installationId, owner, repo);
-            
-            if (stats.status === 200 && Array.isArray(stats.data)) {
-              const userStats = stats.data.find((c: any) => 
-                c.author.login === user.githubUsername || 
-                c.author.login === user.fullName
-              );
-              githubCommits += (userStats?.total || 0);
-            } else {
-              // Fallback to general insights count if stats are still compiling (status 202)
-              const insights = await getRepoInsights(installationId, owner, repo);
-              githubCommits += (insights.totalCommits || 0);
+            if (owner && repo) {
+              // Use Contributor Stats for accurate, non-capped, per-user counting
+              const stats = await getRepoContributorStats(installationId, owner, repo);
+              
+              if (stats.status === 200 && Array.isArray(stats.data)) {
+                const userStats = stats.data.find((c: any) => 
+                  c.author.login === user.githubUsername || 
+                  c.author.login === user.fullName
+                );
+                githubCommits += (userStats?.total || 0);
+              } else {
+                // Fallback to general insights count if stats are still compiling (status 202)
+                const insights = await getRepoInsights(installationId, owner, repo);
+                githubCommits += (insights.totalCommits || 0);
+              }
             }
           }
         } catch (err) {

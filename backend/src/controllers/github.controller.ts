@@ -237,7 +237,7 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
     
     // Extract owners from project repositories linked to user's teams
     const projectRepoOwners = user.teams
-      .flatMap(tm => tm.team.projects)
+      .flatMap(tm => tm.team.projects ? [tm.team.projects] : [])
       .map(p => p.githubRepo)
       .filter((url): url is string => !!url)
       .map(url => {
