@@ -56,6 +56,10 @@ export const FileUpload = ({
       const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
       const filePath = `project-docs/${fileName}`;
 
+      if (!supabase) {
+        throw new Error("Supabase is not configured. Please add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your environment variables.");
+      }
+
       const { data, error } = await supabase.storage
         .from('project-documents') // bucket name
         .upload(filePath, selectedFile, {
