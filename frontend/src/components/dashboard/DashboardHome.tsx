@@ -8,11 +8,12 @@ import StudentProfile from "./StudentProfile";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const DashboardHome = () => {
   const { user } = useAuth();
   
-  const { data: stats } = useQuery({
+  const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ['dashboard', 'stats'],
     queryFn: () => api.get('/dashboard/stats')
   });
@@ -43,28 +44,39 @@ const DashboardHome = () => {
       
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard 
-          title="Connected Students" 
-          value={stats?.connectedStudents?.toString() || "0"} 
-          icon={Users}
-        />
-        <StatCard 
-          title="Active Projects" 
-          value={stats?.activeProjects?.toString() || "0"} 
-          icon={Briefcase}
-        />
-        <StatCard 
-          title="Pending Tasks" 
-          value={stats?.pendingTasks?.toString() || "0"} 
-          icon={Calendar}
-          subtitle="Assigned to you"
-        />
-        <StatCard 
-          title="GitHub Commits" 
-          value={stats?.githubCommits?.toString() || "0"} 
-          icon={Award}
-          subtitle="From linked projects"
-        />
+        {statsLoading ? (
+          <>
+            <Skeleton className="h-32 rounded-xl" />
+            <Skeleton className="h-32 rounded-xl" />
+            <Skeleton className="h-32 rounded-xl" />
+            <Skeleton className="h-32 rounded-xl" />
+          </>
+        ) : (
+          <>
+            <StatCard 
+              title="Connected Students" 
+              value={stats?.connectedStudents?.toString() || "0"} 
+              icon={Users}
+            />
+            <StatCard 
+              title="Active Projects" 
+              value={stats?.activeProjects?.toString() || "0"} 
+              icon={Briefcase}
+            />
+            <StatCard 
+              title="Pending Tasks" 
+              value={stats?.pendingTasks?.toString() || "0"} 
+              icon={Calendar}
+              subtitle="Assigned to you"
+            />
+            <StatCard 
+              title="GitHub Commits" 
+              value={stats?.githubCommits?.toString() || "0"} 
+              icon={Award}
+              subtitle="From linked projects"
+            />
+          </>
+        )}
       </div>
       
       {/* GitHub Contributions */}

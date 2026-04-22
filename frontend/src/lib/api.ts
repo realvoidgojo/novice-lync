@@ -53,6 +53,10 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   if (!response.ok) {
     if (response.status === 401) {
       localStorage.removeItem('token');
+      // Avoid infinite redirect loops if already on auth page
+      if (!window.location.pathname.includes('/auth')) {
+        window.location.href = '/auth?sessionExpired=true';
+      }
     }
     const error = await response.json().catch(() => ({}));
     throw new Error(error.error || `HTTP Error ${response.status}`);
