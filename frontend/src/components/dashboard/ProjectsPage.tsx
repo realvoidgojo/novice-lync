@@ -28,6 +28,7 @@ import { useForm, Controller } from "react-hook-form";
 import { FileUpload } from "@/components/shared/FileUpload";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useAuth } from "@/contexts/AuthContext";
 
 const projectSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters"),
@@ -45,18 +46,9 @@ const projectSchema = z.object({
 const ProjectsPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const { user: currentUser } = useAuth();
   const [isAcademicDialogOpen, setIsAcademicDialogOpen] = useState(false);
   const [isTempDialogOpen, setIsTempDialogOpen] = useState(false);
-
-  useQuery({
-    queryKey: ['currentUser'],
-    queryFn: async () => {
-      const res = await api.get('/users/me');
-      setCurrentUser(res);
-      return res;
-    }
-  });
 
   const { data: projects = [], isLoading: loadingProjects } = useQuery({
     queryKey: ['projects'],

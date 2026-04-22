@@ -212,3 +212,68 @@ export const deleteProject = async (req: any, res: Response) => {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
+
+export const updateProjectMilestones = async (req: any, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { milestones, progress } = req.body;
+    const userId = req.user.id;
+
+    const project = await prisma.project.findUnique({
+      where: { id },
+      include: { team: true }
+    });
+
+    if (!project) return res.status(404).json({ error: 'Project not found' });
+    if (project.team.leadId !== userId) {
+      return res.status(403).json({ error: 'Only the Team Lead can update milestones.' });
+    }
+
+    const currentAnalytics: any = project.analytics || {};
+    const updatedAnalytics = { ...currentAnalytics, milestones };
+
+    const updated = await prisma.project.update({
+      where: { id },
+      data: { 
+        analytics: updatedAnalytics,
+        progress: progress !== undefined ? progress : project.progress
+      }
+    });
+
+    res.json(updated);
+  } catch (error: any) {
+    console.error('Update Milestones Error:', error);
+    res.status(500).json({ error: 'Internal Server Error', details: error.message });
+  }
+};
+
+export const updateProjectTasks = async (req: any, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { tasks } = req.body;
+    const userId = req.user.id;
+
+    const project = await prisma.project.findUnique({
+      where: { id },
+      include: { team: true }
+    });
+
+    if (!project) return res.status(404).json({ error: 'Project not found' });
+    if (project.team.leadId !== userId) {
+      return res.status(403).json({ error: 'Only the Team Lead can update tasks.' });
+    }
+
+    const currentAnalytics: any = project.analytics || {};
+    const updatedAnalytics = { ...currentAnalytics, tasks };
+
+    const updated = await prisma.project.update({
+      where: { id },
+      data: { analytics: updatedAnalytics }
+    });
+
+    res.json(updated);
+  } catch (error: any) {
+    console.error('Update Tasks Error:', error);
+    res.status(500).json({ error: 'Internal Server Error', details: error.message });
+  }
+};

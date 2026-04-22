@@ -16,6 +16,8 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Checkbox } from "@/components/ui/checkbox";
 
+import { useAuth } from "@/contexts/AuthContext";
+
 const teamSchema = z.object({
   name: z.string().min(3, "Team name must be at least 3 characters"),
   mentorId: z.string().optional(),
@@ -24,17 +26,7 @@ const teamSchema = z.object({
 
 const TeamsPage = () => {
   const queryClient = useQueryClient();
-  const [currentUser, setCurrentUser] = useState<any>(null);
-
-  // Fetch Current User
-  useQuery({
-    queryKey: ['currentUser'],
-    queryFn: async () => {
-      const res = await api.get('/users/me');
-      setCurrentUser(res);
-      return res;
-    }
-  });
+  const { user: currentUser } = useAuth();
 
   const { data: myTeams = [], isLoading: loadingTeams } = useQuery({
     queryKey: ['myTeams'],

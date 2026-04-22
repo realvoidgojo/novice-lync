@@ -3,7 +3,7 @@ import { matchProjects } from './controllers/match.controller.js';
 import { authMiddleware } from './middleware/auth.middleware.js';
 import { login, registerStudent, registerStaff, verifyGithub, getMe } from './controllers/auth.controller.js';
 import { getStats, getActivity } from './controllers/dashboard.controller.js';
-import { getProjects, getProjectById, updateProject, createProject, deleteProject } from './controllers/project.controller.js';
+import { getProjects, getProjectById, updateProject, createProject, deleteProject, updateProjectMilestones, updateProjectTasks } from './controllers/project.controller.js';
 import { getAllEvents, createEvent, deleteEvent } from './controllers/event.controller.js';
 import { getRecommendedConnections, getPendingRequests, getAllUsers, getFriends, getMessages, sendMessage } from './controllers/connection.controller.js';
 import { getMyCommunities, getExploreCommunities, joinCommunity, submitCommunity, updateCommunityStatus } from './controllers/community.controller.js';
@@ -27,6 +27,8 @@ router.get('/dashboard/projects', authMiddleware, getProjects);
 router.post('/dashboard/projects', authMiddleware, createProject);
 router.get('/dashboard/projects/:id', authMiddleware, getProjectById);
 router.patch('/dashboard/projects/:id', authMiddleware, updateProject);
+router.patch('/dashboard/projects/:id/milestones', authMiddleware, updateProjectMilestones);
+router.patch('/dashboard/projects/:id/tasks', authMiddleware, updateProjectTasks);
 router.delete('/dashboard/projects/:id', authMiddleware, deleteProject);
 
 // Event Routes

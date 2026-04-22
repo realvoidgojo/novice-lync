@@ -109,7 +109,9 @@ const ProjectDashboard = () => {
     retry: false
   });
 
-  const { data: githubStats } = useQuery({
+  const [githubStatsRetries, setGithubStatsRetries] = useState(0);
+  
+  const { data: githubStats, error: githubStatsError } = useQuery({
     queryKey: ['repoContributorStats', projectRepository],
     queryFn: async () => {
       try {
@@ -122,10 +124,17 @@ const ProjectDashboard = () => {
     },
     enabled: !!projectRepository && isGithubAppConnected,
     refetchInterval: (query) => {
-      return (query.state.data === null && !query.state.error) ? 3000 : false;
+      const shouldPoll = query.state.data === null && !query.state.error;
+      if (shouldPoll && githubStatsRetries < 15) {
+        setGithubStatsRetries(prev => prev + 1);
+        return 3000;
+      }
+      return false;
     },
     retry: 3
   });
+
+  const isGithubPollingTimeout = githubStats === null && githubStatsRetries >= 15;
 
   const { data: recentCommits } = useQuery({
     queryKey: ['projectRecentCommits', projectRepository],
@@ -204,12 +213,33 @@ const ProjectDashboard = () => {
     }
   });
 
+  const updateMilestonesMutation = useMutation({
+    mutationFn: (data: { milestones: any[], progress?: number }) => api.patch(`/dashboard/projects/${projectId}/milestones`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['projectDetails', projectId] });
+      toast.success("Milestones updated");
+    },
+    onError: (error: any) => {
+      toast.error(`Milestone Update Error: ${error.message}`);
+    }
+  });
+
+  const updateTasksMutation = useMutation({
+    mutationFn: (data: { tasks: any[] }) => api.patch(`/dashboard/projects/${projectId}/tasks`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['projectDetails', projectId] });
+      toast.success("Tasks updated");
+    },
+    onError: (error: any) => {
+      toast.error(`Task Update Error: ${error.message}`);
+    }
+  });
+
   const handleMilestoneCreate = (newMilestone: any) => {
     const currentMilestones = project?.milestones || [];
     const updatedMilestones = [...currentMilestones, newMilestone];
-    const newAnalytics = { ...(projectData?.analytics || {}), milestones: updatedMilestones };
     const totalProgress = updatedMilestones.length > 0 ? Math.round(updatedMilestones.reduce((acc: number, m: any) => acc + m.progress, 0) / updatedMilestones.length) : project.progress;
-    updateProjectMutation.mutate({ analytics: newAnalytics, progress: totalProgress });
+    updateMilestonesMutation.mutate({ milestones: updatedMilestones, progress: totalProgress });
   };
 
   const handleSubMilestoneToggle = (milestoneId: string, subMilestoneId: string, completed: boolean) => {
@@ -223,9 +253,8 @@ const ProjectDashboard = () => {
       }
       return m;
     });
-    const newAnalytics = { ...(projectData?.analytics || {}), milestones: updatedMilestones };
     const totalProgress = updatedMilestones.length > 0 ? Math.round(updatedMilestones.reduce((acc: number, m: any) => acc + m.progress, 0) / updatedMilestones.length) : project.progress;
-    updateProjectMutation.mutate({ analytics: newAnalytics, progress: totalProgress });
+    updateMilestonesMutation.mutate({ milestones: updatedMilestones, progress: totalProgress });
   };
 
   const handleMilestoneToggle = (milestoneId: string, completed: boolean) => {
@@ -236,9 +265,8 @@ const ProjectDashboard = () => {
       }
       return m;
     });
-    const newAnalytics = { ...(projectData?.analytics || {}), milestones: updatedMilestones };
     const totalProgress = updatedMilestones.length > 0 ? Math.round(updatedMilestones.reduce((acc: number, m: any) => acc + m.progress, 0) / updatedMilestones.length) : project.progress;
-    updateProjectMutation.mutate({ analytics: newAnalytics, progress: totalProgress });
+    updateMilestonesMutation.mutate({ milestones: updatedMilestones, progress: totalProgress });
   };
 
   const handleTaskSave = (savedTask: any) => {
@@ -251,15 +279,13 @@ const ProjectDashboard = () => {
       updatedTasks = [...currentTasks, savedTask];
     }
     
-    const newAnalytics = { ...(projectData?.analytics || {}), tasks: updatedTasks };
-    updateProjectMutation.mutate({ analytics: newAnalytics });
+    updateTasksMutation.mutate({ tasks: updatedTasks });
   };
 
   const handleTaskDelete = (taskId: string) => {
     const currentTasks = project?.tasks || [];
     const updatedTasks = currentTasks.filter((t: any) => t.id !== taskId);
-    const newAnalytics = { ...(projectData?.analytics || {}), tasks: updatedTasks };
-    updateProjectMutation.mutate({ analytics: newAnalytics });
+    updateTasksMutation.mutate({ tasks: updatedTasks });
   };
 
   if (isLoading || !project) {
@@ -525,32 +551,40 @@ const ProjectDashboard = () => {
                   <CardTitle className="text-lg">Team Contribution</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="h-64">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart margin={{ left: 40, right: 40 }}>
-                        <Pie
-                          data={teamContribution}
-                          dataKey="contribution"
-                          nameKey="name"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={45}
-                          outerRadius={65}
-                          label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
-                          labelLine={true}
-                        >
-                          {teamContribution.map((_: any, index: number) => (
-                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                          ))}
-                        </Pie>
-                        <Tooltip 
-                          formatter={(value) => githubStats ? `${value} commits` : `${value}%`}
-                          contentStyle={{ backgroundColor: 'rgba(0,0,0,0.8)', border: 'none', borderRadius: '8px', color: '#fff' }}
-                        />
-                        <Legend iconSize={8} layout="horizontal" verticalAlign="bottom" wrapperStyle={{ fontSize: '10px', paddingTop: '20px' }} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
+                  {isGithubPollingTimeout ? (
+                    <div className="flex flex-col items-center justify-center h-64 text-center p-4">
+                      <Clock size={32} className="text-muted-foreground mb-2 opacity-50" />
+                      <p className="text-sm text-muted-foreground">GitHub stats are taking longer than usual to prepare. Please check back later.</p>
+                      <Button variant="outline" size="sm" className="mt-4" onClick={() => setGithubStatsRetries(0)}>Retry Now</Button>
+                    </div>
+                  ) : (
+                    <div className="h-64">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart margin={{ left: 40, right: 40 }}>
+                          <Pie
+                            data={teamContribution}
+                            dataKey="contribution"
+                            nameKey="name"
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={45}
+                            outerRadius={65}
+                            label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
+                            labelLine={true}
+                          >
+                            {teamContribution.map((_: any, index: number) => (
+                              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                            ))}
+                          </Pie>
+                          <Tooltip 
+                            formatter={(value) => githubStats ? `${value} commits` : `${value}%`}
+                            contentStyle={{ backgroundColor: 'rgba(0,0,0,0.8)', border: 'none', borderRadius: '8px', color: '#fff' }}
+                          />
+                          <Legend iconSize={8} layout="horizontal" verticalAlign="bottom" wrapperStyle={{ fontSize: '10px', paddingTop: '20px' }} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </div>

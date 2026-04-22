@@ -37,7 +37,16 @@ const ConnectPage = () => {
   const { socket, onlineUsers } = useChatSocket(user?.id);
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 300);
+    return () => clearTimeout(handler);
+  }, [searchQuery]);
+
   const [activeTab, setActiveTab] = useState("recommended");
   const [activeChat, setActiveChat] = useState<Student | null>(null);
   const [messageText, setMessageText] = useState("");
@@ -66,7 +75,7 @@ const ConnectPage = () => {
   const fetchAllUsers = async ({ pageParam }: { pageParam: string | undefined }) => {
     const params = new URLSearchParams();
     if (pageParam) params.append('cursor', pageParam);
-    if (searchQuery) params.append('search', searchQuery);
+    if (debouncedSearchQuery) params.append('search', debouncedSearchQuery);
     selectedSkills.forEach(skill => params.append('skill', skill));
     return await api.get(`/dashboard/connections/all?${params.toString()}`);
   };
@@ -75,7 +84,7 @@ const ConnectPage = () => {
     data: allUsersData, fetchNextPage: fetchNextAllUsers, 
     hasNextPage: hasNextAllUsers, isFetchingNextPage: isFetchingAllUsers 
   } = useInfiniteQuery({
-    queryKey: ['allConnections', searchQuery, selectedSkills],
+    queryKey: ['allConnections', debouncedSearchQuery, selectedSkills],
     queryFn: fetchAllUsers,
     getNextPageParam: (lastPage: any) => lastPage?.meta?.nextCursor || undefined,
     initialPageParam: undefined
@@ -84,7 +93,7 @@ const ConnectPage = () => {
   const fetchFriends = async ({ pageParam }: { pageParam: string | undefined }) => {
     const params = new URLSearchParams();
     if (pageParam) params.append('cursor', pageParam);
-    if (searchQuery) params.append('search', searchQuery);
+    if (debouncedSearchQuery) params.append('search', debouncedSearchQuery);
     selectedSkills.forEach(skill => params.append('skill', skill));
     return await api.get(`/dashboard/connections/friends?${params.toString()}`);
   };
@@ -93,7 +102,7 @@ const ConnectPage = () => {
     data: friendsData, fetchNextPage: fetchNextFriends, 
     hasNextPage: hasNextFriends, isFetchingNextPage: isFetchingFriends 
   } = useInfiniteQuery({
-    queryKey: ['friendsConnections', searchQuery, selectedSkills],
+    queryKey: ['friendsConnections', debouncedSearchQuery, selectedSkills],
     queryFn: fetchFriends,
     getNextPageParam: (lastPage: any) => lastPage?.meta?.nextCursor || undefined,
     initialPageParam: undefined
