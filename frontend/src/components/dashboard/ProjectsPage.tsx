@@ -12,6 +12,8 @@ import { toast } from "sonner";
 import { Github, Clock, Settings, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { ProjectDataForm } from "./project/ProjectDataForm";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -191,101 +193,7 @@ const ProjectsPage = () => {
     );
   };
 
-  const renderProjectForm = (control: any, teams: any[], isAcademic: boolean) => (
-    <div className="grid gap-4 py-4">
-      <div className="grid gap-2">
-        <Label>Project Title</Label>
-        <Controller name="title" control={control} render={({field, fieldState}) => (
-          <div>
-            <Input {...field} placeholder="e.g. Smart IoT Dashboard" />
-            {fieldState.error && <span className="text-xs text-destructive">{fieldState.error.message}</span>}
-          </div>
-        )} />
-      </div>
-      <div className="grid gap-2">
-        <Label>Project Name (Short)</Label>
-        <Controller name="name" control={control} render={({field, fieldState}) => (
-           <div>
-             <Input {...field} placeholder="e.g. smart-iot" />
-             {fieldState.error && <span className="text-xs text-destructive">{fieldState.error.message}</span>}
-           </div>
-        )} />
-      </div>
-      <div className="grid gap-2">
-        <Label>Description</Label>
-        <Controller name="description" control={control} render={({field, fieldState}) => (
-           <div>
-             <Textarea {...field} placeholder="Detailed description..." />
-             {fieldState.error && <span className="text-xs text-destructive">{fieldState.error.message}</span>}
-           </div>
-        )} />
-      </div>
-      <div className="grid gap-2">
-        <Label>GitHub Repository</Label>
-        <Controller name="githubRepo" control={control} render={({field, fieldState}) => (
-           <div>
-             <Input {...field} placeholder="https://github.com/..." />
-             {fieldState.error && <span className="text-xs text-destructive">{fieldState.error.message}</span>}
-           </div>
-        )} />
-      </div>
-      <div className="grid gap-2">
-        <Label>Website Link (Optional)</Label>
-        <Controller name="website" control={control} render={({field, fieldState}) => (
-           <div>
-             <Input {...field} placeholder="https://..." />
-             {fieldState.error && <span className="text-xs text-destructive">{fieldState.error.message}</span>}
-           </div>
-        )} />
-      </div>
-      <div className="grid gap-2">
-        <Label>Documentation (Upload)</Label>
-        <Controller name="documentation" control={control} render={({field}) => (
-           <FileUpload 
-             onUploadComplete={(url) => field.onChange(url)}
-             onRemove={() => field.onChange("")}
-             defaultValue={field.value}
-           />
-        )} />
-      </div>
-      <div className="grid gap-2">
-        <Label>Assign Team</Label>
-        <Controller name="teamId" control={control} render={({field, fieldState}) => (
-           <div>
-             <Select onValueChange={field.onChange} value={field.value}>
-               <SelectTrigger><SelectValue placeholder="Select team you lead" /></SelectTrigger>
-               <SelectContent>
-                 {teams.map((t: any) => (
-                   <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                 ))}
-               </SelectContent>
-             </Select>
-             {fieldState.error && <span className="text-xs text-destructive">{fieldState.error.message}</span>}
-           </div>
-        )} />
-      </div>
-      <div className="grid gap-2">
-        <Label>Tech Stack (Optional)</Label>
-        <Controller name="techStack" control={control} render={({field}) => (
-           <Input {...field} placeholder="React, Node.js, etc." />
-        )} />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="grid gap-2">
-          <Label>Start Date (Optional)</Label>
-          <Controller name="startDate" control={control} render={({field}) => (
-             <Input type="date" {...field} />
-          )} />
-        </div>
-        <div className="grid gap-2">
-          <Label>Target Deadline (Optional)</Label>
-          <Controller name="targetDeadline" control={control} render={({field}) => (
-             <Input type="date" {...field} />
-          )} />
-        </div>
-      </div>
-    </div>
-  );
+  // The ProjectDataForm component is now used instead of this function
 
   return (
     <div className="space-y-6">
@@ -321,17 +229,26 @@ const ProjectsPage = () => {
                     Create Academic Project
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-[500px]">
-                  <DialogHeader>
-                    <DialogTitle>Create Academic Project</DialogTitle>
-                    <DialogDescription>Link your academic project repository here.</DialogDescription>
+                <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 backdrop-blur-md border-primary/20 shadow-2xl">
+                  <DialogHeader className="p-6 pb-2">
+                    <DialogTitle className="text-2xl font-bold tracking-tight">Create Academic Project</DialogTitle>
+                    <DialogDescription className="text-muted-foreground/80">Link your academic project repository here.</DialogDescription>
                   </DialogHeader>
-                  <form onSubmit={handleAcademicSubmit(onSubmitAcademic)}>
-                    {renderProjectForm(academicControl, academicTeamsWithoutProject, true)}
-                    <DialogFooter>
-                      <Button type="submit" disabled={createProjectMutation.isPending}>Submit</Button>
-                    </DialogFooter>
-                  </form>
+                  <div className="flex-1 overflow-y-auto px-8 py-4 border-y border-muted/30 min-h-0 bg-background/30">
+                    <form id="academic-project-form" onSubmit={handleAcademicSubmit(onSubmitAcademic)}>
+                      <ProjectDataForm control={academicControl} teams={academicTeamsWithoutProject} />
+                    </form>
+                  </div>
+                  <DialogFooter className="p-6 pt-4 bg-muted/20">
+                    <Button 
+                      type="submit" 
+                      form="academic-project-form"
+                      disabled={createProjectMutation.isPending}
+                      className="w-full sm:w-auto px-8 h-11 font-bold"
+                    >
+                      {createProjectMutation.isPending ? "Creating..." : "Submit Project"}
+                    </Button>
+                  </DialogFooter>
                 </DialogContent>
               </Dialog>
             )}
@@ -355,17 +272,26 @@ const ProjectsPage = () => {
                   Create Hackathon Project
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[500px]">
-                <DialogHeader>
-                  <DialogTitle>Create Hackathon Project</DialogTitle>
-                  <DialogDescription>Link your temporary team's project here.</DialogDescription>
+              <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 backdrop-blur-md border-primary/20 shadow-2xl">
+                <DialogHeader className="p-6 pb-2">
+                  <DialogTitle className="text-2xl font-bold tracking-tight">Create Hackathon Project</DialogTitle>
+                  <DialogDescription className="text-muted-foreground/80">Link your temporary team's project here.</DialogDescription>
                 </DialogHeader>
-                <form onSubmit={handleTempSubmit(onSubmitTemp)}>
-                  {renderProjectForm(tempControl, tempTeamsLed, false)}
-                  <DialogFooter>
-                    <Button type="submit" disabled={createProjectMutation.isPending}>Submit</Button>
-                  </DialogFooter>
-                </form>
+                <div className="flex-1 overflow-y-auto px-8 py-4 border-y border-muted/30 min-h-0 bg-background/30">
+                  <form id="hackathon-project-form" onSubmit={handleTempSubmit(onSubmitTemp)}>
+                    <ProjectDataForm control={tempControl} teams={tempTeamsLed} />
+                  </form>
+                </div>
+                <DialogFooter className="p-6 pt-4 bg-muted/20">
+                  <Button 
+                    type="submit" 
+                    form="hackathon-project-form"
+                    disabled={createProjectMutation.isPending}
+                    className="w-full sm:w-auto px-8 h-11 font-bold"
+                  >
+                    {createProjectMutation.isPending ? "Creating..." : "Submit Project"}
+                  </Button>
+                </DialogFooter>
               </DialogContent>
             </Dialog>
           </div>
