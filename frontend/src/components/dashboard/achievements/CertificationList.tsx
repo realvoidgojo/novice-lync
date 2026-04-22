@@ -127,13 +127,6 @@ const CertificationList = ({ items, isAdminView = false }: CertificationListProp
                   )}
                 </div>
               )}
-              
-              <div className="flex items-center gap-2 mt-3">
-                <Badge variant="outline" className="gap-1 ml-auto">
-                  <Award className="h-3 w-3" />
-                  {(item as any).score || 0} points
-                </Badge>
-              </div>
             </CardContent>
             <CardFooter className="pt-2 flex justify-between">
               {/* Removed View Doc button as requested */}

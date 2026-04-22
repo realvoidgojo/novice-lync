@@ -77,6 +77,7 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
         issuer: values.issuer,
         date: values.issueDate,
         credentialId: values.credentialId,
+        domain: values.domain,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['achievements'] });

@@ -1,7 +1,22 @@
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 export const api = {
-  get: async <T = any>(url: string): Promise<T> => request<T>(url, { method: 'GET' }),
+  get: async <T = any>(url: string, config?: { params?: Record<string, any> }): Promise<T> => {
+    let finalUrl = url;
+    if (config?.params) {
+      const searchParams = new URLSearchParams();
+      Object.entries(config.params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== "") {
+          searchParams.append(key, String(value));
+        }
+      });
+      const queryString = searchParams.toString();
+      if (queryString) {
+        finalUrl += (finalUrl.includes("?") ? "&" : "?") + queryString;
+      }
+    }
+    return request<T>(finalUrl, { method: 'GET' });
+  },
   post: async <T = any>(url: string, body: any): Promise<T> => request<T>(url, { method: 'POST', body: JSON.stringify(body) }),
   patch: async <T = any>(url: string, body: any): Promise<T> => request<T>(url, { method: 'PATCH', body: JSON.stringify(body) }),
   put: async <T = any>(url: string, body: any): Promise<T> => request<T>(url, { method: 'PUT', body: JSON.stringify(body) }),

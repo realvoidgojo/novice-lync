@@ -6,39 +6,39 @@ export const sampleCertifications: CertificationType[] = [
     id: "cert-1",
     name: "Introduction to React",
     issuer: "Coursera",
-    issueDate: "2023-01-15",
+    date: "2023-01-15",
     domain: "Technology",
     description: "Comprehensive course covering React fundamentals, hooks, and state management",
     documentUrl: "/placeholder.svg",
-    points: 50,
     status: "approved",
     submittedAt: "2023-01-20",
-    reviewedAt: "2023-01-25"
+    reviewedAt: "2023-01-25",
+    type: 'certification'
   },
   {
     id: "cert-2",
     name: "Data Science Fundamentals",
     issuer: "DataCamp",
-    issueDate: "2023-03-10",
+    date: "2023-03-10",
     domain: "Science",
     description: "Foundations of data science including pandas, numpy, and basic machine learning",
     documentUrl: "/placeholder.svg",
-    points: 75,
     status: "approved",
     submittedAt: "2023-03-15",
-    reviewedAt: "2023-03-20"
+    reviewedAt: "2023-03-20",
+    type: 'certification'
   },
   {
     id: "cert-3",
     name: "UI/UX Design Principles",
     issuer: "Udemy",
-    issueDate: "2023-05-05",
+    date: "2023-05-05",
     domain: "Arts",
     description: "Design thinking, user research, wireframing, and prototyping",
     documentUrl: "/placeholder.svg",
-    points: 60,
     status: "pending",
-    submittedAt: "2023-05-10"
+    submittedAt: "2023-05-10",
+    type: 'certification'
   }
 ];
 
@@ -46,8 +46,8 @@ export const currentStudentData: Student = {
   id: "student-1",
   name: "Alex Johnson",
   email: "alex.johnson@example.edu",
-  totalPoints: 185,
   certifications: sampleCertifications,
+  achievements: [],
   profilePic: "/placeholder.svg",
   college: "Tech University",
   degree: "Computer Science",
@@ -61,49 +61,49 @@ export const sampleStudents: Student[] = [
     id: "student-2",
     name: "Jamie Smith",
     email: "jamie.smith@example.edu",
-    totalPoints: 230,
     certifications: [
       {
         id: "cert-4",
         name: "Advanced Web Development",
         issuer: "Udacity",
-        issueDate: "2023-02-20",
+        date: "2023-02-20",
         domain: "Technology",
         description: "Advanced concepts in web development including backend technologies",
         documentUrl: "/placeholder.svg",
-        points: 100,
         status: "approved",
         submittedAt: "2023-02-25",
-        reviewedAt: "2023-03-01"
+        reviewedAt: "2023-03-01",
+        type: 'certification'
       },
       {
         id: "cert-5",
         name: "Digital Marketing",
         issuer: "Google",
-        issueDate: "2023-04-15",
+        date: "2023-04-15",
         domain: "Business",
         description: "Digital marketing strategies, SEO, and analytics",
         documentUrl: "/placeholder.svg",
-        points: 70,
         status: "approved",
         submittedAt: "2023-04-20",
-        reviewedAt: "2023-04-25"
+        reviewedAt: "2023-04-25",
+        type: 'certification'
       },
       {
         id: "cert-6",
         name: "Cloud Computing",
         issuer: "AWS",
-        issueDate: "2023-06-10",
+        date: "2023-06-10",
         domain: "Technology",
         description: "AWS cloud services and architecture",
         documentUrl: "/placeholder.svg",
-        points: 80,
         status: "rejected",
         submittedAt: "2023-06-15",
         reviewedAt: "2023-06-20",
-        reviewNotes: "Certificate appears to be expired. Please provide updated certification."
+        reviewNotes: "Certificate appears to be expired. Please provide updated certification.",
+        type: 'certification'
       }
     ],
+    achievements: [],
     college: "Tech University",
     degree: "Information Systems",
     year: 4,

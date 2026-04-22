@@ -22,7 +22,6 @@ export type CertificationType = {
   domain: CertificationDomain;
   description?: string;
   documentUrl?: string; // Optional for now
-  points: number;
   status: CertificationStatus;
   submittedAt?: string;
   reviewedAt?: string;
@@ -38,7 +37,6 @@ export type AchievementType = {
   tags: string[];
   date: string;
   status: CertificationStatus;
-  score: number;
   type: 'achievement';
 };
 
@@ -46,7 +44,6 @@ export type Student = {
   id: string;
   name: string;
   email: string;
-  totalPoints: number;
   certifications: CertificationType[];
   achievements: AchievementType[]; // New field
   profilePic?: string;

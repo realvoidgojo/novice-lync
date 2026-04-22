@@ -16,17 +16,13 @@ export const getAchievements = async (req: any, res: Response) => {
     
     const response = {
       name: user.fullName || "User",
-      level: Math.floor(user.points / 500) + 1,
-      rank: "Rising Star",
-      totalPoints: user.points,
-      pointsToNextLevel: 500 - (user.points % 500),
       certifications: user.certifications.map(c => ({
         id: c.id,
         name: c.name,
         issuer: c.issuer,
         date: c.date.toISOString().split('T')[0],
         status: c.status.toLowerCase(),
-        score: c.points,
+        domain: c.domain,
         credentialId: c.credentialId,
         type: 'certification'
       })),
@@ -37,7 +33,6 @@ export const getAchievements = async (req: any, res: Response) => {
         tags: a.tags,
         date: a.createdAt.toISOString().split('T')[0],
         status: a.status.toLowerCase(),
-        score: a.points,
         type: 'achievement'
       }))
     };
@@ -52,7 +47,7 @@ export const getAchievements = async (req: any, res: Response) => {
 export const createCertification = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
-    const { name, issuer, date, credentialId } = req.body;
+    const { name, issuer, date, credentialId, domain } = req.body;
     
     const certification = await prisma.certification.create({
       data: {
@@ -60,16 +55,11 @@ export const createCertification = async (req: any, res: Response) => {
         issuer,
         date: new Date(date),
         credentialId,
+        domain: domain || 'Technology',
         userId,
         status: 'PENDING',
-        points: 10
+        points: 0
       }
-    });
-
-    // Update user points
-    await prisma.user.update({
-      where: { id: userId },
-      data: { points: { increment: 10 } }
     });
     
     res.status(201).json(certification);
@@ -91,16 +81,10 @@ export const createAchievement = async (req: any, res: Response) => {
         tags,
         userId,
         status: 'PENDING',
-        points: 50
+        points: 0
       }
     });
 
-    // Update user points
-    await prisma.user.update({
-      where: { id: userId },
-      data: { points: { increment: 50 } }
-    });
-    
     res.status(201).json(achievement);
   } catch (error) {
     console.error('Create Achievement Error:', error);
