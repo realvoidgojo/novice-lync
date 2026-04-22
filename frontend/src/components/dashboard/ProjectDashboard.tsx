@@ -459,51 +459,45 @@ const ProjectDashboard = () => {
                   </Dialog>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="flex items-center justify-between">
+                  <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <Github size={20} className="text-muted-foreground" />
+                      <Github size={18} className="text-muted-foreground" />
                       <span className="text-sm font-medium">Repository</span>
                     </div>
                     {projectRepository ? (
-                      <Button size="sm" variant="outline" className="h-8" asChild>
-                        <a href={projectRepository} target="_blank" rel="noreferrer">
-                          <Link2 size={14} className="mr-1" /> Open
-                        </a>
-                      </Button>
+                      <a href={projectRepository} target="_blank" rel="noreferrer" className="block text-xs text-primary hover:underline truncate pl-7">
+                        {projectRepository.replace('https://', '')}
+                      </a>
                     ) : (
-                      <span className="text-xs text-muted-foreground italic">Not set</span>
+                      <span className="text-xs text-muted-foreground italic pl-7">Not set</span>
                     )}
                   </div>
                   
-                  <div className="flex items-center justify-between">
+                  <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <Globe size={20} className="text-muted-foreground" />
+                      <Globe size={18} className="text-muted-foreground" />
                       <span className="text-sm font-medium">Website</span>
                     </div>
                     {project.website ? (
-                      <Button size="sm" variant="outline" className="h-8" asChild>
-                        <a href={project.website} target="_blank" rel="noreferrer">
-                          <Link2 size={14} className="mr-1" /> Open
-                        </a>
-                      </Button>
+                      <a href={project.website} target="_blank" rel="noreferrer" className="block text-xs text-primary hover:underline truncate pl-7">
+                        {project.website.replace('https://', '')}
+                      </a>
                     ) : (
-                      <span className="text-xs text-muted-foreground italic">Not set</span>
+                      <span className="text-xs text-muted-foreground italic pl-7">Not set</span>
                     )}
                   </div>
-                  
-                  <div className="flex items-center justify-between">
+
+                  <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <FileText size={20} className="text-muted-foreground" />
+                      <FileText size={18} className="text-muted-foreground" />
                       <span className="text-sm font-medium">Documentation</span>
                     </div>
                     {project.documentation ? (
-                      <Button size="sm" variant="outline" className="h-8" asChild>
-                        <a href={project.documentation} target="_blank" rel="noreferrer">
-                          <Link2 size={14} className="mr-1" /> Open
-                        </a>
-                      </Button>
+                      <a href={project.documentation} target="_blank" rel="noreferrer" className="block text-xs text-primary hover:underline truncate pl-7">
+                        View Documentation
+                      </a>
                     ) : (
-                      <span className="text-xs text-muted-foreground italic">Not set</span>
+                      <span className="text-xs text-muted-foreground italic pl-7">Not set</span>
                     )}
                   </div>
                 </CardContent>
