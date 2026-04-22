@@ -27,6 +27,7 @@ type Skill = { id: string; name: string };
 type Student = {
   id: string; name: string; avatar?: string; location: string;
   githubUsername?: string; primarySkill: string; skills: Skill[]; timeAgo: string;
+  isFriend?: boolean; isPending?: boolean;
 };
 type PendingRequest = Student & { type: "incoming" | "outgoing" };
 
@@ -327,9 +328,19 @@ const ConnectPage = () => {
         <TabsContent value="all" className="space-y-4 outline-none">
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
             {allUsers.map((student: any) => renderStudentCard(student, (
-              <Button size="icon" variant="outline" className="rounded-full hover:bg-primary hover:text-primary-foreground transition-colors" onClick={() => connectMutation.mutate(student.id)}>
-                <UserPlus className="h-4 w-4" />
-              </Button>
+              student.isFriend ? (
+                <Button size="icon" variant="ghost" className="rounded-full bg-green-500/10 text-green-600 cursor-default hover:bg-green-500/10">
+                  <UserCheck className="h-4 w-4" />
+                </Button>
+              ) : student.isPending ? (
+                <Button size="icon" variant="ghost" className="rounded-full bg-amber-500/10 text-amber-600 cursor-default hover:bg-amber-500/10">
+                  <Clock className="h-4 w-4" />
+                </Button>
+              ) : (
+                <Button size="icon" variant="outline" className="rounded-full hover:bg-primary hover:text-primary-foreground transition-colors" onClick={() => connectMutation.mutate(student.id)}>
+                  <UserPlus className="h-4 w-4" />
+                </Button>
+              )
             )))}
           </div>
           {hasNextAllUsers && (

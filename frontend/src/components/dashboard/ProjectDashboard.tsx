@@ -315,9 +315,6 @@ const ProjectDashboard = () => {
             <h1 className="text-3xl font-bold tracking-tight">{project.title}</h1>
             <p className="text-muted-foreground mt-1 max-w-3xl">{project.description}</p>
           </div>
-          <Badge variant="outline" className={`${getStatusColor(project.status)} text-white py-1 px-3`}>
-            {project.status}
-          </Badge>
         </div>
       </div>
       
@@ -413,103 +410,156 @@ const ProjectDashboard = () => {
         
         <TabsContent value="overview" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <Card className="lg:col-span-1 border-primary/20 shadow-sm">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-lg">Project Links</CardTitle>
-                <Dialog open={isEditLinksOpen} onOpenChange={setIsEditLinksOpen}>
-                  <DialogTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary">
-                      <Edit size={16} />
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="sm:max-w-[500px]">
-                    <DialogHeader>
-                      <DialogTitle>Edit Project Links</DialogTitle>
-                      <DialogDescription>Update your project's repository, website, and documentation.</DialogDescription>
-                    </DialogHeader>
-                    <div className="grid gap-4 py-4">
-                      <div className="grid gap-2">
-                        <Label>GitHub Repository</Label>
-                        <Input 
-                          value={editData.githubRepo} 
-                          onChange={(e) => setEditData({...editData, githubRepo: e.target.value})}
-                          placeholder="https://github.com/..."
-                        />
+            <div className="lg:col-span-1 space-y-6">
+              <Card className="border-primary/20 shadow-sm">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-lg">Project Links</CardTitle>
+                  <Dialog open={isEditLinksOpen} onOpenChange={setIsEditLinksOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary">
+                        <Edit size={16} />
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[500px]">
+                      <DialogHeader>
+                        <DialogTitle>Edit Project Links</DialogTitle>
+                        <DialogDescription>Update your project's repository, website, and documentation.</DialogDescription>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-4">
+                        <div className="grid gap-2">
+                          <Label>GitHub Repository</Label>
+                          <Input 
+                            value={editData.githubRepo} 
+                            onChange={(e) => setEditData({...editData, githubRepo: e.target.value})}
+                            placeholder="https://github.com/..."
+                          />
+                        </div>
+                        <div className="grid gap-2">
+                          <Label>Website URL</Label>
+                          <Input 
+                            value={editData.website} 
+                            onChange={(e) => setEditData({...editData, website: e.target.value})}
+                            placeholder="https://..."
+                          />
+                        </div>
+                        <div className="grid gap-2">
+                          <Label>Documentation (Upload)</Label>
+                          <FileUpload 
+                            onUploadComplete={(url) => setEditData({...editData, documentation: url})}
+                            onRemove={() => setEditData({...editData, documentation: ""})}
+                            defaultValue={editData.documentation}
+                          />
+                        </div>
                       </div>
-                      <div className="grid gap-2">
-                        <Label>Website URL</Label>
-                        <Input 
-                          value={editData.website} 
-                          onChange={(e) => setEditData({...editData, website: e.target.value})}
-                          placeholder="https://..."
-                        />
-                      </div>
-                      <div className="grid gap-2">
-                        <Label>Documentation (Upload)</Label>
-                        <FileUpload 
-                          onUploadComplete={(url) => setEditData({...editData, documentation: url})}
-                          onRemove={() => setEditData({...editData, documentation: ""})}
-                          defaultValue={editData.documentation}
-                        />
-                      </div>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsEditLinksOpen(false)}>Cancel</Button>
+                        <Button onClick={() => updateProjectMutation.mutate(editData)}>Save Changes</Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Github size={20} className="text-muted-foreground" />
+                      <span className="text-sm font-medium">Repository</span>
                     </div>
-                    <DialogFooter>
-                      <Button variant="outline" onClick={() => setIsEditLinksOpen(false)}>Cancel</Button>
-                      <Button onClick={() => updateProjectMutation.mutate(editData)}>Save Changes</Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Github size={20} className="text-muted-foreground" />
-                    <span className="text-sm font-medium">Repository</span>
+                    {projectRepository ? (
+                      <Button size="sm" variant="outline" className="h-8" asChild>
+                        <a href={projectRepository} target="_blank" rel="noreferrer">
+                          <Link2 size={14} className="mr-1" /> Open
+                        </a>
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground italic">Not set</span>
+                    )}
                   </div>
-                  {projectRepository ? (
-                    <Button size="sm" variant="outline" className="h-8" asChild>
-                      <a href={projectRepository} target="_blank" rel="noreferrer">
-                        <Link2 size={14} className="mr-1" /> Open
-                      </a>
-                    </Button>
-                  ) : (
-                    <span className="text-xs text-muted-foreground italic">Not set</span>
-                  )}
-                </div>
-                
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Globe size={20} className="text-muted-foreground" />
-                    <span className="text-sm font-medium">Website</span>
+                  
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Globe size={20} className="text-muted-foreground" />
+                      <span className="text-sm font-medium">Website</span>
+                    </div>
+                    {project.website ? (
+                      <Button size="sm" variant="outline" className="h-8" asChild>
+                        <a href={project.website} target="_blank" rel="noreferrer">
+                          <Link2 size={14} className="mr-1" /> Open
+                        </a>
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground italic">Not set</span>
+                    )}
                   </div>
-                  {project.website ? (
-                    <Button size="sm" variant="outline" className="h-8" asChild>
-                      <a href={project.website} target="_blank" rel="noreferrer">
-                        <Link2 size={14} className="mr-1" /> Open
-                      </a>
-                    </Button>
-                  ) : (
-                    <span className="text-xs text-muted-foreground italic">Not set</span>
-                  )}
-                </div>
-                
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <FileText size={20} className="text-muted-foreground" />
-                    <span className="text-sm font-medium">Documentation</span>
+                  
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <FileText size={20} className="text-muted-foreground" />
+                      <span className="text-sm font-medium">Documentation</span>
+                    </div>
+                    {project.documentation ? (
+                      <Button size="sm" variant="outline" className="h-8" asChild>
+                        <a href={project.documentation} target="_blank" rel="noreferrer">
+                          <Link2 size={14} className="mr-1" /> Open
+                        </a>
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground italic">Not set</span>
+                    )}
                   </div>
-                  {project.documentation ? (
-                    <Button size="sm" variant="outline" className="h-8" asChild>
-                      <a href={project.documentation} target="_blank" rel="noreferrer">
-                        <Link2 size={14} className="mr-1" /> Open
-                      </a>
-                    </Button>
-                  ) : (
-                    <span className="text-xs text-muted-foreground italic">Not set</span>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Tech Stack</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex flex-wrap gap-2">
+                    {techStack.length > 0 ? techStack.map((tech: string, index: number) => (
+                      <Badge key={index} className="px-3 py-1 text-sm bg-muted/50">
+                        {tech}
+                      </Badge>
+                    )) : (
+                      <div className="text-sm text-muted-foreground italic">No programming languages detected</div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Team Contribution</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart margin={{ left: 40, right: 40 }}>
+                        <Pie
+                          data={teamContribution}
+                          dataKey="contribution"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={45}
+                          outerRadius={65}
+                          label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
+                          labelLine={true}
+                        >
+                          {teamContribution.map((_: any, index: number) => (
+                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip 
+                          formatter={(value) => githubStats ? `${value} commits` : `${value}%`}
+                          contentStyle={{ backgroundColor: 'rgba(0,0,0,0.8)', border: 'none', borderRadius: '8px', color: '#fff' }}
+                        />
+                        <Legend iconSize={8} layout="horizontal" verticalAlign="bottom" wrapperStyle={{ fontSize: '10px', paddingTop: '20px' }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
             
             <Card className="lg:col-span-2">
               <CardHeader>
@@ -526,233 +576,172 @@ const ProjectDashboard = () => {
               </CardContent>
             </Card>
           </div>
-          
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Tech Stack</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap gap-2">
-                {techStack.length > 0 ? techStack.map((tech: string, index: number) => (
-                  <Badge key={index} className="px-3 py-1 text-sm bg-muted/50">
-                    {tech}
-                  </Badge>
-                )) : (
-                  <div className="text-sm text-muted-foreground italic">No programming languages detected</div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Team Contribution</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={teamContribution}
-                      dataKey="contribution"
-                      nameKey="name"
-                      cx="50%"
-                      cy="50%"
-                      outerRadius={120}
-                      label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
-                    >
-                      {teamContribution.map((_: any, index: number) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(value) => githubStats ? `${value} commits` : `${value}%`} />
-                    <Legend />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
         </TabsContent>
         
         <TabsContent value="milestones" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-lg">Project Milestones</CardTitle>
-                  <CardDescription>Track the progress of each milestone</CardDescription>
-                </div>
-                <CreateMilestoneDialog onMilestoneCreate={handleMilestoneCreate} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-6">
-                {project.milestones.map((milestone: any) => (
-                  <div key={milestone.id} className="border-b pb-5 last:pb-0 last:border-0">
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        {milestone.completed ? (
-                          <CheckCircle2 size={18} className="text-green-500" />
-                        ) : (
-                          <Clock size={18} className="text-amber-500" />
-                        )}
-                        <h3 className="font-medium">{milestone.name}</h3>
-                      </div>
-                      <Badge variant={milestone.completed ? "default" : "outline"}>
-                        {milestone.completed ? "Completed" : "In progress"}
-                      </Badge>
-                    </div>
-                    
-                    <div className="flex items-center justify-between text-sm text-muted-foreground mb-2">
-                      <div>Deadline: {formatDate(milestone.deadline)}</div>
-                      <div>{milestone.progress}% complete</div>
-                    </div>
-                    
-                    <Progress value={milestone.progress} className="h-2 mb-4" />
-                    
-                    {milestone.subMilestones && milestone.subMilestones.length > 0 && (
-                      <div className="pl-6 border-l-2 border-muted space-y-3 mt-4">
-                        {milestone.subMilestones.map((sm: any) => (
-                          <div key={sm.id} className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <Checkbox 
-                                id={`sm-${sm.id}`} 
-                                checked={sm.completed}
-                                onCheckedChange={(checked) => handleSubMilestoneToggle(milestone.id, sm.id, checked === true)}
-                              />
-                              <label htmlFor={`sm-${sm.id}`} className={`text-sm ${sm.completed ? 'opacity-50 line-through' : ''}`}>
-                                {sm.name}
-                              </label>
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {formatDate(sm.deadline)}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    
-                    {(!milestone.subMilestones || milestone.subMilestones.length === 0) && (
-                      <div className="flex items-center gap-2 mt-4 text-sm">
-                        <Checkbox 
-                          id={`m-${milestone.id}`} 
-                          checked={milestone.completed}
-                          onCheckedChange={(checked) => handleMilestoneToggle(milestone.id, checked === true)}
-                        />
-                        <label htmlFor={`m-${milestone.id}`}>Mark milestone as complete</label>
-                      </div>
-                    )}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Card className="lg:col-span-1">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-lg">Project Milestones</CardTitle>
+                    <CardDescription>Track the progress of each milestone</CardDescription>
                   </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Milestone Timeline</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={project.milestones.map((m: any) => ({
-                      name: m.name,
-                      progress: m.progress,
-                      deadline: new Date(m.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-                    }))}
-                    margin={{ top: 20, right: 30, left: 20, bottom: 60 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis 
-                      dataKey="name" 
-                      tick={{ fontSize: 12 }}
-                      interval={0}
-                      angle={-45}
-                      textAnchor="end"
-                    />
-                    <YAxis 
-                      label={{ value: 'Completion (%)', angle: -90, position: 'insideLeft' }}
-                      domain={[0, 100]}
-                    />
-                    <Tooltip
-                      formatter={(value) => [`${value}%`, 'Progress']}
-                      labelFormatter={(label, payload) => {
-                        if (payload && payload.length > 0) {
-                          return `${label} (Due: ${payload[0].payload.deadline})`;
-                        }
-                        return label;
-                      }}
-                    />
-                    <Bar dataKey="progress" fill="#0ea5e9" radius={[4, 4, 0, 0]} maxBarSize={60} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
+                  <CreateMilestoneDialog onMilestoneCreate={handleMilestoneCreate} />
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-6 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
+                  {project.milestones.map((milestone: any) => (
+                    <div key={milestone.id} className="border-b pb-5 last:pb-0 last:border-0">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          {milestone.completed ? (
+                            <CheckCircle2 size={16} className="text-green-500" />
+                          ) : (
+                            <Clock size={16} className="text-amber-500" />
+                          )}
+                          <h3 className="font-medium text-sm truncate">{milestone.name}</h3>
+                        </div>
+                        <Badge variant={milestone.completed ? "default" : "outline"} className="text-[10px] h-5">
+                          {milestone.completed ? "Done" : "Pending"}
+                        </Badge>
+                      </div>
+                      
+                      <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-1">
+                        <div>Due: {formatDate(milestone.deadline).split(',')[0]}</div>
+                        <div>{milestone.progress}%</div>
+                      </div>
+                      
+                      <Progress value={milestone.progress} className="h-1.5 mb-3" />
+                      
+                      {milestone.subMilestones && milestone.subMilestones.length > 0 && (
+                        <div className="pl-4 border-l border-muted space-y-2 mt-2">
+                          {milestone.subMilestones.map((sm: any) => (
+                            <div key={sm.id} className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <Checkbox 
+                                  id={`sm-${sm.id}`} 
+                                  checked={sm.completed}
+                                  onCheckedChange={(checked) => handleSubMilestoneToggle(milestone.id, sm.id, checked === true)}
+                                  className="h-3 w-3"
+                                />
+                                <label htmlFor={`sm-${sm.id}`} className={`text-xs ${sm.completed ? 'opacity-50 line-through' : ''}`}>
+                                  {sm.name}
+                                </label>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle className="text-lg">Milestone Timeline</CardTitle>
+                <CardDescription>Visual timeline of milestone completion</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="h-[400px] lg:h-[500px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={project.milestones.map((m: any) => ({
+                        name: m.name,
+                        progress: m.progress,
+                        deadline: new Date(m.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                      }))}
+                      margin={{ top: 20, right: 30, left: 20, bottom: 60 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                      <XAxis 
+                        dataKey="name" 
+                        tick={{ fontSize: 11 }}
+                        interval={0}
+                        angle={-45}
+                        textAnchor="end"
+                      />
+                      <YAxis 
+                        label={{ value: 'Progress (%)', angle: -90, position: 'insideLeft', fontSize: 12 }}
+                        domain={[0, 100]}
+                        tick={{ fontSize: 12 }}
+                      />
+                      <Tooltip
+                        formatter={(value) => [`${value}%`, 'Progress']}
+                        labelFormatter={(label, payload) => {
+                          if (payload && payload.length > 0) {
+                            return `${label} (Due: ${payload[0].payload.deadline})`;
+                          }
+                          return label;
+                        }}
+                      />
+                      <Bar dataKey="progress" fill="#0ea5e9" radius={[4, 4, 0, 0]} maxBarSize={50} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
         
         <TabsContent value="team" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Team Members</CardTitle>
-              <CardDescription>People working on this project</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-6">
-                {teamMembersList.map((member: any) => (
-                  <div key={member.id} className="flex items-start gap-4 pb-6 border-b last:border-0 last:pb-0">
-                    <Avatar className="h-12 w-12">
-                      <AvatarImage src={member.avatar} alt={member.name} />
-                      <AvatarFallback>{(member.name || "User").split(' ').map((n: string) => n[0]).join('').toUpperCase()}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1">
-                      <div className="font-medium text-lg">{member.name}</div>
-                      <div className="text-muted-foreground">{member.role}</div>
-                      <div className="flex items-center gap-1 mt-2">
-                        <Star size={14} className="text-amber-400" />
-                        <span className="text-sm">{member.contribution}% contribution {githubStats && '(based on total commits)'}</span>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Card className="lg:col-span-1">
+              <CardHeader>
+                <CardTitle className="text-lg">Team Members</CardTitle>
+                <CardDescription>People working on this project</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-6">
+                  {teamMembersList.map((member: any) => (
+                    <div key={member.id} className="flex items-start gap-4 pb-6 border-b last:border-0 last:pb-0">
+                      <Avatar className="h-10 w-10 shrink-0">
+                        <AvatarImage src={member.avatar} alt={member.name} />
+                        <AvatarFallback>{(member.name || "User").split(' ').map((n: string) => n[0]).join('').toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium text-base truncate">{member.name}</div>
+                        <div className="text-xs text-muted-foreground truncate">{member.role}</div>
+                        <div className="flex items-center gap-1 mt-1">
+                          <Star size={12} className="text-amber-400 shrink-0" />
+                          <span className="text-xs">{member.contribution}% contrib.</span>
+                        </div>
                       </div>
                     </div>
-                    {member.profileUrl ? (
-                      <Button variant="outline" size="sm" asChild>
-                        <a href={member.profileUrl} target="_blank" rel="noreferrer">View Profile</a>
-                      </Button>
-                    ) : (
-                      <Button variant="outline" size="sm">
-                        View Profile
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Code Contributions</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={codeContributionData}
-                    margin={{ top: 20, right: 30, left: 20, bottom: 30 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis />
-                    <Tooltip cursor={{fill: 'transparent'}} />
-                    <Legend />
-                    <Bar dataKey="additions" fill="#4ade80" name="Additions" />
-                    <Bar dataKey="deletions" fill="#f87171" name="Deletions" />
-                    <Bar dataKey="commits" fill="#60a5fa" name="Commits" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle className="text-lg">Code Contributions</CardTitle>
+                <CardDescription>Lines of code added and deleted by members</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="h-80">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={codeContributionData}
+                      margin={{ top: 20, right: 30, left: 20, bottom: 30 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="name" tick={{fontSize: 12}} />
+                      <YAxis tick={{fontSize: 12}} />
+                      <Tooltip cursor={{fill: 'rgba(255,255,255,0.05)'}} />
+                      <Legend />
+                      <Bar dataKey="additions" fill="#4ade80" name="Additions" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="deletions" fill="#f87171" name="Deletions" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="commits" fill="#60a5fa" name="Commits" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
         
         <TabsContent value="tasks" className="space-y-6">

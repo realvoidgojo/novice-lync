@@ -33,6 +33,7 @@ interface ProjectProgressChartProps {
     name: string;
     completed: number;
     remaining: number;
+    total: number;
   }[];
 }
 
@@ -61,18 +62,38 @@ export function ProjectProgressChart({ data = [] }: ProjectProgressChartProps) {
         <ChartContainer config={chartConfig} className="h-[240px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
-              data={data}
+              data={data.map(p => ({
+                ...p,
+                percentage: p.total > 0 ? (p.completed / p.total) * 100 : 0
+              }))}
               layout="vertical"
-              stackOffset="expand"
-              barSize={20}
+              barSize={10}
               margin={{ top: 10, right: 30, left: 40, bottom: 20 }}
             >
-              <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-              <XAxis type="number" tickFormatter={(value) => `${value * 100}%`} />
-              <YAxis type="category" dataKey="name" width={100} />
+              <CartesianGrid strokeDasharray="3 3" horizontal={false} strokeOpacity={0.1} />
+              <XAxis 
+                type="number" 
+                domain={[0, 100]} 
+                tickFormatter={(value) => `${value}%`}
+                fontSize={12}
+                tickLine={false}
+                axisLine={false}
+              />
+              <YAxis 
+                type="category" 
+                dataKey="name" 
+                width={80} 
+                fontSize={12}
+                tickLine={false}
+                axisLine={false}
+              />
               <ChartTooltip content={<ChartTooltipContent />} />
-              <Bar dataKey="completed" stackId="a" fill="var(--color-completed)" radius={[0, 4, 4, 0]} />
-              <Bar dataKey="remaining" stackId="a" fill="var(--color-remaining)" radius={[0, 4, 4, 0]} />
+              <Bar 
+                dataKey="percentage" 
+                fill="var(--color-completed)" 
+                radius={[5, 5, 5, 5]}
+                background={{ fill: 'var(--color-remaining)', fillOpacity: 0.1, radius: 5 }}
+              />
             </BarChart>
           </ResponsiveContainer>
         </ChartContainer>

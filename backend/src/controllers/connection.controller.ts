@@ -251,7 +251,15 @@ export const getAllUsers = async (req: any, res: Response) => {
       where: whereClause,
       take: take + 1, // Fetch one extra to know if there's a next page
       ...(cursor ? { cursor: { id: String(cursor) }, skip: 1 } : {}),
-      orderBy: { id: 'asc' }
+      orderBy: { id: 'asc' },
+      include: {
+        receivedRequests: {
+          where: { senderId: userId }
+        },
+        sentRequests: {
+          where: { receiverId: userId }
+        }
+      }
     });
     
     let nextCursor: string | undefined = undefined;
@@ -260,16 +268,25 @@ export const getAllUsers = async (req: any, res: Response) => {
       nextCursor = nextItem?.id;
     }
 
-    const data = users.map(user => ({
-      id: user.id,
-      name: user.fullName || "Unknown",
-      avatar: user.avatar,
-      location: user.department || "Unknown Location",
-      githubUsername: user.githubUsername,
-      primarySkill: user.primarySkill || "Student",
-      skills: user.secondarySkills?.map((s: string) => ({ id: s, name: s })) || [],
-      timeAgo: "Joined recently"
-    }));
+    const data = users.map(user => {
+      const requestSentByMe = user.receivedRequests[0];
+      const requestSentByThem = user.sentRequests[0];
+      const request = requestSentByMe || requestSentByThem;
+      
+      return {
+        id: user.id,
+        name: user.fullName || "Unknown",
+        avatar: user.avatar,
+        location: user.department || "Unknown Location",
+        githubUsername: user.githubUsername,
+        primarySkill: user.primarySkill || "Student",
+        skills: user.secondarySkills?.map((s: string) => ({ id: s, name: s })) || [],
+        timeAgo: "Joined recently",
+        connectionStatus: request ? request.status : null,
+        isFriend: request?.status === "ACCEPTED",
+        isPending: request?.status === "PENDING"
+      };
+    });
     
     res.json({
       data,
