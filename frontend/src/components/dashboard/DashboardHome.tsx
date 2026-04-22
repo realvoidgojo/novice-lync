@@ -47,13 +47,11 @@ const DashboardHome = () => {
           title="Connected Students" 
           value={stats?.connectedStudents?.toString() || "0"} 
           icon={Users}
-          trend={{ value: 12, isPositive: true }}
         />
         <StatCard 
           title="Active Projects" 
           value={stats?.activeProjects?.toString() || "0"} 
           icon={Briefcase}
-          trend={{ value: 5, isPositive: true }}
         />
         <StatCard 
           title="Pending Tasks" 
