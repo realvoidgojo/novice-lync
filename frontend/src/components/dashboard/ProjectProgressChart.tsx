@@ -45,7 +45,7 @@ export function ProjectProgressChart({ data = [] }: ProjectProgressChartProps) {
           <CardTitle className="text-lg">Project Progress</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex h-[240px] items-center justify-center text-muted-foreground border-2 border-dashed rounded-lg">
+          <div className="flex h-[200px] md:h-[280px] items-center justify-center text-muted-foreground border-2 border-dashed rounded-lg">
             No projects available to display progress.
           </div>
         </CardContent>
@@ -59,7 +59,7 @@ export function ProjectProgressChart({ data = [] }: ProjectProgressChartProps) {
         <CardTitle className="text-lg">Project Progress</CardTitle>
       </CardHeader>
       <CardContent>
-        <ChartContainer config={chartConfig} className="h-[240px] w-full">
+        <ChartContainer config={chartConfig} className="h-[200px] md:h-[280px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={data.map(p => ({

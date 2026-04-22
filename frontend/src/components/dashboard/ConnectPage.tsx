@@ -203,13 +203,13 @@ const ConnectPage = () => {
           {student.githubUsername ? (
             <Link to={`/@${student.githubUsername}`} className="inline-block">
               <Avatar className="h-14 w-14 border border-border/50 hover:ring-2 hover:ring-primary/50 transition-all cursor-pointer">
-                <AvatarImage src={student.avatar} alt={student.name} />
+                <AvatarImage src={student.avatar} alt={student.name} loading="lazy" width={56} height={56} />
                 <AvatarFallback>{student.name.substring(0, 2).toUpperCase()}</AvatarFallback>
               </Avatar>
             </Link>
           ) : (
             <Avatar className="h-14 w-14 border border-border/50">
-              <AvatarImage src={student.avatar} alt={student.name} />
+              <AvatarImage src={student.avatar} alt={student.name} loading="lazy" width={56} height={56} />
               <AvatarFallback>{student.name.substring(0, 2).toUpperCase()}</AvatarFallback>
             </Avatar>
           )}

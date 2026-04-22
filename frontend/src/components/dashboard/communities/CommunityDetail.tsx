@@ -64,10 +64,17 @@ const CommunityDetail = () => {
 
   return (
     <div className="space-y-6">
-      <div 
-        className="h-64 rounded-xl bg-cover bg-center relative overflow-hidden"
-        style={{ backgroundImage: `url(${community.banner})` }}
-      >
+      <div className="h-64 rounded-xl relative overflow-hidden group">
+        <img 
+          src={community.banner} 
+          alt={community.name}
+          loading="lazy"
+          className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+          width="1200"
+          height="400"
+          srcSet={`${community.banner}?w=400 400w, ${community.banner}?w=800 800w, ${community.banner}?w=1200 1200w`}
+          sizes="(max-width: 768px) 100vw, 1200px"
+        />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
         
         <div className="absolute bottom-0 left-0 p-6 w-full">
@@ -124,24 +131,26 @@ const CommunityDetail = () => {
           onValueChange={setActiveTab}
           className="w-full md:w-auto"
         >
-          <TabsList className="grid-cols-3 md:grid-cols-4 grid">
-            <TabsTrigger value="posts" className="flex items-center gap-2">
-              <MessageSquare size={16} />
-              <span>Posts</span>
-            </TabsTrigger>
-            <TabsTrigger value="trending" className="flex items-center gap-2">
-              <TrendingUp size={16} />
-              <span>Trending</span>
-            </TabsTrigger>
-            <TabsTrigger value="members" className="flex items-center gap-2">
-              <Users size={16} />
-              <span>Members</span>
-            </TabsTrigger>
-            <TabsTrigger value="about" className="flex items-center gap-2">
-              <Info size={16} />
-              <span>About</span>
-            </TabsTrigger>
-          </TabsList>
+          <div className="w-full overflow-x-auto no-scrollbar">
+            <TabsList className="inline-flex w-max min-w-full justify-start p-1">
+              <TabsTrigger value="posts" className="flex items-center gap-2 px-4">
+                <MessageSquare size={16} />
+                <span>Posts</span>
+              </TabsTrigger>
+              <TabsTrigger value="trending" className="flex items-center gap-2 px-4">
+                <TrendingUp size={16} />
+                <span>Trending</span>
+              </TabsTrigger>
+              <TabsTrigger value="members" className="flex items-center gap-2 px-4">
+                <Users size={16} />
+                <span>Members</span>
+              </TabsTrigger>
+              <TabsTrigger value="about" className="flex items-center gap-2 px-4">
+                <Info size={16} />
+                <span>About</span>
+              </TabsTrigger>
+            </TabsList>
+          </div>
         </Tabs>
         
         <Button onClick={() => setIsCreatingPost(true)} className="flex items-center gap-2 bg-gradient-to-r from-primary to-secondary hover:opacity-90">

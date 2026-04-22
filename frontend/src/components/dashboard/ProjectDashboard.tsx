@@ -415,24 +415,26 @@ const ProjectDashboard = () => {
       </div>
       
       <Tabs defaultValue="overview" className="mt-6">
-        <TabsList className="mb-4">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="milestones">Milestones</TabsTrigger>
-          <TabsTrigger value="team">Team</TabsTrigger>
-          <TabsTrigger value="tasks">Tasks (Kanban)</TabsTrigger>
-          <TabsTrigger value="github" className="flex items-center gap-1">
-            <Github size={14} />
-            <span>GitHub</span>
-          </TabsTrigger>
-          <TabsTrigger value="commits" className="flex items-center gap-1">
-            <GitCommit size={14} />
-            <span>Commits</span>
-          </TabsTrigger>
-          <TabsTrigger value="stats" className="flex items-center gap-1">
-            <BarChart2 size={14} />
-            <span>Stats</span>
-          </TabsTrigger>
-        </TabsList>
+        <div className="w-full overflow-x-auto no-scrollbar mb-4">
+          <TabsList className="inline-flex w-max min-w-full justify-start md:justify-center p-1">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="milestones">Milestones</TabsTrigger>
+            <TabsTrigger value="team">Team</TabsTrigger>
+            <TabsTrigger value="tasks">Tasks (Kanban)</TabsTrigger>
+            <TabsTrigger value="github" className="flex items-center gap-1">
+              <Github size={14} />
+              <span>GitHub</span>
+            </TabsTrigger>
+            <TabsTrigger value="commits" className="flex items-center gap-1">
+              <GitCommit size={14} />
+              <span>Commits</span>
+            </TabsTrigger>
+            <TabsTrigger value="stats" className="flex items-center gap-1">
+              <BarChart2 size={14} />
+              <span>Stats</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
         
         <TabsContent value="overview" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

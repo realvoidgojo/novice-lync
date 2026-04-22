@@ -31,10 +31,19 @@ const GithubHeatmapSkeleton = () => (
   </Card>
 );
 
+import { useTheme } from '@/contexts/ThemeContext';
+
 const GithubHeatmap = ({ username, className }: GithubHeatmapProps) => {
+  const { colorMode } = useTheme();
+  
   if (!username) {
     return null;
   }
+
+  // Determine the actual color scheme if system is selected
+  const actualColorScheme = colorMode === 'system' 
+    ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? 'dark' : 'light')
+    : colorMode;
 
   // Normalize username to remove leading '@' if present
   const normalizedUsername = username.startsWith('@') ? username.slice(1) : username;
@@ -59,8 +68,9 @@ const GithubHeatmap = ({ username, className }: GithubHeatmapProps) => {
           <div className="w-max mx-auto px-4">
             <GitHubCalendar 
               username={normalizedUsername} 
-              colorScheme="dark"
+              colorScheme={actualColorScheme as 'light' | 'dark'}
               theme={{
+                light: ['#ebedf0', '#9be9a8', '#40c463', '#30a14e', '#216e39'],
                 dark: ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353'],
               }}
               blockSize={14}

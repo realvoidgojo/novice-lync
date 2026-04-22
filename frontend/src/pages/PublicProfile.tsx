@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { 
   Github, Linkedin, Twitter, Globe, MapPin, Building2, 
   GraduationCap, Calendar, Users, FolderKanban, Shield, 
-  MessageSquare, Edit, ArrowLeft, TerminalSquare, Award
+  MessageSquare, Edit, ArrowLeft, TerminalSquare, Award, ChevronLeft
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -78,11 +78,11 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
       {/* Top Banner Area (Optional context for navigation) */}
       <div className="border-b bg-card py-4 px-4 md:px-8 flex items-center justify-between sticky top-0 z-10 shadow-sm">
          <div className="flex items-center gap-4">
-           {currentUser && (
-             <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="hidden md:flex gap-2">
-               <ArrowLeft className="w-4 h-4" /> Back
-             </Button>
-           )}
+            {currentUser && (
+              <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="flex gap-2 text-muted-foreground hover:text-foreground -ml-2">
+                <ChevronLeft className="w-5 h-5" /> Back
+              </Button>
+            )}
            <span className="font-mono font-semibold text-sm">
              novice lync/<span className="text-primary">@{profile.githubUsername}</span>
            </span>
