@@ -11,7 +11,9 @@ async function main() {
   await prisma.community.deleteMany();
   await prisma.connectionRequest.deleteMany();
   await prisma.certification.deleteMany();
+  await prisma.achievement.deleteMany();
   await prisma.message.deleteMany();
+  await prisma.event.deleteMany();
   await prisma.project.deleteMany();
   await prisma.teamMember.deleteMany();
   await prisma.team.deleteMany();
