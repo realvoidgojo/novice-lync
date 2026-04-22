@@ -14,12 +14,12 @@ import { useAuth } from "@/contexts/AuthContext";
 
 const AchievementsPage = () => {
   const [activeForm, setActiveForm] = useState<'none' | 'certification' | 'achievement'>('none');
-  const token = localStorage.getItem('token');
+  const { user } = useAuth();
 
   const { data: achievementData, isLoading } = useQuery({
     queryKey: ['achievements'],
     queryFn: async () => await api.get('/dashboard/achievements'),
-    enabled: !!token
+    enabled: !!user
   });
 
   const allItems = achievementData ? [

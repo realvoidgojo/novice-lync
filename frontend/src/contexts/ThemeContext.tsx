@@ -89,6 +89,13 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     document.documentElement.style.setProperty("--accent-color", theme.accentColor);
     
     // Set HSL variable values from the colors 
+    // Remove all existing theme-* classes
+    Array.from(document.documentElement.classList).forEach(className => {
+      if (className.startsWith('theme-')) {
+        document.documentElement.classList.remove(className);
+      }
+    });
+
     // For simplicity, this function handles the default theme differently
     if (themeId === "default") {
       document.documentElement.style.removeProperty("--primary");

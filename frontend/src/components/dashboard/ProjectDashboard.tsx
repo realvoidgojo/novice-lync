@@ -87,7 +87,7 @@ const ProjectDashboard = () => {
       : (projectData.team?.members?.map((m: any) => ({
           ...m.user,
           name: m.user?.fullName || m.user?.name || "User",
-          contribution: m.contribution || Math.floor(Math.random() * 30) + 10,
+          contribution: m.contribution || 0,
           role: m.role || "Developer"
         })) || []),
     activities: projectData.analytics?.activities || projectData.activities || [],

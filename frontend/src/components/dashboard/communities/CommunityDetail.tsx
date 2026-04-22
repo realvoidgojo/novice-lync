@@ -31,20 +31,17 @@ const CommunityDetail = () => {
   const [isJoined, setIsJoined] = useState(false);
   const navigate = useNavigate();
 
-  console.log("CommunityDetail rendered with communityId:", communityId);
+
 
   // Find the community from all possible sources
   const allCommunities = [...myCommunitiesData, ...exploreCommunities, ...featuredCommunities];
   const community = allCommunities.find(c => c.id === communityId);
   
-  console.log("Found community:", community);
+
 
   useEffect(() => {
     if (community) {
       setIsJoined(community.isJoined);
-    } else {
-      console.error("Community not found with ID:", communityId);
-      console.log("Available communities:", allCommunities.map(c => c.id));
     }
   }, [community, communityId]);
 

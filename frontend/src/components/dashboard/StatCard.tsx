@@ -7,6 +7,7 @@ type StatCardProps = {
   title: string;
   value: string | number;
   icon: LucideIcon;
+  subtitle?: string;
   trend?: {
     value: number;
     isPositive: boolean;
@@ -14,7 +15,7 @@ type StatCardProps = {
   className?: string;
 };
 
-const StatCard = ({ title, value, icon: Icon, trend, className }: StatCardProps) => {
+const StatCard = ({ title, value, icon: Icon, subtitle, trend, className }: StatCardProps) => {
   return (
     <Card className={cn("transition-all hover:shadow-md", className)}>
       <CardContent className="p-6">
@@ -22,6 +23,9 @@ const StatCard = ({ title, value, icon: Icon, trend, className }: StatCardProps)
           <div>
             <p className="text-sm font-medium text-muted-foreground">{title}</p>
             <h3 className="text-2xl font-bold mt-1">{value}</h3>
+            {subtitle && (
+              <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>
+            )}
             {trend && (
               <p className={cn(
                 "text-xs font-medium mt-1 flex items-center",
