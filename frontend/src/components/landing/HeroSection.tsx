@@ -14,10 +14,28 @@ import {
 
 const HeroSection = () => {
   const [isVisible, setIsVisible] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<string | null>(null);
+  const [isLoadingStatus, setIsLoadingStatus] = useState(false);
 
   useEffect(() => {
     setIsVisible(true);
   }, []);
+
+  const checkBackendStatus = async () => {
+    setIsLoadingStatus(true);
+    try {
+      const response = await fetch('https://novice-lync.onrender.com/');
+      if (response.ok) {
+        setBackendStatus('200 OK - Fetch Status Good');
+      } else {
+        setBackendStatus(`${response.status} - ${response.statusText}`);
+      }
+    } catch (error) {
+      setBackendStatus('Error: Could not connect to backend');
+    } finally {
+      setIsLoadingStatus(false);
+    }
+  };
 
   const floatingIcons = [
     { icon: <Users size={24} />, top: "10%", left: "10%", delay: "0s" },
@@ -81,6 +99,25 @@ const HeroSection = () => {
                 How It Works
               </Button>
             </Link>
+          </div>
+
+          <div
+            className={`${
+              isVisible ? "opacity-100 transform translate-y-0" : "opacity-0 transform translate-y-8"
+            } transition-all duration-1000 delay-400 ease-out mt-8 flex flex-col items-center space-y-4`}
+          >
+            <Button 
+              variant="secondary" 
+              onClick={checkBackendStatus}
+              disabled={isLoadingStatus}
+            >
+              {isLoadingStatus ? "Checking Server..." : "Check Backend Status"}
+            </Button>
+            {backendStatus && (
+              <div className={`px-4 py-2 rounded-md text-sm font-medium border border-border ${backendStatus.includes('200') ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                Backend Status: {backendStatus}
+              </div>
+            )}
           </div>
 
           <div
