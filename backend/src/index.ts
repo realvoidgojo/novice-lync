@@ -15,6 +15,7 @@ const allowedOrigins = [
   'http://localhost:8080',
   'http://localhost:8081',
   /\.vercel\.app$/, // Allow all Vercel deployments
+  /\.netlify\.app$/, // Allow all Netlify deployments
   'https://lync-spark-connect.vercel.app' // Optional: explicit production URL
 ];
 
@@ -67,6 +68,10 @@ io.on('connection', (socket) => {
 
 // Proxy for GitHub redirect URL (if configured without /api)
 app.get('/auth/github/callback', handleGithubCallback);
+
+app.get('/', (req, res) => {
+  res.status(200).json({ status: '200 OK', message: 'Backend is running smoothly' });
+});
 
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok', uptime: process.uptime() });
