@@ -594,6 +594,68 @@ const ProjectDashboard = () => {
         </div>
         
         <TabsContent value="overview" className="space-y-6">
+          <Card className="border-primary/10 bg-card/50 backdrop-blur-sm overflow-hidden">
+            <CardHeader className="pb-0">
+              <CardTitle className="text-lg font-bold">Project Progress</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <div className="h-40 -mt-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    layout="vertical"
+                    data={[{ name: project.name || project.title, progress: dynamicProgress }]}
+                    margin={{ top: 20, right: 60, left: 100, bottom: 20 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" horizontal={false} strokeOpacity={0.1} />
+                    <XAxis 
+                      type="number" 
+                      domain={[0, 100]} 
+                      axisLine={false}
+                      tickLine={false}
+                      ticks={[0, 25, 50, 75, 100]}
+                      tick={{ fill: '#4b5563', fontSize: 11 }}
+                      tickFormatter={(val) => `${val}%`}
+                    />
+                    <YAxis 
+                      dataKey="name" 
+                      type="category" 
+                      axisLine={false} 
+                      tickLine={false}
+                      width={100}
+                      tick={{ fill: '#9ca3af', fontSize: 13, fontWeight: 'bold' }}
+                    />
+                    <Tooltip 
+                      cursor={{fill: 'rgba(255,255,255,0.05)'}}
+                      content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                          return (
+                            <div className="bg-background/90 border border-border p-2 rounded-md shadow-xl backdrop-blur-md">
+                              <p className="text-sm font-bold text-primary">{payload[0].value}% Complete</p>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                    <Bar 
+                      dataKey="progress" 
+                      fill="url(#progressGradient)" 
+                      radius={[0, 10, 10, 0]} 
+                      barSize={16}
+                    >
+                      <defs>
+                        <linearGradient id="progressGradient" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0%" stopColor="#8b5cf6" />
+                          <stop offset="100%" stopColor="#06b6d4" />
+                        </linearGradient>
+                      </defs>
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-1 space-y-6">
               <Card className="border-primary/20 shadow-sm">
