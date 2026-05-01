@@ -87,29 +87,65 @@ const ProjectDashboard = () => {
   const { data: projectData, isLoading, error } = useQuery({
     queryKey: ['projectDetails', projectId],
     queryFn: async () => {
-      const data = await api.get(`/dashboard/projects/${projectId}`);
-      setEditData({
-        githubRepo: data.githubRepo || "",
-        website: data.website || "",
-        documentation: data.documentation || ""
-      });
-      
-      // Sync edit form
-      resetEditForm({
-        title: data.title || "",
-        name: data.name || "",
-        description: data.description || "",
-        githubRepo: data.githubRepo || "",
-        techStack: data.techStack || "",
-        startDate: data.startDate ? new Date(data.startDate).toISOString().split('T')[0] : "",
-        targetDeadline: data.targetDeadline ? new Date(data.targetDeadline).toISOString().split('T')[0] : "",
-        website: data.website || "",
-        documentation: data.documentation || ""
-      });
-      
-      return data;
+      return await api.get(`/dashboard/projects/${projectId}`);
     }
   });
+
+  const { control: projectLinksControl, handleSubmit: handleLinksSubmit, reset: resetLinksForm } = useForm({
+    resolver: zodResolver(projectLinksSchema),
+    defaultValues: {
+      githubRepo: "",
+      website: "",
+      documentation: ""
+    }
+  });
+
+  const { control: editProjectControl, handleSubmit: handleEditProjectSubmit, reset: resetEditForm } = useForm({
+    resolver: zodResolver(projectEditSchema),
+    defaultValues: {
+      title: "",
+      name: "",
+      description: "",
+      githubRepo: "",
+      techStack: "",
+      startDate: "",
+      targetDeadline: "",
+      website: "",
+      documentation: ""
+    }
+  });
+
+  useEffect(() => {
+    if (projectData) {
+      setEditData({
+        githubRepo: projectData.githubRepo || "",
+        website: projectData.website || "",
+        documentation: projectData.documentation || ""
+      });
+      
+      resetEditForm({
+        title: projectData.title || "",
+        name: projectData.name || "",
+        description: projectData.description || "",
+        githubRepo: projectData.githubRepo || "",
+        techStack: projectData.techStack || "",
+        startDate: projectData.startDate ? new Date(projectData.startDate).toISOString().split('T')[0] : "",
+        targetDeadline: projectData.targetDeadline ? new Date(projectData.targetDeadline).toISOString().split('T')[0] : "",
+        website: projectData.website || "",
+        documentation: projectData.documentation || ""
+      });
+    }
+  }, [projectData, resetEditForm]);
+
+  useEffect(() => {
+    if (projectData) {
+      resetLinksForm({
+        githubRepo: projectData.githubRepo || "",
+        website: projectData.website || "",
+        documentation: projectData.documentation || ""
+      });
+    }
+  }, [projectData, resetLinksForm]);
 
   const project = projectData ? { 
     ...projectData, 
@@ -185,40 +221,6 @@ const ProjectDashboard = () => {
       return api.get(`/github/commits?${params.toString()}`);
     },
     enabled: !!projectRepository && isGithubAppConnected,
-  });
-
-  const { control: projectLinksControl, handleSubmit: handleLinksSubmit, reset: resetLinksForm } = useForm({
-    resolver: zodResolver(projectLinksSchema),
-    defaultValues: {
-      githubRepo: "",
-      website: "",
-      documentation: ""
-    }
-  });
-
-  useEffect(() => {
-    if (projectData) {
-      resetLinksForm({
-        githubRepo: projectData.githubRepo || "",
-        website: projectData.website || "",
-        documentation: projectData.documentation || ""
-      });
-    }
-  }, [projectData, resetLinksForm]);
-
-  const { control: editProjectControl, handleSubmit: handleEditProjectSubmit, reset: resetEditForm } = useForm({
-    resolver: zodResolver(projectEditSchema),
-    defaultValues: {
-      title: "",
-      name: "",
-      description: "",
-      githubRepo: "",
-      techStack: "",
-      startDate: "",
-      targetDeadline: "",
-      website: "",
-      documentation: ""
-    }
   });
 
   const updateProjectMutation = useMutation({
@@ -470,7 +472,13 @@ const ProjectDashboard = () => {
                 </div>
                 <DialogFooter className="p-6 pt-4 bg-muted/20">
                   <Button 
-                    onClick={handleEditProjectSubmit(onUpdateProject)}
+                    onClick={handleEditProjectSubmit(
+                      onUpdateProject,
+                      (errors) => {
+                        console.error("Validation Errors:", errors);
+                        toast.error("Please fix the errors in the form before saving.");
+                      }
+                    )}
                     disabled={updateProjectMutation.isPending}
                   >
                     {updateProjectMutation.isPending ? "Saving..." : "Save Changes"}
