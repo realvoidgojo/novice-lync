@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Plus, Trophy, FileCheck, Award, XCircle } from "lucide-react";
+import { Plus, Trophy, FileCheck, Award, XCircle, Clock } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import CertificationList from "./CertificationList";
 import AddCertificationForm from "./AddCertificationForm";
@@ -17,15 +17,24 @@ const AchievementsPage = () => {
   const { user } = useAuth();
 
   const { data: achievementData, isLoading } = useQuery({
-    queryKey: ['achievements'],
-    queryFn: async () => await api.get('/dashboard/achievements'),
-    enabled: !!user
+    queryKey: ['achievements', 'v2'],
+    queryFn: async () => {
+      console.log('[Frontend] Fetching achievements...');
+      const data = await api.get('/dashboard/achievements');
+      console.log('[Frontend] Received data:', data);
+      // Normalize: ensure certifications and achievements are always arrays
+      const certifications = Array.isArray(data?.certifications) ? data.certifications : [];
+      const achievements = Array.isArray(data?.achievements) ? data.achievements : [];
+      return { name: data?.name ?? '', certifications, achievements };
+    },
+    enabled: !!user,
+    staleTime: 0,
   });
 
-  const allItems = achievementData ? [
-    ...achievementData.certifications,
-    ...achievementData.achievements
-  ] : [];
+  const allItems = [
+    ...(achievementData?.certifications ?? []),
+    ...(achievementData?.achievements ?? []),
+  ];
 
   return (
     <div className="space-y-6">
@@ -99,8 +108,14 @@ const AchievementsPage = () => {
                     <FileCheck className="h-4 w-4" />
                     Approved
                   </TabsTrigger>
-                  <TabsTrigger value="pending">Pending</TabsTrigger>
-                  <TabsTrigger value="rejected">Rejected</TabsTrigger>
+                  <TabsTrigger value="pending" className="gap-2">
+                    <Clock className="h-4 w-4" />
+                    Pending
+                  </TabsTrigger>
+                  <TabsTrigger value="rejected" className="gap-2">
+                    <XCircle className="h-4 w-4" />
+                    Rejected
+                  </TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="all" className="mt-6">
@@ -110,7 +125,7 @@ const AchievementsPage = () => {
                 <TabsContent value="approved" className="mt-6">
                   <CertificationList 
                     items={allItems.filter(
-                      (item: any) => item.status === "approved"
+                      (item: any) => item.status?.toLowerCase() === "approved"
                     )} 
                   />
                 </TabsContent>
@@ -118,7 +133,7 @@ const AchievementsPage = () => {
                 <TabsContent value="pending" className="mt-6">
                   <CertificationList 
                     items={allItems.filter(
-                      (item: any) => item.status === "pending"
+                      (item: any) => item.status?.toLowerCase() === "pending"
                     )} 
                   />
                 </TabsContent>
@@ -126,7 +141,7 @@ const AchievementsPage = () => {
                 <TabsContent value="rejected" className="mt-6">
                   <CertificationList 
                     items={allItems.filter(
-                      (item: any) => item.status === "rejected"
+                      (item: any) => item.status?.toLowerCase() === "rejected"
                     )} 
                   />
                 </TabsContent>

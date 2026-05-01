@@ -40,9 +40,10 @@ interface EventCardProps {
   event: Event;
   currentUserId?: string;
   onDelete: (id: string) => void;
+  onJoin?: (id: string) => void;
 }
 
-export function EventCard({ event, currentUserId, onDelete }: EventCardProps) {
+export function EventCard({ event, currentUserId, onDelete, onJoin }: EventCardProps) {
   const isCreator = currentUserId === event.creatorId;
 
   const handleCardClick = () => {
@@ -159,9 +160,23 @@ export function EventCard({ event, currentUserId, onDelete }: EventCardProps) {
       </div>
 
       {/* Venue Row */}
-      <div className="px-5 pb-5 mt-auto flex items-start gap-2.5 text-muted-foreground">
-        <MapPin className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-        <span className="text-sm leading-relaxed font-medium line-clamp-1">{event.venue}</span>
+      <div className="px-5 pb-5 mt-auto flex flex-col gap-4">
+        <div className="flex items-start gap-2.5 text-muted-foreground">
+          <MapPin className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+          <span className="text-sm leading-relaxed font-medium line-clamp-1">{event.venue}</span>
+        </div>
+        {onJoin && (
+          <Button 
+            variant="default"
+            className="w-full font-semibold"
+            onClick={(e) => {
+              e.stopPropagation();
+              onJoin(event.id);
+            }}
+          >
+            Join Event
+          </Button>
+        )}
       </div>
     </Card>
   );

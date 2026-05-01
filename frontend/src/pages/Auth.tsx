@@ -1,19 +1,25 @@
 import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import AuthForm from "@/components/auth/AuthForm";
 import { GraduationCap } from "lucide-react";
 
 const Auth = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   
   // Check if already logged in
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    
-    if (token) {
-      navigate("/dashboard");
+    if (user) {
+      if (user.role === 'MENTOR') {
+        navigate("/mentor/dashboard");
+      } else if (user.role === 'INSTITUTION') {
+        navigate("/admin");
+      } else {
+        navigate("/dashboard");
+      }
     }
-  }, [navigate]);
+  }, [user, navigate]);
 
   return (
     <div className="min-h-screen flex flex-col">

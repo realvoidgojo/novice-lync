@@ -64,6 +64,8 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
   const form = useForm<CertificationFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      name: "",
+      issuer: "",
       domain: "Technology",
       description: "",
       credentialId: "",
@@ -80,7 +82,7 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
         domain: values.domain,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['achievements'] });
+      queryClient.invalidateQueries({ queryKey: ['achievements', 'v2'] });
       toast.success("Certificate submitted for review!");
       onCancel();
     },

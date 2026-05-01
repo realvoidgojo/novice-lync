@@ -53,7 +53,7 @@ const eventFormSchema = z.object({
   websiteUrl: z.string().url({ message: "Please enter a valid URL." }),
 });
 
-export function CreateEventDialog() {
+export function CreateEventDialog({ onSuccess }: { onSuccess?: () => void }) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
 
@@ -77,6 +77,7 @@ export function CreateEventDialog() {
       toast.success("Event created successfully!");
       setOpen(false);
       form.reset();
+      onSuccess?.();
     },
     onError: (error: any) => {
       const message = error.response?.data?.error || error.message || "Failed to create event";

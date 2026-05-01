@@ -39,11 +39,15 @@ model User {
   receivedRequests     ConnectionRequest[] @relation("ReceivedRequests")
   sentRequests         ConnectionRequest[] @relation("SentRequests")
   createdEvents        Event[]             @relation("CreatedEvents")
+  attendedEvents       EventAttendee[]     @relation("AttendedEvents")
   receivedMessages     Message[]           @relation("ReceivedMessages")
   sentMessages         Message[]           @relation("SentMessages")
   teamsAsLead          Team[]              @relation("TeamLead")
   teamsAsMentor        Team[]              @relation("TeamMentor")
   teams                TeamMember[]
+  mentorReviews        MentorReview[]      @relation("MentorReviews")
+  isVerified           Boolean             @default(false)
+  expertise            String[]            @default([])
 }
 
 model Team {
@@ -55,8 +59,10 @@ model Team {
   type      TeamType
   projects  Project?
   lead      User         @relation("TeamLead", fields: [leadId], references: [id])
-  mentor    User?        @relation("TeamMentor", fields: [mentorId], references: [id])
-  members   TeamMember[]
+  mentor                User?        @relation("TeamMentor", fields: [mentorId], references: [id])
+  members               TeamMember[]
+  mentorReviews         MentorReview[] @relation("TeamReviews")
+  weeklyLogs            WeeklyLog[]
 }
 
 model TeamMember {
@@ -106,7 +112,19 @@ model Event {
   price      Int?
   venue      String
   websiteUrl String
-  creator    User     @relation("CreatedEvents", fields: [creatorId], references: [id], onDelete: Cascade)
+  creator    User            @relation("CreatedEvents", fields: [creatorId], references: [id], onDelete: Cascade)
+  attendees  EventAttendee[]
+}
+
+model EventAttendee {
+  id        String   @id @default(uuid())
+  userId    String
+  eventId   String
+  user      User     @relation("AttendedEvents", fields: [userId], references: [id], onDelete: Cascade)
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, eventId])
 }
 
 model ConnectionRequest {
@@ -178,6 +196,31 @@ model Message {
   sender     User     @relation("SentMessages", fields: [senderId], references: [id])
 }
 
+model MentorReview {
+  id        String   @id @default(uuid())
+  mentorId  String
+  teamId    String
+  content   String
+  rating    Int?
+  createdAt DateTime @default(now())
+  mentor    User     @relation("MentorReviews", fields: [mentorId], references: [id])
+  team      Team     @relation("TeamReviews", fields: [teamId], references: [id])
+}
+
+model WeeklyLog {
+  id        String   @id @default(uuid())
+  teamId    String
+  weekStart DateTime
+  summary   String?
+  commits   Json?    // Commits grouped by member
+  notes     String?  // Mentor notes
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, weekStart])
+}
+
 enum Role {
   STUDENT
   MENTOR
@@ -224,4 +267,12 @@ enum CertStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+model Domain {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  category    String   @default("Skill") // "Skill", "Domain", "Tag"
+  createdAt   DateTime @default(now())
 }

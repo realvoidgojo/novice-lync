@@ -1,0 +1,42 @@
+import { lazy, Suspense } from "react";
+import { Routes, Route, Navigate } from "react-router-dom";
+import DashboardLayout from "@/components/dashboard/DashboardLayout";
+import { useAuth } from "@/contexts/AuthContext";
+
+const MentorDashboard = lazy(() => import("@/components/mentor/MentorDashboard"));
+const TeamReview = lazy(() => import("@/components/mentor/TeamReview"));
+const MentorProfile = lazy(() => import("@/components/mentor/MentorProfile"));
+const MentorAnalytics = lazy(() => import("@/components/mentor/MentorAnalytics"));
+
+
+const PageLoader = () => (
+  <div className="flex items-center justify-center h-[60vh]">
+    <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-primary"></div>
+  </div>
+);
+
+const Mentor = () => {
+  const { user } = useAuth();
+
+  // Basic RBAC
+  if (user && user.role !== 'MENTOR' && user.role !== 'ADMIN') {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return (
+    <DashboardLayout>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/" element={<Navigate to="/mentor/dashboard" replace />} />
+          <Route path="/dashboard" element={<MentorDashboard />} />
+          <Route path="/team/:teamId" element={<TeamReview />} />
+          <Route path="/profile" element={<MentorProfile />} />
+          <Route path="/analytics" element={<MentorAnalytics />} />
+
+        </Routes>
+      </Suspense>
+    </DashboardLayout>
+  );
+};
+
+export default Mentor;

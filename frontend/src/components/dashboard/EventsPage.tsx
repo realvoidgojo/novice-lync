@@ -47,7 +47,17 @@ const EventsPage = () => {
       toast.success("Event deleted successfully!");
     },
     onError: (error: any) => {
-      toast.error(error.message || "Failed to delete event");
+      toast.error(error.response?.data?.error || "Failed to delete event");
+    }
+  });
+
+  const joinMutation = useMutation({
+    mutationFn: (id: string) => api.post(`/events/${id}/join`),
+    onSuccess: () => {
+      toast.success("Joined event successfully!");
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Failed to join event");
     }
   });
 
@@ -147,6 +157,7 @@ const EventsPage = () => {
                     event={event} 
                     currentUserId={user?.id}
                     onDelete={(id) => deleteMutation.mutate(id)}
+                    onJoin={(id) => joinMutation.mutate(id)}
                   />
                 ))}
               </div>

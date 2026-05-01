@@ -19,7 +19,9 @@ import {
   GraduationCap,
   FileCheck,
   BarChart3,
-  Shield
+  Shield,
+  Calendar,
+  Globe
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -38,18 +40,8 @@ const AdminSidebar = () => {
   const navItems = [
     { 
       icon: LayoutDashboard, 
-      path: "/admin", 
+      path: "/admin/dashboard", 
       tooltip: "Dashboard" 
-    },
-    { 
-      icon: Users, 
-      path: "/admin/students", 
-      tooltip: "Students" 
-    },
-    { 
-      icon: FileCheck, 
-      path: "/admin/approvals", 
-      tooltip: "Approvals" 
     },
     { 
       icon: Award, 
@@ -57,14 +49,19 @@ const AdminSidebar = () => {
       tooltip: "Certifications" 
     },
     { 
+      icon: Globe, 
+      path: "/admin/communities", 
+      tooltip: "Communities" 
+    },
+    { 
+      icon: Calendar, 
+      path: "/admin/events", 
+      tooltip: "Events" 
+    },
+    { 
       icon: BarChart3, 
       path: "/admin/analytics", 
       tooltip: "Analytics" 
-    },
-    { 
-      icon: Settings, 
-      path: "/admin/settings", 
-      tooltip: "Settings" 
     },
   ];
 

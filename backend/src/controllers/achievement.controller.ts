@@ -4,42 +4,57 @@ import { prisma } from '../lib/prisma.js';
 export const getAchievements = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
-    const user = await prisma.user.findUnique({
+    console.log(`[Backend DEBUG] Fetching achievements for userId: "${userId}"`);
+    
+    const user = await prisma.user.findUnique({ 
       where: { id: userId },
-      include: { 
-        certifications: true,
-        achievements: true
-      }
+      select: { id: true, fullName: true, githubUsername: true, email: true } 
     });
+
+    if (!user) {
+      console.error(`[Backend DEBUG] CRITICAL: User with id "${userId}" NOT FOUND in database!`);
+      return res.status(404).json({ error: 'User not found' });
+    }
     
-    if (!user) return res.status(404).json({ error: 'User not found' });
+    console.log(`[Backend DEBUG] User found: Name="${user.fullName}", Email="${user.email}", GitHub="${user.githubUsername}"`);
     
+    const [certifications, achievements] = await Promise.all([
+      prisma.certification.findMany({ where: { userId: user.id }, orderBy: { date: 'desc' } }),
+      prisma.achievement.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' } })
+    ]);
+    
+    console.log(`[Backend DEBUG] Query complete. Found ${certifications.length} certifications and ${achievements.length} achievements for userId "${user.id}"`);
+    
+    if (certifications.length > 0) {
+      console.log(`[Backend DEBUG] Sample Cert Name: "${certifications[0].name}", Status: "${certifications[0].status}"`);
+    }
+
     const response = {
       name: user.fullName || "User",
-      certifications: user.certifications.map(c => ({
+      certifications: certifications.map(c => ({
         id: c.id,
         name: c.name,
         issuer: c.issuer,
-        date: c.date.toISOString().split('T')[0],
-        status: c.status.toLowerCase(),
+        date: c.date ? c.date.toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+        status: (c.status || 'PENDING').toLowerCase(),
         domain: c.domain,
         credentialId: c.credentialId,
         type: 'certification'
       })),
-      achievements: user.achievements.map(a => ({
+      achievements: achievements.map(a => ({
         id: a.id,
         eventName: a.eventName,
         organizationName: a.organizationName,
         tags: a.tags,
-        date: a.createdAt.toISOString().split('T')[0],
-        status: a.status.toLowerCase(),
+        date: a.createdAt ? a.createdAt.toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+        status: (a.status || 'PENDING').toLowerCase(),
         type: 'achievement'
       }))
     };
     
     res.json(response);
   } catch (error) {
-    console.error('Get Achievement Error:', error);
+    console.error('[Backend DEBUG] Get Achievement Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };

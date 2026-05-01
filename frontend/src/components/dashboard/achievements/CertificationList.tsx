@@ -52,7 +52,8 @@ const CertificationList = ({ items, isAdminView = false }: CertificationListProp
   };
 
   const getStatusBadge = (status: string) => {
-    switch (status) {
+    const s = status?.toLowerCase();
+    switch (s) {
       case "approved":
         return (
           <Badge className="bg-green-500 hover:bg-green-600">

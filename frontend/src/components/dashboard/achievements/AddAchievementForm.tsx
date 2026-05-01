@@ -57,7 +57,7 @@ const AddAchievementForm = ({ onCancel }: AddAchievementFormProps) => {
     mutationFn: (values: AchievementFormValues) => 
       api.post('/dashboard/achievements/competitive', values),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['achievements'] });
+      queryClient.invalidateQueries({ queryKey: ['achievements', 'v2'] });
       toast.success("Achievement submitted successfully!");
       onCancel();
     },

@@ -100,3 +100,45 @@ export const deleteEvent = async (req: any, res: Response): Promise<void> => {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
+
+export const joinEvent = async (req: any, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const userId = req.user.id;
+
+    const event = await prisma.event.findUnique({
+      where: { id }
+    });
+
+    if (!event) {
+      res.status(404).json({ error: 'Event not found' });
+      return;
+    }
+
+    const existingAttendee = await prisma.eventAttendee.findUnique({
+      where: {
+        userId_eventId: {
+          userId,
+          eventId: id
+        }
+      }
+    });
+
+    if (existingAttendee) {
+      res.status(400).json({ error: 'You have already joined this event' });
+      return;
+    }
+
+    const attendee = await prisma.eventAttendee.create({
+      data: {
+        userId,
+        eventId: id
+      }
+    });
+
+    res.status(201).json(attendee);
+  } catch (error) {
+    console.error('Join Event Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};

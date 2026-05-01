@@ -1,0 +1,364 @@
+import { useState, useEffect } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { api } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+import { 
+  Github, 
+  ExternalLink, 
+  MessageSquare, 
+  Star, 
+  ArrowLeft, 
+  LayoutDashboard, 
+  CalendarClock, 
+  Users, 
+  CheckCircle2, 
+  Activity,
+  Code2,
+  GitCommit,
+  TrendingUp,
+  AlertCircle
+} from "lucide-react";
+import { 
+  PieChart, 
+  Pie, 
+  Cell, 
+  ResponsiveContainer, 
+  Tooltip as RechartsTooltip,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid
+} from "recharts";
+import { format } from "date-fns";
+
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
+
+const TeamReview = () => {
+  const { teamId } = useParams();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  
+  const [overview, setOverview] = useState<any>(null);
+  const [weeklyLogs, setWeeklyLogs] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState("overview");
+
+  useEffect(() => {
+    const fetchData = async () => {
+      setIsLoading(true);
+      try {
+        const [overviewRes, logsRes] = await Promise.all([
+          api.get(`/mentor/team/${teamId}/overview`),
+          api.get(`/mentor/team/${teamId}/weekly-logs`)
+        ]);
+        setOverview(overviewRes);
+        setWeeklyLogs(logsRes);
+      } catch (error: any) {
+        console.error("Error fetching team data:", error);
+        toast({
+          title: "Error fetching data",
+          description: error.message,
+          variant: "destructive"
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchData();
+  }, [teamId]);
+
+  const handleSaveNote = async (logId: string, notes: string) => {
+    try {
+      await api.patch(`/mentor/weekly-logs/${logId}/notes`, { notes });
+      toast({ title: "Note saved successfully" });
+      // Update local state
+      setWeeklyLogs(prev => prev.map(l => l.id === logId ? { ...l, notes } : l));
+    } catch (error: any) {
+      toast({
+        title: "Error saving note",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  };
+
+  if (isLoading) return (
+    <div className="flex items-center justify-center h-[60vh]">
+      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+    </div>
+  );
+
+  if (!overview) return <div>Team project data not found.</div>;
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6 pb-20">
+      <div className="flex items-center justify-between">
+        <Button variant="ghost" onClick={() => navigate(-1)}>
+          <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
+        </Button>
+        <div className="flex gap-2">
+          {overview.insights?.commitsUrl && (
+            <Button variant="outline" size="sm" asChild>
+              <a href={overview.insights.commitsUrl} target="_blank" rel="noopener noreferrer">
+                <Github className="mr-2 h-4 w-4" /> Repo Activity
+              </a>
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* Team Header Card */}
+        <Card className="md:col-span-3 bg-gradient-to-br from-primary/5 to-background border-primary/10">
+          <CardHeader>
+            <div className="flex justify-between items-start">
+              <div>
+                <CardTitle className="text-3xl font-bold">{String(overview.insights?.repoMetadata?.description || "Project Review")}</CardTitle>
+                <CardDescription className="text-lg mt-1">Reviewing work for Team {teamId?.split('-')[0]}</CardDescription>
+              </div>
+              <Badge variant="secondary" className="px-3 py-1">
+                Score: {overview.insights?.integrityScore}%
+              </Badge>
+            </div>
+          </CardHeader>
+        </Card>
+
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="md:col-span-3">
+          <TabsList className="grid w-full grid-cols-2 max-w-[400px]">
+            <TabsTrigger value="overview" className="flex items-center gap-2">
+              <LayoutDashboard className="h-4 w-4" /> Project Overview
+            </TabsTrigger>
+            <TabsTrigger value="weekly" className="flex items-center gap-2">
+              <CalendarClock className="h-4 w-4" /> Weekly Logs
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="overview" className="space-y-6 mt-6">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <Card>
+                <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0">
+                  <CardTitle className="text-sm font-medium">Total Commits</CardTitle>
+                  <GitCommit className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold">{overview.insights?.totalCommits}</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0">
+                  <CardTitle className="text-sm font-medium">Languages</CardTitle>
+                  <Code2 className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold">{Object.keys(overview.insights?.languages || {}).length}</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0">
+                  <CardTitle className="text-sm font-medium">Contributors</CardTitle>
+                  <Users className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold">{overview.members?.length ?? 0}</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0">
+                  <CardTitle className="text-sm font-medium">Integrity</CardTitle>
+                  <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold text-green-500">{overview.insights?.integrityScore}%</div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Contribution Pie Chart */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Individual Contributions</CardTitle>
+                  <CardDescription>Percentage of total commits per member</CardDescription>
+                </CardHeader>
+                <CardContent className="h-[300px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={overview.contributions || []}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={60}
+                        outerRadius={80}
+                        paddingAngle={5}
+                        dataKey="commits"
+                        nameKey="name"
+                      >
+                        {(overview.contributions || []).map((entry: any, index: number) => (
+                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <RechartsTooltip />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="flex flex-wrap justify-center gap-4 mt-2">
+                    {(overview.contributions || []).map((c: any, i: number) => (
+                      <div key={c.name} className="flex items-center gap-1">
+                        <div className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                        <span className="text-xs">{c.name} ({c.percentage}%)</span>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Members Status */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Member Activity</CardTitle>
+                  <CardDescription>Active vs Inactive members this period</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {(overview.members || []).map((member: any) => (
+                    <div key={member.username} className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-2 h-2 rounded-full ${member.isActive ? "bg-green-500" : "bg-red-400"}`} />
+                        <span className="font-medium">{member.name}</span>
+                        <span className="text-xs text-muted-foreground">@{member.username}</span>
+                      </div>
+                      <Badge variant={member.isActive ? "outline" : "destructive"}>
+                        {member.isActive ? "Active" : "Inactive"}
+                      </Badge>
+                    </div>
+                  ))}
+                  
+                  <Separator className="my-4" />
+                  
+                  <div>
+                    <h4 className="text-sm font-semibold mb-3">Project Milestones</h4>
+                    <div className="space-y-3">
+                      {overview.milestones?.length > 0 ? overview.milestones.map((m: any, i: number) => (
+                        <div key={i} className="flex items-center gap-2 text-sm">
+                          <CheckCircle2 className="h-4 w-4 text-primary" />
+                          <span>{m.name || m.title || "Milestone"}</span>
+                        </div>
+                      )) : (
+                        <p className="text-xs text-muted-foreground italic">No specific milestones flagged yet.</p>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="weekly" className="space-y-6 mt-6">
+            <div className="grid grid-cols-1 gap-6">
+              {weeklyLogs.map((log, index) => {
+                const totalCommits = Object.values(log.commits || {}).reduce((a: any, b: any) => a + b, 0) as number;
+                const isLowActivity = totalCommits < 2 && index < 2; // Flag if very low activity in recent weeks
+                
+                return (
+                  <Card key={log.id} className={`${isLowActivity ? "border-red-200 bg-red-50/10" : ""}`}>
+                    <CardHeader className="pb-3">
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-2">
+                          <CardTitle className="text-lg">
+                            Week of {format(new Date(log.weekStart), 'MMM dd, yyyy')}
+                          </CardTitle>
+                          {isLowActivity && (
+                            <Badge variant="destructive" className="flex items-center gap-1">
+                              <AlertCircle className="h-3 w-3" /> Low Activity
+                            </Badge>
+                          )}
+                        </div>
+                        <Badge variant="outline">{totalCommits} Commits</Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="bg-muted/50 p-4 rounded-lg border border-dashed border-primary/20">
+                        <h4 className="text-sm font-bold flex items-center gap-2 mb-2">
+                          <Activity className="h-4 w-4 text-primary" /> AI Summary
+                        </h4>
+                        <p className="text-sm text-foreground leading-relaxed">
+                          {log.summary}
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Commit Breakdown</h4>
+                          <div className="space-y-2">
+                            {Object.entries(log.commits || {}).length > 0 ? Object.entries(log.commits).map(([author, count]: [string, any]) => (
+                              <div key={author} className="flex justify-between items-center text-sm">
+                                <span className="flex items-center gap-2">
+                                  <div className="w-2 h-2 rounded-full bg-primary/40" />
+                                  {author}
+                                </span>
+                                <span className="font-mono font-bold">{count}</span>
+                              </div>
+                            )) : <p className="text-xs italic text-muted-foreground">No commits this week.</p>}
+                          </div>
+                        </div>
+
+                        <div className="space-y-3">
+                          <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Mentor Notes</Label>
+                          <Textarea 
+                            placeholder="Add your guidance or observations for this week..."
+                            defaultValue={log.notes || ""}
+                            className="text-sm min-h-[100px]"
+                            onBlur={(e) => handleSaveNote(log.id, e.target.value)}
+                          />
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+
+            {/* Simple Timeline Visualization */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Activity Timeline</CardTitle>
+                <CardDescription>Commit frequency over the last month</CardDescription>
+              </CardHeader>
+              <CardContent className="h-[250px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={[...weeklyLogs].reverse()}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis 
+                      dataKey="weekStart" 
+                      tickFormatter={(val) => format(new Date(val), 'MMM dd')}
+                      fontSize={12}
+                    />
+                    <YAxis fontSize={12} />
+                    <RechartsTooltip 
+                      labelFormatter={(val) => `Week of ${format(new Date(val), 'MMM dd')}`}
+                    />
+                    <Bar 
+                      dataKey={(log) => Object.values(log.commits || {}).reduce((a: any, b: any) => a + b, 0)} 
+                      name="Commits"
+                      fill="hsl(var(--primary))" 
+                      radius={[4, 4, 0, 0]} 
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  );
+};
+
+export default TeamReview;

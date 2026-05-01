@@ -13,6 +13,7 @@ const Admin = lazy(() => import("./pages/Admin"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Certifications = lazy(() => import("./pages/Certifications"));
 const PublicProfile = lazy(() => import("./pages/PublicProfile"));
+const MentorPage = lazy(() => import("./pages/Mentor"));
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { AuthProvider } from "./contexts/AuthContext";
 
@@ -45,7 +46,8 @@ const App = () => (
               <Route path="/auth" element={<Auth />} />
               <Route path="/get-started" element={<GetStarted />} />
               <Route path="/dashboard/*" element={<Dashboard />} />
-              <Route path="/admin" element={<Admin />} />
+              <Route path="/mentor/*" element={<MentorPage />} />
+              <Route path="/admin/*" element={<Admin />} />
               <Route path="/certifications" element={<Certifications />} />
               <Route path="/:username" element={<PublicProfile />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

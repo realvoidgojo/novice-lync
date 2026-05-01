@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { matchProjects } from './controllers/match.controller.js';
 import { authMiddleware } from './middleware/auth.middleware.js';
-import { login, registerStudent, registerStaff, verifyGithub, getMe } from './controllers/auth.controller.js';
+import { login, registerStudent, registerStaff, registerMentor, verifyGithub, getMe, resetPassword } from './controllers/auth.controller.js';
 import { getStats, getActivity } from './controllers/dashboard.controller.js';
 import { getProjects, getProjectById, updateProject, createProject, deleteProject, updateProjectMilestones, updateProjectTasks } from './controllers/project.controller.js';
-import { getAllEvents, createEvent, deleteEvent } from './controllers/event.controller.js';
+import { getAllEvents, createEvent, deleteEvent, joinEvent } from './controllers/event.controller.js';
 import { getRecommendedConnections, getPendingRequests, getAllUsers, getFriends, getMessages, sendMessage } from './controllers/connection.controller.js';
 import { getMyCommunities, getExploreCommunities, joinCommunity, submitCommunity, updateCommunityStatus } from './controllers/community.controller.js';
 import { getAchievements, createCertification, createAchievement, getRankings } from './controllers/achievement.controller.js';
@@ -12,12 +12,17 @@ import { getMyTeams, getAllTeams, createTeam, deleteTeam, acceptInvite, getMento
 import { requestConnection, acceptConnection, declineConnection } from './controllers/connection.controller.js';
 import { updateProfile, changePassword, verifyAndUpdateGithub, getPublicProfile } from './controllers/user.controller.js';
 import { handleGithubCallback, saveGithubInstallation, deleteGithubInstallation, getStudentInsights, handleGithubWebhook, syncGithubInstallation, getProjectCommits, getProjectBranches, getProjectCollaborators, getProjectContributorStats } from './controllers/github.controller.js';
+import { getMentees, submitReview, getMentorAnalytics, getMentorRecommendations, getTeamProjectOverview, getWeeklyLogs, updateWeeklyLogNote } from './controllers/mentor.controller.js';
+import { changeUserRole, approveCertification, approveCommunity, bulkImportUsers, getDashboardAnalytics, getUserStatistics, getDepartmentDashboard, manageDomains, getDomains, verifyUser, getCertifications, getCommunities, getAchievements as adminGetAchievements, approveAchievement, createCommunity, getCommunityMembers, getEventAttendees } from './controllers/admin.controller.js';
+import { roleMiddleware } from './middleware/role.middleware.js';
 
 const router = Router();
 
 router.post('/auth/login', login);
+router.post('/auth/reset-password', resetPassword);
 router.post('/auth/register/student', registerStudent);
 router.post('/auth/register/staff', registerStaff);
+router.post('/auth/register/mentor', registerMentor);
 router.post('/auth/github/verify', verifyGithub);
 router.get('/users/me', authMiddleware, getMe);
 
@@ -34,6 +39,7 @@ router.delete('/dashboard/projects/:id', authMiddleware, deleteProject);
 // Event Routes
 router.get('/events', getAllEvents);
 router.post('/events', authMiddleware, createEvent);
+router.post('/events/:id/join', authMiddleware, joinEvent);
 router.delete('/events/:id', authMiddleware, deleteEvent);
 
 // New Student Persona Routes
@@ -84,5 +90,33 @@ router.get('/github/branches', authMiddleware, getProjectBranches);
 router.get('/github/collaborators', authMiddleware, getProjectCollaborators);
 router.get('/github/stats', authMiddleware, getProjectContributorStats);
 router.post('/github/webhook', handleGithubWebhook);
+
+// Mentor Specific Routes
+router.get('/mentor/mentees', authMiddleware, getMentees);
+router.post('/mentor/review/:teamId', authMiddleware, submitReview);
+router.get('/mentor/analytics', authMiddleware, getMentorAnalytics);
+router.get('/mentor/recommendations', authMiddleware, getMentorRecommendations);
+router.get('/mentor/team/:teamId/overview', authMiddleware, getTeamProjectOverview);
+router.get('/mentor/team/:teamId/weekly-logs', authMiddleware, getWeeklyLogs);
+router.patch('/mentor/weekly-logs/:logId/notes', authMiddleware, updateWeeklyLogNote);
+
+// Admin / Institution Routes
+router.post('/admin/users/:userId/role', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), changeUserRole);
+router.patch('/admin/users/:userId/verify', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), verifyUser);
+router.get('/admin/certifications', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), getCertifications);
+router.patch('/admin/certifications/:certId/approve', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), approveCertification);
+router.get('/admin/achievements', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), adminGetAchievements);
+router.patch('/admin/achievements/:achievementId/approve', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), approveAchievement);
+router.get('/admin/communities', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), getCommunities);
+router.patch('/admin/communities/:communityId/approve', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), approveCommunity);
+router.post('/admin/users/bulk-import', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), bulkImportUsers);
+router.get('/admin/analytics/dashboard', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), getDashboardAnalytics);
+router.get('/admin/analytics/users', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), getUserStatistics);
+router.get('/admin/department-dashboard', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), getDepartmentDashboard);
+router.post('/admin/communities', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), createCommunity);
+router.get('/admin/communities/:id/members', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), getCommunityMembers);
+router.get('/admin/events/:id/attendees', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), getEventAttendees);
+router.post('/admin/domains', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), manageDomains);
+router.get('/admin/domains', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), getDomains);
 
 export default router;

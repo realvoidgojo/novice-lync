@@ -23,7 +23,9 @@ import {
   Globe,
   Award,
   UserCircle,
-  Menu
+  Menu,
+  Zap,
+  BarChart3
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -98,6 +100,33 @@ const DashboardSidebar = () => {
     },
   ];
 
+  const mentorItems = [
+    { 
+      icon: LayoutDashboard, 
+      path: "/mentor/dashboard", 
+      tooltip: "Mentor Dashboard",
+      essential: true
+    },
+
+    { 
+      icon: BarChart3, 
+      path: "/mentor/analytics", 
+      tooltip: "Analytics" 
+    },
+    { 
+      icon: UserCircle, 
+      path: "/mentor/profile", 
+      tooltip: "Mentor Profile" 
+    },
+    { 
+      icon: Settings, 
+      path: "/dashboard/settings", 
+      tooltip: "Settings" 
+    },
+  ];
+
+  const currentNavItems = user?.role === 'MENTOR' ? mentorItems : navItems;
+
   const isActive = (path: string) => {
     if (path === "/dashboard") {
       return location.pathname === path;
@@ -105,8 +134,8 @@ const DashboardSidebar = () => {
     return location.pathname.startsWith(path);
   };
 
-  const essentialItems = navItems.filter(item => item.essential);
-  const otherItems = navItems.filter(item => !item.essential);
+  const essentialItems = currentNavItems.filter(item => item.essential);
+  const otherItems = currentNavItems.filter(item => !item.essential);
 
   return (
     <>
@@ -148,7 +177,7 @@ const DashboardSidebar = () => {
           
           <SidebarContent>
             <SidebarMenu>
-              {navItems.map((item) => (
+              {currentNavItems.map((item) => (
                 <SidebarMenuItem key={item.path}>
                   <SidebarMenuButton 
                     tooltip={item.tooltip}

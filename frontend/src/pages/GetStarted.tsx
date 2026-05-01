@@ -5,11 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { GraduationCap, CheckCircle, ArrowRight, ArrowLeft, Github } from "lucide-react";
+import { GraduationCap, CheckCircle, ArrowRight, ArrowLeft, Github, Users, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
-import { Eye, EyeOff } from "lucide-react";
 
 const DOMAINS = [
   "AI/Machine Learning", "Cybersecurity", "Data Science & Analytics", 
@@ -27,7 +26,7 @@ const GetStarted = () => {
   const { login } = useAuth();
   const { toast } = useToast();
   
-  const [userType, setUserType] = useState<"student" | "staff" | null>(null);
+  const [userType, setUserType] = useState<"student" | "staff" | "mentor" | null>(null);
   
   // Student Form State
   const [step, setStep] = useState(1);
@@ -56,6 +55,19 @@ const GetStarted = () => {
     password: "",
     confirmPassword: "",
     accessCode: ""
+  });
+
+  // Mentor Form State
+  const [mentorData, setMentorData] = useState({
+    fullName: "",
+    email: "",
+    designation: "",
+    expertise: "",
+    bio: "",
+    linkedinUrl: "",
+    githubUsername: "",
+    password: "",
+    confirmPassword: ""
   });
 
   const [isLoading, setIsLoading] = useState(false);
@@ -164,6 +176,26 @@ const GetStarted = () => {
     }
   };
 
+  const handleMentorSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (mentorData.password !== mentorData.confirmPassword) {
+      toast({ title: "Passwords do not match", variant: "destructive" });
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const response = await api.post('/auth/register/mentor', mentorData);
+      login(response.token, response.user);
+      toast({ title: "Mentor registration submitted! Awaiting verification." });
+      navigate("/mentor/dashboard");
+    } catch (err: any) {
+      toast({ title: "Registration failed", description: err.message, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const nextStep = () => setStep(prev => prev + 1);
   const prevStep = () => setStep(prev => prev - 1);
 
@@ -199,14 +231,14 @@ const GetStarted = () => {
 
           <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
             <div 
-              onClick={() => setUserType("staff")}
-              className="glass p-8 rounded-2xl cursor-pointer hover:border-secondary/50 transition-all text-center h-full flex flex-col items-center justify-center"
+              onClick={() => setUserType("mentor")}
+              className="glass p-8 rounded-2xl cursor-pointer hover:border-primary/50 transition-all text-center h-full flex flex-col items-center justify-center"
             >
-              <div className="w-20 h-20 bg-secondary/20 rounded-full flex items-center justify-center mb-6">
-                <CheckCircle size={40} className="text-secondary" />
+              <div className="w-20 h-20 bg-indigo-500/20 rounded-full flex items-center justify-center mb-6">
+                <Users size={40} className="text-indigo-500" />
               </div>
-              <h2 className="text-2xl font-bold mb-2">Staff / Institution</h2>
-              <p className="text-muted-foreground text-sm">Join to manage institutional spaces, moderate teams, review analytics, and mentor students.</p>
+              <h2 className="text-2xl font-bold mb-2">Mentor</h2>
+              <p className="text-muted-foreground text-sm">Join to guide students, review projects, share industry expertise, and help shape future talent.</p>
             </div>
           </motion.div>
         </div>
@@ -424,11 +456,81 @@ const GetStarted = () => {
     );
   };
 
+  const renderMentorForm = () => {
+    return (
+      <div className="w-full max-w-lg mx-auto glass p-8 rounded-2xl relative overflow-hidden">
+        <h3 className="text-2xl font-bold mb-6 text-indigo-500">Mentor Registration</h3>
+        <form onSubmit={handleMentorSubmit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label>Full Name</Label>
+              <Input required value={mentorData.fullName} onChange={e => setMentorData({...mentorData, fullName: e.target.value})} placeholder="Dr. John Smith" className="bg-background/50" />
+            </div>
+            <div className="grid gap-2">
+              <Label>Designation</Label>
+              <Input required value={mentorData.designation} onChange={e => setMentorData({...mentorData, designation: e.target.value})} placeholder="Senior Engineer at Google" className="bg-background/50" />
+            </div>
+          </div>
+          
+          <div className="grid gap-2">
+            <Label>Work Email</Label>
+            <Input type="email" required value={mentorData.email} onChange={e => setMentorData({...mentorData, email: e.target.value})} placeholder="john.smith@google.com" className="bg-background/50" />
+          </div>
+
+          <div className="grid gap-2">
+            <Label>Expertise (Comma Separated)</Label>
+            <Input required value={mentorData.expertise} onChange={e => setMentorData({...mentorData, expertise: e.target.value})} placeholder="React, Node.js, System Design" className="bg-background/50" />
+          </div>
+
+          <div className="grid gap-2">
+            <Label>Bio</Label>
+            <Input value={mentorData.bio} onChange={e => setMentorData({...mentorData, bio: e.target.value})} placeholder="Briefly describe your experience..." className="bg-background/50" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label>LinkedIn URL</Label>
+              <Input value={mentorData.linkedinUrl} onChange={e => setMentorData({...mentorData, linkedinUrl: e.target.value})} placeholder="linkedin.com/in/..." className="bg-background/50" />
+            </div>
+            <div className="grid gap-2">
+              <Label>GitHub Username</Label>
+              <Input value={mentorData.githubUsername} onChange={e => setMentorData({...mentorData, githubUsername: e.target.value})} placeholder="github_user" className="bg-background/50" />
+            </div>
+          </div>
+
+          <div className="grid gap-2">
+            <Label>Password</Label>
+            <div className="relative">
+              <Input type={showPassword ? "text" : "password"} required value={mentorData.password} onChange={e => setMentorData({...mentorData, password: e.target.value})} className="bg-background/50" />
+              <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent" onClick={() => setShowPassword(!showPassword)}>
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </Button>
+            </div>
+          </div>
+          <div className="grid gap-2">
+            <Label>Confirm Password</Label>
+            <Input type={showPassword ? "text" : "password"} required value={mentorData.confirmPassword} onChange={e => setMentorData({...mentorData, confirmPassword: e.target.value})} className="bg-background/50" />
+          </div>
+
+          <div className="flex justify-between mt-8 pt-4">
+            <Button type="button" variant="outline" onClick={() => setUserType(null)}>
+              <ArrowLeft className="mr-2 h-4 w-4" /> Back
+            </Button>
+            <Button type="submit" disabled={isLoading} className="bg-indigo-600 hover:bg-indigo-700 text-white">
+              {isLoading ? "Submitting..." : "Register as Mentor"}
+            </Button>
+          </div>
+        </form>
+      </div>
+    );
+  };
+
   return (
     <div className="min-h-screen flex flex-col relative w-full pt-20 pb-12">
       <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-secondary/5 -z-10" />
       <div className="w-full flex items-center justify-center px-4">
-        {userType === "student" ? renderStudentWizard() : renderStaffForm()}
+        {userType === "student" ? renderStudentWizard() : 
+         userType === "staff" ? renderStaffForm() : renderMentorForm()}
       </div>
     </div>
   );

@@ -149,9 +149,9 @@ export const registerStudent = async (req: Request, res: Response): Promise<void
         interestedDomain,
         primarySkill,
         secondarySkills: parsedSkills,
-        githubUsername,
+        githubUsername: githubUsername || null,
         githubVerified,
-        avatar,
+        avatar: avatar || null,
         role: 'STUDENT'
       }
     });
@@ -164,9 +164,13 @@ export const registerStudent = async (req: Request, res: Response): Promise<void
 
     const { password: _, ...userWithoutPassword } = user;
     res.status(201).json({ token, user: userWithoutPassword });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Student Register error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ 
+      error: 'Internal Server Error',
+      details: error.message,
+      code: error.code
+    });
   }
 };
 
@@ -211,9 +215,71 @@ export const registerStaff = async (req: Request, res: Response): Promise<void> 
 
     const { password: _, ...userWithoutPassword } = user;
     res.status(201).json({ token, user: userWithoutPassword });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Staff Register error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ 
+      error: 'Internal Server Error',
+      details: error.message,
+      code: error.code
+    });
+  }
+};
+
+export const registerMentor = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const {
+      email, password, fullName, expertise, bio, designation,
+      linkedinUrl, githubUsername, avatar
+    } = req.body;
+
+    if (!email || !password || !fullName) {
+      res.status(400).json({ error: 'Missing required mentor fields' });
+      return;
+    }
+
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      res.status(400).json({ error: 'User already exists with this email' });
+      return;
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const parsedExpertise = typeof expertise === 'string'
+      ? expertise.split(',').map(s => s.trim()).filter(Boolean)
+      : (Array.isArray(expertise) ? expertise : []);
+
+    const user = await prisma.user.create({
+      data: {
+        email,
+        password: hashedPassword,
+        fullName,
+        expertise: parsedExpertise,
+        bio: bio || null,
+        designation: designation || null,
+        linkedinUrl: linkedinUrl || null,
+        githubUsername: githubUsername || null,
+        avatar: avatar || null,
+        role: 'MENTOR',
+        isVerified: false
+      }
+    });
+
+    const token = jwt.sign(
+      { id: user.id, role: user.role, email: user.email },
+      JWT_SECRET,
+      { expiresIn: '1d' }
+    );
+
+    const { password: _, ...userWithoutPassword } = user;
+    res.status(201).json({ token, user: userWithoutPassword });
+  } catch (error: any) {
+    console.error('Mentor Register error:', error);
+    res.status(500).json({ 
+      error: 'Internal Server Error', 
+      details: error.message,
+      code: error.code // Prisma error codes are useful
+    });
   }
 };
 
@@ -231,4 +297,32 @@ export const getMe = async (req: any, res: Response): Promise<void> => {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 }
+
+export const resetPassword = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { email, newPassword } = req.body;
+
+    if (!email || !newPassword) {
+      res.status(400).json({ error: 'Email and new password are required' });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { password: hashedPassword }
+    });
+
+    res.json({ success: true, message: 'Password reset successfully' });
+  } catch (error) {
+    console.error('Reset Password Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
 
