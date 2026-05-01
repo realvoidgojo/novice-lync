@@ -94,12 +94,12 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
               } else {
                 // Fallback to general insights count if stats are still compiling (status 202)
                 const insights = await getRepoInsights(installationId, owner, repo);
-                githubCommits += (insights.totalCommits || 0);
+                githubCommits += Number(insights.totalCommits || 0);
               }
             }
           }
-        } catch (err) {
-          console.error(`Failed to fetch commits for project ${project.id}:`, err);
+        } catch (err: any) {
+          if (err.status !== 404) console.error(`Failed to fetch commits for project ${project.id}:`, err.message);
         }
       }
     }

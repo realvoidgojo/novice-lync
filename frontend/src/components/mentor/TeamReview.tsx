@@ -206,7 +206,16 @@ const TeamReview = () => {
                           <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                         ))}
                       </Pie>
-                      <RechartsTooltip />
+                      <RechartsTooltip 
+                        contentStyle={{ 
+                          backgroundColor: '#111827', 
+                          border: '1px solid #374151', 
+                          borderRadius: '8px',
+                          padding: '8px 12px'
+                        }}
+                        itemStyle={{ color: '#f3f4f6', fontSize: '12px', fontWeight: 'bold' }}
+                        labelStyle={{ color: '#9ca3af', fontSize: '10px', marginBottom: '4px' }}
+                      />
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="flex flex-wrap justify-center gap-4 mt-2">

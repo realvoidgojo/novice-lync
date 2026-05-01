@@ -66,7 +66,7 @@ const ProjectGitHubInsights = ({ projectId, projectRepository, isGithubAppConnec
 
   const { data: insights, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['githubInsights', projectRepository],
-    queryFn: async () => await api.get(`/github/insights?repoUrl=${projectRepository}`),
+    queryFn: async () => await api.get(`/github/insights?repoUrl=${projectRepository}&projectId=${projectId}`),
     enabled: !!projectRepository && isGithubAppConnected,
     retry: false
   });
@@ -117,35 +117,12 @@ const ProjectGitHubInsights = ({ projectId, projectRepository, isGithubAppConnec
                 <Button variant="ghost" size="icon" onClick={() => refetch()} className="h-8 w-8" disabled={isRefetching}>
                   <RefreshCw size={14} className={isRefetching ? "animate-spin" : ""} />
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => setIsEditingUrl(true)} className="h-8">
-                  Edit URL
-                </Button>
               </div>
             )}
           </div>
         </CardHeader>
         <CardContent className="pt-6">
-          {isEditingUrl ? (
-            <div className="flex flex-col sm:flex-row gap-2 max-w-2xl">
-              <Input 
-                placeholder="https://github.com/username/repository" 
-                value={repoUrl} 
-                onChange={(e) => setRepoUrl(e.target.value)}
-                className="flex-1"
-              />
-              <div className="flex gap-2">
-                <Button onClick={handleSaveRepo} disabled={saveRepoMutation.isPending}>
-                  {saveRepoMutation.isPending ? "Connecting..." : "Link Repository"}
-                </Button>
-                {projectRepository && (
-                  <Button variant="outline" onClick={() => {
-                    setRepoUrl(projectRepository);
-                    setIsEditingUrl(false);
-                  }}>Cancel</Button>
-                )}
-              </div>
-            </div>
-          ) : isError ? (
+          {isError ? (
             <div className="flex flex-col items-center justify-center p-12 text-center">
                <CircleAlert size={40} className="mb-4 text-destructive" />
                <h3 className="text-xl font-bold mb-2 text-destructive">Access Denied / Error</h3>

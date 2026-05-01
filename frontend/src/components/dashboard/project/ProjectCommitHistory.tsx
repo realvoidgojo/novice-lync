@@ -38,22 +38,22 @@ interface ProjectCommitHistoryProps {
   repoUrl: string;
 }
 
-const ProjectCommitHistory = ({ repoUrl }: ProjectCommitHistoryProps) => {
+const ProjectCommitHistory = ({ repoUrl, projectId }: ProjectCommitHistoryProps) => {
   const [selectedBranch, setSelectedBranch] = useState<string>("main");
   const [selectedAuthor, setSelectedAuthor] = useState<string>("all");
   const [timeRange, setTimeRange] = useState<string>("all");
 
   // Fetch Branches
   const { data: branches } = useQuery({
-    queryKey: ['repoBranches', repoUrl],
-    queryFn: () => api.get(`/github/branches?repoUrl=${repoUrl}`),
+    queryKey: ['repoBranches', repoUrl, projectId],
+    queryFn: () => api.get(`/github/branches?repoUrl=${repoUrl}&projectId=${projectId}`),
     enabled: !!repoUrl,
   });
 
   // Fetch Collaborators
   const { data: collaborators } = useQuery({
-    queryKey: ['repoCollaborators', repoUrl],
-    queryFn: () => api.get(`/github/collaborators?repoUrl=${repoUrl}`),
+    queryKey: ['repoCollaborators', repoUrl, projectId],
+    queryFn: () => api.get(`/github/collaborators?repoUrl=${repoUrl}&projectId=${projectId}`),
     enabled: !!repoUrl,
   });
 
@@ -67,9 +67,10 @@ const ProjectCommitHistory = ({ repoUrl }: ProjectCommitHistoryProps) => {
 
   // Fetch Commits with filters
   const { data: commits, isLoading, isError, error, refetch, isRefetching } = useQuery({
-    queryKey: ['projectCommits', repoUrl, selectedBranch, selectedAuthor, timeRange],
+    queryKey: ['projectCommits', repoUrl, selectedBranch, selectedAuthor, timeRange, projectId],
     queryFn: () => {
       const params = new URLSearchParams({ repoUrl });
+      if (projectId) params.append("projectId", projectId);
       if (selectedBranch && selectedBranch !== "all") params.append("branch", selectedBranch);
       if (selectedAuthor && selectedAuthor !== "all") params.append("author", selectedAuthor);
       if (sinceDate) params.append("since", sinceDate);

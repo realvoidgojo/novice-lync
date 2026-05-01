@@ -104,7 +104,7 @@ const ProjectDashboard = () => {
 
   const { data: githubInsights } = useQuery({
     queryKey: ['githubInsights', projectRepository],
-    queryFn: async () => await api.get(`/github/insights?repoUrl=${projectRepository}`),
+    queryFn: async () => await api.get(`/github/insights?repoUrl=${projectRepository}&projectId=${projectId}`),
     enabled: !!projectRepository && isGithubAppConnected,
     retry: false
   });
@@ -112,10 +112,10 @@ const ProjectDashboard = () => {
   const [githubStatsRetries, setGithubStatsRetries] = useState(0);
   
   const { data: githubStats, error: githubStatsError } = useQuery({
-    queryKey: ['repoContributorStats', projectRepository],
+    queryKey: ['repoContributorStats', projectRepository, projectId],
     queryFn: async () => {
       try {
-        const response = await api.raw.get(`/github/stats?repoUrl=${projectRepository}`);
+        const response = await api.raw.get(`/github/stats?repoUrl=${projectRepository}&projectId=${projectId}`);
         if (response.status === 202) return null;
         return response.data;
       } catch (err) {
@@ -137,9 +137,12 @@ const ProjectDashboard = () => {
   const isGithubPollingTimeout = githubStats === null && githubStatsRetries >= 15;
 
   const { data: recentCommits } = useQuery({
-    queryKey: ['projectRecentCommits', projectRepository],
+    queryKey: ['projectRecentCommits', projectRepository, projectId],
     queryFn: async () => {
-      const params = new URLSearchParams({ repoUrl: projectRepository || "" });
+      const params = new URLSearchParams({ 
+        repoUrl: projectRepository || "",
+        projectId: projectId as string
+      });
       params.append("per_page", "5");
       return api.get(`/github/commits?${params.toString()}`);
     },
@@ -156,30 +159,47 @@ const ProjectDashboard = () => {
 
   // Calculate team contribution from github stats if available (pie chart)
   const teamContribution = useMemo(() => {
-    if (githubStats && Array.isArray(githubStats) && githubStats.length > 0) {
-      return githubStats.map((c: any) => ({
-        name: c.author.login,
-        contribution: c.total,
-        avatar: c.author.avatar_url,
-      })).sort((a: any, b: any) => b.contribution - a.contribution).slice(0, 10);
-    }
-    return project?.team || [];
+    if (!project?.team || !Array.isArray(project.team)) return [];
+    
+    return (project.team as any[]).map(member => {
+      const githubUsername = member.githubUsername?.toLowerCase();
+      const stats = Array.isArray(githubStats) 
+        ? githubStats.find((s: any) => s.author?.login?.toLowerCase() === githubUsername)
+        : null;
+        
+      return {
+        name: member.githubUsername || member.name || member.fullName,
+        contribution: stats?.total || 0,
+        avatar: stats?.author?.avatar_url || member.avatar,
+      };
+    }).sort((a: any, b: any) => b.contribution - a.contribution);
   }, [githubStats, project?.team]);
 
   const teamMembersList = useMemo(() => {
-     if (githubStats && Array.isArray(githubStats) && githubStats.length > 0) {
-        const totalCommitsAll = githubStats.reduce((sum: number, c: any) => sum + c.total, 0);
+     if (!project?.team || !Array.isArray(project.team)) return [];
+     
+     const totalCommitsAll = Array.isArray(githubStats) 
+       ? githubStats.reduce((sum: number, c: any) => sum + (c.total || 0), 0)
+       : 0;
 
-        return githubStats.map((c: any, index: number) => ({
-          id: String(index),
-          name: c.author.login,
-          role: "Contributor",
-          contribution: totalCommitsAll > 0 ? Math.round((c.total / totalCommitsAll) * 100) : 0,
-          avatar: c.author.avatar_url,
-          profileUrl: c.author.html_url || `https://github.com/${c.author.login}`
-        })).sort((a: any, b: any) => b.contribution - a.contribution);
-     }
-     return project?.team || [];
+     return (project.team as any[]).map((member: any, index: number) => {
+       const githubUsername = member.githubUsername?.toLowerCase();
+       const stats = Array.isArray(githubStats) 
+         ? githubStats.find((s: any) => s.author?.login?.toLowerCase() === githubUsername)
+         : null;
+       
+       const commitsCount = stats?.total || 0;
+
+       return {
+         id: member.id || String(index),
+         name: member.name || member.fullName || member.githubUsername,
+         role: member.role || "Contributor",
+         contribution: totalCommitsAll > 0 ? Math.round((commitsCount / totalCommitsAll) * 100) : 0,
+         commits: commitsCount,
+         avatar: member.avatar || stats?.author?.avatar_url,
+         profileUrl: stats?.author?.html_url || (member.githubUsername ? `https://github.com/${member.githubUsername}` : undefined)
+       };
+     }).sort((a: any, b: any) => b.commits - a.commits);
   }, [githubStats, project?.team]);
 
   const codeContributionData = useMemo(() => {
@@ -580,7 +600,14 @@ const ProjectDashboard = () => {
                           </Pie>
                           <Tooltip 
                             formatter={(value) => githubStats ? `${value} commits` : `${value}%`}
-                            contentStyle={{ backgroundColor: 'rgba(0,0,0,0.8)', border: 'none', borderRadius: '8px', color: '#fff' }}
+                            contentStyle={{ 
+                              backgroundColor: '#111827', 
+                              border: '1px solid #374151', 
+                              borderRadius: '8px',
+                              padding: '8px 12px'
+                            }}
+                            itemStyle={{ color: '#f3f4f6', fontSize: '12px', fontWeight: 'bold' }}
+                            labelStyle={{ color: '#9ca3af', fontSize: '10px', marginBottom: '4px' }}
                           />
                           <Legend iconSize={8} layout="horizontal" verticalAlign="bottom" wrapperStyle={{ fontSize: '10px', paddingTop: '20px' }} />
                         </PieChart>
@@ -801,6 +828,7 @@ const ProjectDashboard = () => {
         
         <TabsContent value="stats" className="space-y-6">
           <ProjectContributorStats 
+            projectId={project.id as string} 
             repoUrl={projectRepository} 
           />
         </TabsContent>

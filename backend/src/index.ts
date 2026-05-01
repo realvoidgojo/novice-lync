@@ -5,6 +5,7 @@ import { createServer } from 'http';
 import { Server } from 'socket.io';
 import apiRoutes from './routes.js';
 import { handleGithubCallback } from './controllers/github.controller.js';
+import { prisma } from './lib/prisma.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -75,6 +76,16 @@ app.get('/', (req, res) => {
 
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok', uptime: process.uptime() });
+});
+
+app.get('/api/debug-github', async (req, res) => {
+  const projects = await prisma.project.findMany({
+    include: { team: { include: { lead: true } } }
+  });
+  const users = await prisma.user.findMany({
+    where: { githubInstallationId: { not: null } }
+  });
+  res.json({ projects: projects.map(p => ({ title: p.title, repo: p.githubRepo, lead: p.team.lead.fullName, leadInst: p.team.lead.githubInstallationId })), users: users.map(u => ({ name: u.fullName, inst: u.githubInstallationId })) });
 });
 
 httpServer.listen(PORT, () => {

@@ -32,16 +32,17 @@ import { format } from "date-fns";
 
 interface ProjectContributorStatsProps {
   repoUrl: string;
+  projectId: string;
 }
 
-const ProjectContributorStats = ({ repoUrl }: ProjectContributorStatsProps) => {
+const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStatsProps) => {
   const [isCompiling, setIsCompiling] = useState(false);
 
   const { data: stats, isLoading, isError, refetch, isRefetching, status, error } = useQuery({
-    queryKey: ['repoContributorStats', repoUrl],
+    queryKey: ['repoContributorStats', repoUrl, projectId],
     queryFn: async () => {
       try {
-        const response = await api.raw.get(`/github/stats?repoUrl=${repoUrl}`);
+        const response = await api.raw.get(`/github/stats?repoUrl=${repoUrl}&projectId=${projectId}`);
         if (response.status === 202) {
           setIsCompiling(true);
           return null;

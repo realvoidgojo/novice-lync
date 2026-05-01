@@ -30,6 +30,23 @@ export function getGithubApp(): App {
   return app;
 }
 
+function handleGithubError(error: any, owner: string, repo: string, installationId: string, context: string): never {
+  if (error.status === 404) {
+    console.warn(`[GitHub Service] Access Denied for ${context}: Repository ${owner}/${repo} not found or app installation ${installationId} lacks access.`);
+    throw new Error(`The GitHub App does not have access to ${owner}/${repo}. Please ensure it is installed and has access to this repository.`);
+  }
+  
+  console.error(`[GitHub Service] ${context} ERROR:`, {
+    message: error.message,
+    status: error.status,
+    owner,
+    repo,
+    installationId
+  });
+  
+  throw new Error(error.message || `Failed to fetch GitHub ${context}`);
+}
+
 export async function getRepoInsights(installationId: string, owner: string, repo: string) {
   const githubApp = getGithubApp();
   const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
@@ -129,23 +146,7 @@ export async function getRepoInsights(installationId: string, owner: string, rep
       recentPRs
     };
   } catch (error: any) {
-    console.error("GITHUB SERVICE ERROR:", {
-      message: error.message,
-      status: error.status,
-      owner,
-      repo,
-      installationId
-    });
-    
-    if (error.status === 404) {
-      throw new Error(`The GitHub App does not have access to ${owner}/${repo}. Please visit your GitHub App configuration and ensure it has access to this repository.`);
-    } else if (error.status === 403) {
-      throw new Error("Rate limit exceeded or permission denied by GitHub.");
-    } else if (error.status === 401) {
-      throw new Error("GitHub App installation token is invalid or expired.");
-    }
-    
-    throw new Error(error.message || "Failed to fetch repository insights");
+    return handleGithubError(error, owner, repo, installationId, "Insights");
   }
 }
 
@@ -182,8 +183,7 @@ export async function getRepoCommits(
       url: c.html_url,
     }));
   } catch (error: any) {
-    console.error("GITHUB COMMITS ERROR:", error.message);
-    throw new Error(error.message || "Failed to fetch commit history");
+    return handleGithubError(error, owner, repo, installationId, "Commits");
   }
 }
 
@@ -195,8 +195,7 @@ export async function getRepoBranches(installationId: string, owner: string, rep
     const branches = await octokit.rest.repos.listBranches({ owner, repo });
     return branches.data.map((b: any) => b.name);
   } catch (error: any) {
-    console.error("GITHUB BRANCHES ERROR:", error.message);
-    throw new Error(error.message || "Failed to fetch branches");
+    return handleGithubError(error, owner, repo, installationId, "Branches");
   }
 }
 
@@ -211,8 +210,7 @@ export async function getRepoCollaborators(installationId: string, owner: string
       avatar: c.avatar_url,
     }));
   } catch (error: any) {
-    console.error("GITHUB COLLABORATORS ERROR:", error.message);
-    throw new Error(error.message || "Failed to fetch collaborators");
+    return handleGithubError(error, owner, repo, installationId, "Collaborators");
   }
 }
 export async function getRepoContributorStats(installationId: string, owner: string, repo: string) {
@@ -225,10 +223,14 @@ export async function getRepoContributorStats(installationId: string, owner: str
     // GitHub returns 200 with data, or 202 if it's compiling
     return {
       status: response.status,
-      data: response.data
+      data: response.data || []
     };
   } catch (error: any) {
-    console.error("GITHUB CONTRIBUTOR STATS ERROR:", error.message);
-    throw new Error(error.message || "Failed to fetch contributor statistics");
+    console.warn(`GITHUB CONTRIBUTOR STATS WARNING: ${error.message} (owner: ${owner}, repo: ${repo})`);
+    // Return empty stats gracefully instead of crashing the dashboard
+    return {
+      status: error.status || 404,
+      data: []
+    };
   }
 }

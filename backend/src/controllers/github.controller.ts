@@ -3,12 +3,46 @@ import { prisma } from '../lib/prisma.js';
 import { getRepoInsights, getRepoCommits, getRepoBranches, getRepoCollaborators, getRepoContributorStats } from '../services/github.service.js';
 import { App } from 'octokit';
 
-const getInstallationIdForRepo = async (userId: string, repoUrl: string): Promise<string | null> => {
-  const project = await prisma.project.findFirst({
-    where: { githubRepo: repoUrl },
-    include: { team: { include: { lead: true, members: true } } }
-  });
-  
+const getInstallationIdForRepo = async (userId: string, repoUrl: string, projectId?: string): Promise<string | null> => {
+  let project = null;
+
+  // Primary lookup: by Project ID (most accurate)
+  if (projectId) {
+    project = await prisma.project.findUnique({
+      where: { id: projectId },
+      include: { team: { include: { lead: true, members: true } } }
+    });
+    if (project) {
+      // Resolved via Project ID
+    }
+  }
+
+  // Secondary lookup: by Repo URL (if Project ID is missing or not found)
+  if (!project && repoUrl) {
+    const match = repoUrl.match(/github\.com\/([^/]+)\/([^/.]+)/);
+    
+    if (match) {
+      const [, owner, repo] = match;
+      if (!repo) return null;
+      const cleanRepo = repo.replace(/\.git$/, '');
+      
+      project = await prisma.project.findFirst({
+        where: { 
+          githubRepo: {
+            contains: `${owner}/${cleanRepo}`,
+            mode: 'insensitive'
+          }
+        },
+        orderBy: { createdAt: 'desc' },
+        include: { team: { include: { lead: true, members: true } } }
+      });
+      
+      if (project) {
+        // Resolved via Repo URL fallback
+      }
+    }
+  }
+
   if (project?.team?.lead?.githubInstallationId) {
     // Only allow if the user is an accepted member of the team
     const isMember = project.team.leadId === userId || project.team.members.some((m: any) => m.userId === userId && m.status === 'ACCEPTED');
@@ -16,7 +50,12 @@ const getInstallationIdForRepo = async (userId: string, repoUrl: string): Promis
   }
   
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  return user?.githubInstallationId || null;
+  if (user?.githubInstallationId) {
+    console.log(`[GitHub] Falling back to user's own installation ID: ${user.githubInstallationId}`);
+    return user.githubInstallationId;
+  }
+  
+  return null;
 };
 
 export const handleGithubCallback = async (req: Request, res: Response) => {
@@ -97,7 +136,7 @@ export const deleteGithubInstallation = async (req: Request, res: Response): Pro
 };
 
 export const getStudentInsights = async (req: Request, res: Response): Promise<void> => {
-  const { repoUrl } = req.query; // Expecting something like https://github.com/owner/repo
+  const { repoUrl, projectId } = req.query; // Expecting something like https://github.com/owner/repo
   const userId = (req as any).user?.id;
 
   if (!userId) {
@@ -106,7 +145,7 @@ export const getStudentInsights = async (req: Request, res: Response): Promise<v
   }
 
   try {
-    const installationId = await getInstallationIdForRepo(userId, repoUrl as string);
+    const installationId = await getInstallationIdForRepo(userId, repoUrl as string, projectId as string);
 
     if (!installationId) {
       res.status(400).json({ message: "No GitHub App installation found for this repository." });
@@ -130,7 +169,7 @@ export const getStudentInsights = async (req: Request, res: Response): Promise<v
 
     res.status(200).json(insights);
   } catch (error: any) {
-    console.error(error);
+    if (error.status !== 404) console.error(error.message);
     res.status(500).json({ message: error.message || "Failed to fetch insights." });
   }
 };
@@ -204,7 +243,7 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
 
     let installationId = user.githubInstallationId;
 
-    // Phase 1: Try validating existing ID
+    // Phase 1: Try validating existing ID and refresh if needed
     if (installationId) {
       try {
         console.log(`[GitHub Sync] Validating existing installation ID: ${installationId}`);
@@ -212,11 +251,21 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
           installation_id: Number(installationId),
         });
         
-        console.log(`[GitHub Sync] Success: Existing installation found.`);
+        const account = installationResponse.data.account as any;
+        console.log(`[GitHub Sync] Success: Existing installation found for account ${account?.login}.`);
+        
+        // Even if it exists, let's make sure the username matches
+        if (account?.login && !user.githubUsername) {
+           await prisma.user.update({
+             where: { id: userId },
+             data: { githubUsername: account.login }
+           });
+        }
+
         res.status(200).json({ 
           success: true,
           message: "GitHub App connection verified and synced successfully.", 
-          user,
+          user: { ...user, githubInstallationId: installationId },
           installation: installationResponse.data
         });
         return;
@@ -309,7 +358,7 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
 };
 
 export const getProjectCommits = async (req: Request, res: Response): Promise<void> => {
-  const { repoUrl, branch, author, since, until } = req.query;
+  const { repoUrl, projectId, branch, author, since, until } = req.query;
   const userId = (req as any).user?.id;
 
   if (!userId) {
@@ -318,7 +367,7 @@ export const getProjectCommits = async (req: Request, res: Response): Promise<vo
   }
 
   try {
-    const installationId = await getInstallationIdForRepo(userId, repoUrl as string);
+    const installationId = await getInstallationIdForRepo(userId, repoUrl as string, projectId as string);
     if (!installationId) {
       res.status(400).json({ message: "No GitHub App installation found for this repository." });
       return;
@@ -345,13 +394,13 @@ export const getProjectCommits = async (req: Request, res: Response): Promise<vo
 
     res.status(200).json(commits);
   } catch (error: any) {
-    console.error(error);
+    if (error.status !== 404) console.error(error.message);
     res.status(500).json({ message: error.message || "Failed to fetch commit history." });
   }
 };
 
 export const getProjectBranches = async (req: Request, res: Response): Promise<void> => {
-  const { repoUrl } = req.query;
+  const { repoUrl, projectId } = req.query;
   const userId = (req as any).user?.id;
 
   if (!userId) {
@@ -360,7 +409,7 @@ export const getProjectBranches = async (req: Request, res: Response): Promise<v
   }
 
   try {
-    const installationId = await getInstallationIdForRepo(userId, repoUrl as string);
+    const installationId = await getInstallationIdForRepo(userId, repoUrl as string, projectId as string);
     if (!installationId) {
       res.status(400).json({ message: "No GitHub App installation found for this repository." });
       return;
@@ -377,13 +426,13 @@ export const getProjectBranches = async (req: Request, res: Response): Promise<v
 
     res.status(200).json(branches);
   } catch (error: any) {
-    console.error(error);
+    if (error.status !== 404) console.error(error.message);
     res.status(500).json({ message: error.message || "Failed to fetch branches." });
   }
 };
 
 export const getProjectCollaborators = async (req: Request, res: Response): Promise<void> => {
-  const { repoUrl } = req.query;
+  const { repoUrl, projectId } = req.query;
   const userId = (req as any).user?.id;
 
   if (!userId) {
@@ -392,7 +441,7 @@ export const getProjectCollaborators = async (req: Request, res: Response): Prom
   }
 
   try {
-    const installationId = await getInstallationIdForRepo(userId, repoUrl as string);
+    const installationId = await getInstallationIdForRepo(userId, repoUrl as string, projectId as string);
     if (!installationId) {
       res.status(400).json({ message: "No GitHub App installation found for this repository." });
       return;
@@ -409,12 +458,12 @@ export const getProjectCollaborators = async (req: Request, res: Response): Prom
 
     res.status(200).json(contributors);
   } catch (error: any) {
-    console.error(error);
+    if (error.status !== 404) console.error(error.message);
     res.status(500).json({ message: error.message || "Failed to fetch collaborators." });
   }
 };
 export const getProjectContributorStats = async (req: Request, res: Response): Promise<void> => {
-  const { repoUrl } = req.query;
+  const { repoUrl, projectId } = req.query;
   const userId = (req as any).user?.id;
 
   if (!userId) {
@@ -423,7 +472,7 @@ export const getProjectContributorStats = async (req: Request, res: Response): P
   }
 
   try {
-    const installationId = await getInstallationIdForRepo(userId, repoUrl as string);
+    const installationId = await getInstallationIdForRepo(userId, repoUrl as string, projectId as string);
     if (!installationId) {
       res.status(400).json({ message: "No GitHub App installation found for this repository." });
       return;
