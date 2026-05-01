@@ -497,7 +497,52 @@ const ProjectDashboard = () => {
         </div>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="lg:col-span-2 border-primary/10 bg-card/50 backdrop-blur-sm overflow-hidden">
+          <CardHeader className="pb-0 pt-3">
+            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Project Progress</CardTitle>
+          </CardHeader>
+          <CardContent className="pb-2 pt-0">
+            <div className="h-24 -mt-2">
+              <ResponsiveContainer width="100%" height="100%" key={`top-progress-${dynamicProgress}`}>
+                <BarChart
+                  layout="vertical"
+                  data={[{ name: 'Progress', progress: dynamicProgress, total: 100 }]}
+                  margin={{ top: 10, right: 40, left: 0, bottom: 10 }}
+                >
+                  <defs>
+                    <linearGradient id="progressGradient" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor="#8b5cf6" />
+                      <stop offset="100%" stopColor="#06b6d4" />
+                    </linearGradient>
+                  </defs>
+                  <XAxis type="number" domain={[0, 100]} hide />
+                  <YAxis dataKey="name" type="category" hide />
+                  <Tooltip 
+                    cursor={{fill: 'transparent'}}
+                    content={({ active, payload }) => {
+                      if (active && payload && payload.length) {
+                        const p = payload.find(x => x.dataKey === 'progress');
+                        if (p) return (
+                          <div className="bg-background/95 border border-primary/20 px-2 py-1 rounded shadow-xl backdrop-blur-md">
+                            <p className="text-[10px] font-bold text-primary">{p.value}% Complete</p>
+                          </div>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                  <Bar dataKey="total" fill="rgba(255,255,255,0.03)" radius={[0, 4, 4, 0]} barSize={12} isAnimationActive={false} />
+                  <Bar dataKey="progress" fill="url(#progressGradient)" radius={[0, 4, 4, 0]} barSize={12}>
+                    <LabelList dataKey="progress" position="right" fill="#06b6d4" fontSize={10} fontWeight="bold" offset={8} formatter={(v: number) => `${v}%`} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:col-span-2">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">Timeline</CardTitle>
@@ -559,6 +604,7 @@ const ProjectDashboard = () => {
             </div>
           </CardContent>
         </Card>
+        </div>
       </div>
       
       <Tabs defaultValue="overview" className="mt-6">
@@ -584,98 +630,6 @@ const ProjectDashboard = () => {
         </div>
         
         <TabsContent value="overview" className="space-y-6">
-          <Card className="border-primary/10 bg-card/50 backdrop-blur-sm overflow-hidden">
-            <CardHeader className="pb-0">
-              <CardTitle className="text-lg font-bold">Project Progress</CardTitle>
-            </CardHeader>
-            <CardContent className="pt-0">
-              <div className="h-40 -mt-4">
-                <ResponsiveContainer width="100%" height="100%" key={`progress-chart-${dynamicProgress}`}>
-                  <BarChart
-                    layout="vertical"
-                    data={[{ name: project.name || project.title, progress: dynamicProgress, total: 100 }]}
-                    margin={{ top: 20, right: 60, left: 120, bottom: 20 }}
-                  >
-                    <defs>
-                      <linearGradient id="progressGradient" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stopColor="#8b5cf6" />
-                        <stop offset="100%" stopColor="#06b6d4" />
-                      </linearGradient>
-                      <filter id="glow">
-                        <feGaussianBlur stdDeviation="2" result="coloredBlur"/>
-                        <feMerge>
-                          <feMergeNode in="coloredBlur"/>
-                          <feMergeNode in="SourceGraphic"/>
-                        </feMerge>
-                      </filter>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" horizontal={false} strokeOpacity={0.05} />
-                    <XAxis 
-                      type="number" 
-                      domain={[0, 100]} 
-                      axisLine={false}
-                      tickLine={false}
-                      ticks={[0, 25, 50, 75, 100]}
-                      tick={{ fill: '#4b5563', fontSize: 11 }}
-                      tickFormatter={(val) => `${val}%`}
-                    />
-                    <YAxis 
-                      dataKey="name" 
-                      type="category" 
-                      axisLine={false} 
-                      tickLine={false}
-                      width={100}
-                      tick={{ fill: '#f3f4f6', fontSize: 13, fontWeight: 'bold' }}
-                    />
-                    <Tooltip 
-                      cursor={{fill: 'rgba(255,255,255,0.02)'}}
-                      content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
-                          return (
-                            <div className="bg-background/95 border border-primary/20 p-3 rounded-lg shadow-2xl backdrop-blur-xl">
-                              <p className="text-sm font-bold text-white mb-1">{payload[0].payload.name}</p>
-                              <div className="flex items-center gap-2">
-                                <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
-                                <p className="text-xs font-medium text-primary-foreground/80">{payload[0].value}% Complete</p>
-                              </div>
-                            </div>
-                          );
-                        }
-                        return null;
-                      }}
-                    />
-                    {/* Background Bar (Track) */}
-                    <Bar 
-                      dataKey="total" 
-                      fill="rgba(255,255,255,0.03)" 
-                      radius={[0, 10, 10, 0]} 
-                      barSize={20}
-                      isAnimationActive={false}
-                    />
-                    {/* Progress Bar */}
-                    <Bar 
-                      dataKey="progress" 
-                      fill="url(#progressGradient)" 
-                      radius={[0, 10, 10, 0]} 
-                      barSize={20}
-                      style={{ filter: 'url(#glow)' }}
-                    >
-                      <LabelList 
-                        dataKey="progress"
-                        position="right" 
-                        fill="#06b6d4" 
-                        fontSize={12} 
-                        fontWeight="bold" 
-                        offset={10}
-                        formatter={(val: number) => `${val}%`}
-                      />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-1 space-y-6">
               <Card className="border-primary/20 shadow-sm">
