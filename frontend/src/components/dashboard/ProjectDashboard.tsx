@@ -505,130 +505,112 @@ const ProjectDashboard = () => {
         </div>
       </div>
       
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <Card className="border-primary/10 bg-card/50 backdrop-blur-sm shadow-lg hover:border-primary/20 transition-all">
-          <CardHeader className="pb-1 pt-4 text-center">
-            <CardTitle className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em]">Project Progress</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col items-center justify-center pb-6">
-            <div className="relative h-28 w-28 mt-2">
-              <svg className="h-full w-full transform -rotate-90" viewBox="0 0 100 100">
-                <circle
-                  className="text-muted/10 stroke-current"
-                  strokeWidth="8"
-                  cx="50"
-                  cy="50"
-                  r="42"
-                  fill="transparent"
-                ></circle>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        {/* Project Progress */}
+        <Card className="bg-card/40 border-primary/10 backdrop-blur-md shadow-xl overflow-hidden group hover:border-primary/30 transition-all duration-300">
+          <CardContent className="p-5 flex flex-col items-center justify-between h-[180px] relative">
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 mb-2">Project Progress</span>
+            <div className="relative h-24 w-24 flex items-center justify-center">
+               <svg className="h-full w-full transform -rotate-90" viewBox="0 0 100 100">
+                <circle className="text-muted/10 stroke-current" strokeWidth="10" cx="50" cy="50" r="40" fill="transparent" />
                 <circle
                   className="text-primary stroke-current transition-all duration-1000 ease-out"
-                  strokeWidth="8"
-                  strokeDasharray={`${2 * Math.PI * 42}`}
-                  strokeDashoffset={`${2 * Math.PI * 42 * (1 - dynamicProgress / 100)}`}
+                  strokeWidth="10"
+                  strokeDasharray={`${2 * Math.PI * 40}`}
+                  strokeDashoffset={`${2 * Math.PI * 40 * (1 - dynamicProgress / 100)}`}
                   strokeLinecap="round"
                   cx="50"
                   cy="50"
-                  r="42"
+                  r="40"
                   fill="transparent"
-                  style={{ 
-                    filter: 'drop-shadow(0 0 8px rgba(139, 92, 246, 0.4))',
-                    stroke: 'url(#circleGradientDetails)' 
-                  }}
-                ></circle>
-                <defs>
-                  <linearGradient id="circleGradientDetails" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#8b5cf6" />
-                    <stop offset="100%" stopColor="#06b6d4" />
-                  </linearGradient>
-                </defs>
+                  style={{ filter: 'drop-shadow(0 0 8px rgba(139, 92, 246, 0.4))', stroke: 'url(#circleGradientDetails)' }}
+                />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-3xl font-black tracking-tighter bg-gradient-to-br from-white to-white/70 bg-clip-text text-transparent">
+                <span className="text-2xl font-black tracking-tighter text-white">
                   {dynamicProgress}%
                 </span>
               </div>
             </div>
-            <p className="mt-3 text-xs font-semibold text-primary/80">
+            <div className="text-[10px] font-bold text-primary/80 mt-2 bg-primary/5 px-3 py-1 rounded-full border border-primary/10">
               {milestones.filter((m: any) => m.isCompleted).length} of {milestones.length} Milestones
-            </p>
+            </div>
           </CardContent>
         </Card>
 
-        <Card className="border-primary/10 bg-card/50 backdrop-blur-sm shadow-lg hover:border-primary/20 transition-all">
-          <CardHeader className="pb-1 pt-4 text-center">
-            <CardTitle className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em]">Remaining Time</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col items-center justify-center pb-6 text-center">
-            {project.targetDeadline ? (
-              <div className="space-y-2 mt-4">
-                <div className="text-4xl font-black tracking-tighter text-white">
-                  {calculateDaysLeft(project.targetDeadline)}
-                  <span className="text-sm font-medium text-muted-foreground ml-1 uppercase tracking-widest">Days</span>
-                </div>
-                <div className="px-3 py-1 rounded-full bg-primary/5 border border-primary/10 inline-block">
-                  <p className="text-[9px] font-medium text-muted-foreground">
-                    Ends {formatDate(project.targetDeadline)}
-                  </p>
-                </div>
+        {/* Remaining Time */}
+        <Card className="bg-card/40 border-primary/10 backdrop-blur-md shadow-xl group hover:border-primary/30 transition-all duration-300">
+          <CardContent className="p-5 flex flex-col items-center justify-between h-[180px]">
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Remaining Time</span>
+            <div className="flex flex-col items-center gap-1">
+              <span className="text-5xl font-black tracking-tighter text-white drop-shadow-sm">
+                {project.targetDeadline ? calculateDaysLeft(project.targetDeadline) : "N/A"}
+              </span>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Days</span>
+            </div>
+            <div className="w-full bg-muted/30 rounded-full py-1.5 border border-white/5 flex items-center justify-center gap-2">
+              <Clock size={12} className="text-primary animate-pulse" />
+              <span className="text-[9px] font-medium text-muted-foreground">
+                {project.targetDeadline ? `Ends ${formatDate(project.targetDeadline)}` : "No deadline"}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Collaboration */}
+        <Card className="bg-card/40 border-primary/10 backdrop-blur-md shadow-xl group hover:border-primary/30 transition-all duration-300">
+          <CardContent className="p-5 flex flex-col items-center justify-between h-[180px]">
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Collaboration</span>
+            <div className="flex flex-col items-center gap-3">
+              <div className="flex items-baseline gap-1">
+                <span className="text-5xl font-black tracking-tighter text-white">{project.teamMembers.length}</span>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Members</span>
               </div>
-            ) : (
-              <div className="mt-8 text-sm text-muted-foreground italic">No deadline set</div>
-            )}
-          </CardContent>
-        </Card>
-        
-        <Card className="border-primary/10 bg-card/50 backdrop-blur-sm shadow-lg hover:border-primary/20 transition-all">
-          <CardHeader className="pb-1 pt-4 text-center">
-            <CardTitle className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em]">Collaboration</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col items-center justify-center pb-6">
-            <div className="text-4xl font-black tracking-tighter text-white mt-4">
-              {project.teamMembers.length}
-              <span className="text-sm font-medium text-muted-foreground ml-1 uppercase tracking-widest">Members</span>
+              <div className="flex -space-x-3 hover:space-x-1 transition-all duration-300">
+                {project.teamMembers.slice(0, 5).map((member: any, i: number) => (
+                  <Avatar key={i} className="h-9 w-9 border-2 border-background ring-2 ring-primary/20 transition-transform hover:scale-110 hover:z-10">
+                    <AvatarImage src={member.avatar} />
+                    <AvatarFallback className="bg-primary/10 text-[10px] font-bold">{(member.name || "?")[0]}</AvatarFallback>
+                  </Avatar>
+                ))}
+              </div>
             </div>
-            <div className="flex -space-x-3 mt-4">
-              {project.teamMembers.slice(0, 5).map((member: any) => (
-                <Avatar key={member.id} className="h-10 w-10 border-2 border-background ring-2 ring-primary/5 transition-transform hover:scale-110">
-                  <AvatarImage src={member.avatar} alt={member.name} />
-                  <AvatarFallback className="bg-muted text-[10px] font-bold">
-                    {(member.name || "User").split(' ').map((n: string) => n[0]).join('').toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-              ))}
-              {project.teamMembers.length > 5 && (
-                <div className="h-10 w-10 rounded-full bg-muted border-2 border-background flex items-center justify-center text-[10px] font-bold text-muted-foreground">
-                  +{project.teamMembers.length - 5}
-                </div>
-              )}
+            <div className="text-[10px] font-bold text-muted-foreground/80 flex items-center gap-2 bg-white/5 px-4 py-1 rounded-full">
+              <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+              {project.teamMembers.length} Active Now
             </div>
           </CardContent>
         </Card>
-        
-        <Card className="border-primary/10 bg-card/50 backdrop-blur-sm shadow-lg hover:border-primary/20 transition-all">
-          <CardHeader className="pb-1 pt-4 text-center">
-            <CardTitle className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em]">Technology Stack</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col items-center justify-center pb-6">
-            <div className="text-4xl font-black tracking-tighter text-white mt-4">
-              {techStack.length}
-              <span className="text-sm font-medium text-muted-foreground ml-1 uppercase tracking-widest">Tech</span>
+
+        {/* Tech Stack */}
+        <Card className="bg-card/40 border-primary/10 backdrop-blur-md shadow-xl group hover:border-primary/30 transition-all duration-300">
+          <CardContent className="p-5 flex flex-col items-center justify-between h-[180px]">
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Technology Stack</span>
+            <div className="flex flex-col items-center gap-3 w-full">
+              <div className="flex items-baseline gap-1">
+                <span className="text-5xl font-black tracking-tighter text-white">{techStack.length}</span>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Tech</span>
+              </div>
+              <div className="flex flex-wrap justify-center gap-1.5 max-h-[50px] overflow-hidden px-2">
+                {(showAllTech ? techStack : techStack.slice(0, 3)).map((tech: string, i: number) => (
+                  <Badge key={i} variant="secondary" className="bg-primary/10 text-primary border-primary/10 text-[8px] font-black uppercase px-2 py-0">
+                    {tech}
+                  </Badge>
+                ))}
+                {techStack.length > 3 && (
+                  <Badge 
+                    variant="outline" 
+                    className="text-[8px] font-black text-muted-foreground border-muted-foreground/20 px-2 py-0 cursor-pointer"
+                    onClick={() => setShowAllTech(!showAllTech)}
+                  >
+                    {showAllTech ? "LESS" : `+${techStack.length - 3} MORE`}
+                  </Badge>
+                )}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1.5 mt-4 justify-center">
-              {(showAllTech ? techStack : techStack.slice(0, 3)).map((tech: string, i: number) => (
-                <Badge key={i} variant="secondary" className="text-[9px] font-bold px-2 py-0.5 bg-primary/10 text-primary-foreground border-none">
-                  {tech}
-                </Badge>
-              ))}
-              {techStack.length > 3 && (
-                <Badge 
-                  variant="outline" 
-                  className="text-[9px] font-bold px-2 py-0.5 cursor-pointer hover:bg-primary hover:text-primary-foreground transition-all border-primary/20"
-                  onClick={() => setShowAllTech(!showAllTech)}
-                >
-                  {showAllTech ? "LESS" : `+${techStack.length - 3} MORE`}
-                </Badge>
-              )}
+            <div className="flex items-center gap-2 text-[10px] font-bold text-primary/70">
+              <Code size={12} />
+              <span>Auto-detected</span>
             </div>
           </CardContent>
         </Card>
