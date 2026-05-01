@@ -265,11 +265,12 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
         console.log(`Log not found for week ${i}, fetching from GitHub...`);
         // Fetch commits for this week
         try {
-          const commits = await getRepoCommits(installationId, owner, repo, {
+          const commitData = await getRepoCommits(installationId, owner, repo, {
             since: weekStart.toISOString(),
             until: weekEnd.toISOString()
           });
 
+          const commits = commitData.commits;
           console.log(`Found ${commits.length} commits for week ${i}`);
 
           if (commits.length > 0) {

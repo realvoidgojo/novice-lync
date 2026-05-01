@@ -127,8 +127,8 @@ const ProjectCommitHistory = ({ repoUrl, projectId }: ProjectCommitHistoryProps)
   }
 
   // Flatten and group commits by date
-  const commitList = data?.pages.flatMap(page => page.commits) || [];
-  const totalCommits = data?.pages[0]?.total || 0;
+  const commitList = data?.pages.flatMap(page => Array.isArray(page) ? page : (page.commits || [])) || [];
+  const totalCommits = data?.pages[0]?.total || commitList.length;
 
   const groupedCommits = commitList.reduce((acc: any, commit: any) => {
     const date = format(new Date(commit.date), 'MMMM d, yyyy');
