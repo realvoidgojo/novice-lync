@@ -2,9 +2,27 @@ import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { getRepoInsights, getRepoContributorStats, getRepoCommits } from '../services/github.service.js';
 
+const statsCache = new Map<string, { data: any, timestamp: number }>();
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes cache
+
+export const clearDashboardCache = (userId?: string) => {
+  if (userId) {
+    statsCache.delete(userId);
+  } else {
+    statsCache.clear();
+  }
+};
+
 export const getStats = async (req: any, res: Response): Promise<void> => {
   try {
     const userId = req.user.id;
+
+    const cached = statsCache.get(userId);
+    if (cached && (Date.now() - cached.timestamp < CACHE_TTL)) {
+      res.json(cached.data);
+      return;
+    }
+
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { fullName: true, githubUsername: true, githubInstallationId: true }
@@ -117,13 +135,18 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
       }
     }
 
-    res.json({
+    const responseData = {
       connectedStudents,
       activeProjects: activeProjectsCount,
       pendingTasks,
       githubCommits,
       projectProgress
-    });
+    };
+
+    // Store in Cache
+    statsCache.set(userId, { data: responseData, timestamp: Date.now() });
+
+    res.json(responseData);
   } catch (error) {
     console.error('Dashboard Stats Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });

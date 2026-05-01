@@ -1,9 +1,21 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { io } from '../index.js';
+import { clearDashboardCache } from './dashboard.controller.js';
 
-const emitProjectUpdate = (projectId: string) => {
+const emitProjectUpdate = async (projectId: string) => {
   io.emit('milestoneUpdated', { projectId });
+  
+  // Also clear dashboard cache for involved users
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    include: { team: { include: { members: true } } }
+  });
+  
+  if (project) {
+    clearDashboardCache(project.team.leadId);
+    project.team.members.forEach(m => clearDashboardCache(m.userId));
+  }
 };
 
 export const getMilestones = async (req: any, res: Response) => {
