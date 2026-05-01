@@ -61,11 +61,12 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
       const totalSubTasks = milestones.reduce((sum: number, m: any) => sum + (m.subTasks?.length || 0), 0);
       const completedSubTasks = milestones.reduce((sum: number, m: any) => sum + (m.subTasks?.filter((s: any) => s.isCompleted).length || 0), 0);
 
-      let progress = 0;
+      let progressValue = 0;
       if (totalSubTasks > 0) {
-        progress = Math.round((completedSubTasks / totalSubTasks) * 100);
+        progressValue = Math.round((completedSubTasks / totalSubTasks) * 100);
       } else if (milestones.length > 0) {
-        progress = Math.round((milestones.filter((m: any) => m.isCompleted).length / milestones.length) * 100);
+        const completedMilestones = milestones.filter((m: any) => m.isCompleted).length;
+        progressValue = Math.round((completedMilestones / milestones.length) * 100);
       }
       
       // Calculate Pending SubMilestones as "Pending Tasks"
@@ -74,10 +75,10 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
 
       projectProgress.push({
         name: project.name || project.title,
-        completed: progress,
-        remaining: 100 - progress,
+        completed: progressValue,
+        remaining: 100 - progressValue,
         total: 100,
-        percentage: progress
+        percentage: progressValue
       });
 
       // Calculate GitHub Commits (aggregated from linked projects)
