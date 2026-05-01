@@ -36,7 +36,7 @@ const projectSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters"),
   name: z.string().min(3, "Name must be at least 3 characters"),
   description: z.string().min(10, "Description is required"),
-  githubRepo: z.string().url("Must be a valid URL"),
+  githubRepo: z.string().url("Must be a valid URL").optional().or(z.literal("")),
   teamId: z.string().min(1, "Please select a team"),
   techStack: z.string().optional(),
   startDate: z.string().optional(),
@@ -44,6 +44,8 @@ const projectSchema = z.object({
   website: z.string().url("Must be a valid URL").optional().or(z.literal("")),
   documentation: z.string().optional()
 });
+
+const projectEditSchema = projectSchema.omit({ teamId: true });
 
 const ProjectsPage = () => {
   const navigate = useNavigate();
@@ -91,6 +93,7 @@ const ProjectsPage = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
       toast.success("Project updated successfully!");
+      setEditingProjectId(null);
     },
     onError: (err: any) => {
       toast.error(err.response?.data?.error || "Failed to update project.");
@@ -122,6 +125,13 @@ const ProjectsPage = () => {
     defaultValues: { title: "", name: "", description: "", githubRepo: "", teamId: "", techStack: "", startDate: "", targetDeadline: "", website: "", documentation: "" }
   });
 
+  const { control: editControl, handleSubmit: handleEditSubmit, reset: resetEdit } = useForm({
+    resolver: zodResolver(projectEditSchema),
+    defaultValues: { title: "", name: "", description: "", githubRepo: "", techStack: "", startDate: "", targetDeadline: "", website: "", documentation: "" }
+  });
+
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
+
   const onSubmitAcademic = (data: any) => {
     createProjectMutation.mutate({ ...data, type: 'ACADEMIC' });
   };
@@ -141,7 +151,7 @@ const ProjectsPage = () => {
             </Badge>
             {isLead && (
               <div className="flex gap-1">
-                <Dialog>
+                <Dialog open={editingProjectId === project.id} onOpenChange={(open) => !open && setEditingProjectId(null)}>
                   <DialogTrigger asChild>
                     <Button 
                       variant="ghost" 
@@ -149,12 +159,12 @@ const ProjectsPage = () => {
                       className="h-8 w-8 text-muted-foreground hover:text-primary" 
                       onClick={(e) => {
                         e.stopPropagation();
-                        // Reset form with current project data
-                        resetAcademic({
+                        setEditingProjectId(project.id);
+                        resetEdit({
                           title: project.title,
                           name: project.name || "",
                           description: project.description,
-                          githubRepo: project.githubRepo,
+                          githubRepo: project.githubRepo || "",
                           techStack: project.techStack || "",
                           startDate: project.startDate ? new Date(project.startDate).toISOString().split('T')[0] : "",
                           targetDeadline: project.targetDeadline ? new Date(project.targetDeadline).toISOString().split('T')[0] : "",
@@ -175,8 +185,8 @@ const ProjectsPage = () => {
                       <DialogDescription className="text-muted-foreground/80">Modify your project identity and timeline.</DialogDescription>
                     </DialogHeader>
                     <div className="flex-1 overflow-y-auto px-8 py-4 border-y border-muted/30 min-h-0 bg-background/30">
-                      <form id={`edit-project-form-${project.id}`} onSubmit={handleAcademicSubmit((data) => updateProjectMutation.mutate({ id: project.id, data }))}>
-                        <ProjectDataForm control={academicControl} teams={[]} isEdit={true} />
+                      <form id={`edit-project-form-${project.id}`} onSubmit={handleEditSubmit((data) => updateProjectMutation.mutate({ id: project.id, data }))}>
+                        <ProjectDataForm control={editControl} teams={[]} isEdit={true} />
                       </form>
                     </div>
                     <DialogFooter className="p-6 pt-4 bg-muted/20">

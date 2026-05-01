@@ -57,7 +57,7 @@ const projectEditSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters"),
   name: z.string().optional(),
   description: z.string().min(10, "Description is required"),
-  githubRepo: z.string().url("Must be a valid URL"),
+  githubRepo: z.string().url("Must be a valid URL").optional().or(z.literal("")),
   techStack: z.string().optional(),
   startDate: z.string().optional(),
   targetDeadline: z.string().optional(),
@@ -420,6 +420,8 @@ const ProjectDashboard = () => {
     }
   };
 
+  const isLead = user?.id === project.team.leadId;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4">
@@ -447,7 +449,7 @@ const ProjectDashboard = () => {
             </p>
           </div>
 
-          {user?.id === project.team.leadId && (
+          {isLead && (
             <Dialog>
               <DialogTrigger asChild>
                 <Button variant="outline" size="icon" className="h-10 w-10 shrink-0">
@@ -578,65 +580,67 @@ const ProjectDashboard = () => {
               <Card className="border-primary/20 shadow-sm">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-lg">Project Links</CardTitle>
-                  <Dialog open={isEditLinksOpen} onOpenChange={setIsEditLinksOpen}>
-                    <DialogTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary">
-                        <Edit size={16} />
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-[500px]">
-                      <DialogHeader>
-                        <DialogTitle>Edit Project Links</DialogTitle>
-                        <DialogDescription>Update your project's repository, website, and documentation.</DialogDescription>
-                      </DialogHeader>
-                      <div className="space-y-4 py-4">
-                        <div className="space-y-2">
-                          <Label>GitHub Repository</Label>
-                          <Controller
-                            name="githubRepo"
-                            control={projectLinksControl}
-                            render={({ field, fieldState }) => (
-                              <div className="space-y-1">
-                                <Input {...field} placeholder="https://github.com/..." />
-                                {fieldState.error && <p className="text-xs text-destructive">{fieldState.error.message}</p>}
-                              </div>
-                            )}
-                          />
+                  {isLead && (
+                    <Dialog open={isEditLinksOpen} onOpenChange={setIsEditLinksOpen}>
+                      <DialogTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary">
+                          <Edit size={16} />
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="sm:max-w-[500px]">
+                        <DialogHeader>
+                          <DialogTitle>Edit Project Links</DialogTitle>
+                          <DialogDescription>Update your project's repository, website, and documentation.</DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4 py-4">
+                          <div className="space-y-2">
+                            <Label>GitHub Repository</Label>
+                            <Controller
+                              name="githubRepo"
+                              control={projectLinksControl}
+                              render={({ field, fieldState }) => (
+                                <div className="space-y-1">
+                                  <Input {...field} placeholder="https://github.com/..." />
+                                  {fieldState.error && <p className="text-xs text-destructive">{fieldState.error.message}</p>}
+                                </div>
+                              )}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Website URL</Label>
+                            <Controller
+                              name="website"
+                              control={projectLinksControl}
+                              render={({ field, fieldState }) => (
+                                <div className="space-y-1">
+                                  <Input {...field} placeholder="https://..." />
+                                  {fieldState.error && <p className="text-xs text-destructive">{fieldState.error.message}</p>}
+                                </div>
+                              )}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Documentation (Upload)</Label>
+                            <Controller
+                              name="documentation"
+                              control={projectLinksControl}
+                              render={({ field }) => (
+                                <FileUpload
+                                  onUploadComplete={(url) => field.onChange(url)}
+                                  onRemove={() => field.onChange("")}
+                                  defaultValue={field.value}
+                                />
+                              )}
+                            />
+                          </div>
                         </div>
-                        <div className="space-y-2">
-                          <Label>Website URL</Label>
-                          <Controller
-                            name="website"
-                            control={projectLinksControl}
-                            render={({ field, fieldState }) => (
-                              <div className="space-y-1">
-                                <Input {...field} placeholder="https://..." />
-                                {fieldState.error && <p className="text-xs text-destructive">{fieldState.error.message}</p>}
-                              </div>
-                            )}
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Documentation (Upload)</Label>
-                          <Controller
-                            name="documentation"
-                            control={projectLinksControl}
-                            render={({ field }) => (
-                              <FileUpload
-                                onUploadComplete={(url) => field.onChange(url)}
-                                onRemove={() => field.onChange("")}
-                                defaultValue={field.value}
-                              />
-                            )}
-                          />
-                        </div>
-                      </div>
-                      <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsEditLinksOpen(false)}>Cancel</Button>
-                        <Button onClick={handleLinksSubmit((data) => updateProjectMutation.mutate(data))}>Save Changes</Button>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
+                        <DialogFooter>
+                          <Button variant="outline" onClick={() => setIsEditLinksOpen(false)}>Cancel</Button>
+                          <Button onClick={handleLinksSubmit((data) => updateProjectMutation.mutate(data))}>Save Changes</Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
+                  )}
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="space-y-1">
