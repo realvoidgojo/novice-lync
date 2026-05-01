@@ -497,22 +497,7 @@ const ProjectDashboard = () => {
         </div>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Progress</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex justify-between items-end mb-1">
-              <div className="text-2xl font-bold">{dynamicProgress}%</div>
-              <div className="text-xs text-muted-foreground">
-                {milestones.filter((m: any) => m.isCompleted).length} / {milestones.length} Milestones
-              </div>
-            </div>
-            <Progress value={dynamicProgress} className="h-2 mt-2" />
-          </CardContent>
-        </Card>
-        
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">Timeline</CardTitle>
