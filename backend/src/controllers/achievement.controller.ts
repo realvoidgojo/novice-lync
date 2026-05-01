@@ -25,7 +25,7 @@ export const getAchievements = async (req: any, res: Response) => {
     
     console.log(`[Backend DEBUG] Query complete. Found ${certifications.length} certifications and ${achievements.length} achievements for userId "${user.id}"`);
     
-    if (certifications.length > 0) {
+    if (certifications.length > 0 && certifications[0]) {
       console.log(`[Backend DEBUG] Sample Cert Name: "${certifications[0].name}", Status: "${certifications[0].status}"`);
     }
 
