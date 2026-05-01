@@ -274,23 +274,30 @@ export async function getRepoCollaborators(installationId: string, owner: string
     return handleGithubError(error, owner, repo, installationId, "Collaborators");
   }
 }
-export async function getRepoContributorStats(installationId: string, owner: string, repo: string) {
+export async function getRepoContributorStats(installationId: string, owner: string, repo: string, retries = 3) {
   const githubApp = getGithubApp();
   const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
 
   try {
-    const response = await octokit.rest.repos.getContributorsStats({ owner, repo });
+    let response = await octokit.rest.repos.getContributorsStats({ owner, repo });
     
-    // GitHub returns 200 with data, or 202 if it's compiling
+    // GitHub returns 202 Accepted if it's still compiling stats. We wait and retry.
+    let currentRetry = 0;
+    while (response.status === 202 && currentRetry < retries) {
+      console.log(`[GitHub Service] 202 Accepted for ${owner}/${repo}. Retrying in 2s... (${currentRetry + 1}/${retries})`);
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      response = await octokit.rest.repos.getContributorsStats({ owner, repo });
+      currentRetry++;
+    }
+    
     return {
       status: response.status,
-      data: response.data || []
+      data: Array.isArray(response.data) ? response.data : []
     };
   } catch (error: any) {
     console.warn(`GITHUB CONTRIBUTOR STATS WARNING: ${error.message} (owner: ${owner}, repo: ${repo})`);
-    // Return empty stats gracefully instead of crashing the dashboard
     return {
-      status: error.status || 404,
+      status: error.status || 500,
       data: []
     };
   }
