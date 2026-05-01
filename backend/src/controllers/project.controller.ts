@@ -1,6 +1,102 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { supabase } from '../lib/supabase.js';
+import { getRepoContributorStats } from '../services/github.service.js';
+
+export const getProjectTeamStats = async (req: any, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user.id;
+    
+    const project = await prisma.project.findUnique({
+      where: { id },
+      include: {
+        team: {
+          include: {
+            lead: true,
+            members: { include: { user: true } }
+          }
+        }
+      }
+    });
+    
+    if (!project) return res.status(404).json({ error: 'Project not found' });
+    
+    // Auth check
+    const isMember = project.team.leadId === userId || project.team.members.some(m => m.userId === userId && m.status === 'ACCEPTED');
+    if (!isMember) return res.status(403).json({ error: 'Access denied' });
+
+    // Combine lead and members into a single list for stats
+    const allTeamMembers = [
+      { user: project.team.lead },
+      ...project.team.members.filter(m => m.status === 'ACCEPTED')
+    ];
+
+    if (!project.githubRepo) {
+      return res.json({ 
+        members: allTeamMembers.map(m => ({
+          name: m.user.fullName,
+          githubUsername: m.user.githubUsername,
+          avatar: m.user.avatar,
+          contribPercentage: 0,
+          additions: 0,
+          deletions: 0,
+          commits: 0
+        })) 
+      });
+    }
+
+    // Extract owner/repo
+    const match = project.githubRepo.match(/github\.com\/([^/]+)\/([^/.]+)/);
+    if (!match) return res.status(400).json({ error: 'Invalid GitHub URL' });
+    const [, owner, repo] = match;
+
+    const installationId = project.team.lead.githubInstallationId || req.user.githubInstallationId;
+    if (!installationId) {
+      return res.json({ 
+        members: allTeamMembers.map(m => ({
+          name: m.user.fullName,
+          githubUsername: m.user.githubUsername,
+          avatar: m.user.avatar,
+          contribPercentage: 0,
+          additions: 0,
+          deletions: 0,
+          commits: 0
+        })) 
+      });
+    }
+
+    const stats = await getRepoContributorStats(installationId as string, owner as string, repo as string);
+    
+    const totalCommits = stats.data.reduce((sum: number, c: any) => sum + (c.total || 0), 0);
+    
+    const members = allTeamMembers.map((m: any) => {
+      const ghUser = stats.data.find((c: any) => 
+        c.author?.login?.toLowerCase() === m.user.githubUsername?.toLowerCase()
+      );
+      
+      const commits = ghUser?.total || 0;
+      // 'weeks' is an array of { w: timestamp, a: additions, d: deletions, c: commits }
+      const additions = ghUser?.weeks?.reduce((sum: number, w: any) => sum + (w.a || 0), 0) || 0;
+      const deletions = ghUser?.weeks?.reduce((sum: number, w: any) => sum + (w.d || 0), 0) || 0;
+      
+      return {
+        name: m.user.fullName,
+        githubUsername: m.user.githubUsername,
+        avatar: m.user.avatar,
+        contribPercentage: totalCommits > 0 ? Math.round((commits / totalCommits) * 100) : 0,
+        additions,
+        deletions,
+        commits
+      };
+    });
+
+    res.json({ members });
+  } catch (error: any) {
+    console.error('Get Team Stats Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
 
 export const getProjects = async (req: any, res: Response) => {
   try {

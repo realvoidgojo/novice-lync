@@ -46,6 +46,7 @@ import ProjectActivityFeed from "./project/ProjectActivityFeed";
 import ProjectGitHubInsights from "./project/ProjectGitHubInsights";
 import ProjectCommitHistory from "./project/ProjectCommitHistory";
 import ProjectContributorStats from "./project/ProjectContributorStats";
+import ProjectTeamTab from "./project/ProjectTeamTab";
 import ProjectKanbanBoard from "./project/ProjectKanbanBoard";
 import { CreateMilestoneDialog } from "./project/CreateMilestoneDialog";
 import { CreateTaskDialog } from "./project/CreateTaskDialog";
@@ -1011,60 +1012,10 @@ const ProjectDashboard = () => {
 
         
         <TabsContent value="team" className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <Card className="lg:col-span-1">
-              <CardHeader>
-                <CardTitle className="text-lg">Team Members</CardTitle>
-                <CardDescription>People working on this project</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-6">
-                  {teamMembersList.map((member: any) => (
-                    <div key={member.id} className="flex items-start gap-4 pb-6 border-b last:border-0 last:pb-0">
-                      <Avatar className="h-10 w-10 shrink-0">
-                        <AvatarImage src={member.avatar} alt={member.name} />
-                        <AvatarFallback>{(member.name || "User").split(' ').map((n: string) => n[0]).join('').toUpperCase()}</AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium text-base truncate">{member.name}</div>
-                        <div className="text-xs text-muted-foreground truncate">{member.role}</div>
-                        <div className="flex items-center gap-1 mt-1">
-                          <Star size={12} className="text-amber-400 shrink-0" />
-                          <span className="text-xs">{member.contribution}% contrib.</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-            
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle className="text-lg">Code Contributions</CardTitle>
-                <CardDescription>Lines of code added and deleted by members</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="h-80">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={codeContributionData}
-                      margin={{ top: 20, right: 30, left: 20, bottom: 30 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="name" tick={{fontSize: 12}} />
-                      <YAxis tick={{fontSize: 12}} />
-                      <Tooltip cursor={{fill: 'rgba(255,255,255,0.05)'}} />
-                      <Legend />
-                      <Bar dataKey="additions" fill="#4ade80" name="Additions" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="deletions" fill="#f87171" name="Deletions" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="commits" fill="#60a5fa" name="Commits" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+          <ProjectTeamTab 
+            projectId={project.id} 
+            repoUrl={projectRepository} 
+          />
         </TabsContent>
         
         <TabsContent value="tasks" className="space-y-6">
