@@ -85,6 +85,7 @@ const ProjectDashboard = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [isEditLinksOpen, setIsEditLinksOpen] = useState(false);
+  const [showAllTech, setShowAllTech] = useState(false);
   const [editData, setEditData] = useState({
     githubRepo: "",
     website: "",
@@ -556,14 +557,18 @@ const ProjectDashboard = () => {
           <CardContent>
             <div className="text-2xl font-bold">{techStack.length} technologies</div>
             <div className="flex flex-wrap gap-1 mt-2">
-              {techStack.slice(0, 3).map((tech: string, i: number) => (
+              {(showAllTech ? techStack : techStack.slice(0, 3)).map((tech: string, i: number) => (
                 <Badge key={i} variant="secondary" className="text-xs">
                   {tech}
                 </Badge>
               ))}
               {techStack.length > 3 && (
-                <Badge variant="outline" className="text-xs">
-                  +{techStack.length - 3} more
+                <Badge 
+                  variant="outline" 
+                  className="text-xs cursor-pointer hover:bg-primary/10 transition-colors"
+                  onClick={() => setShowAllTech(!showAllTech)}
+                >
+                  {showAllTech ? "show less" : `+${techStack.length - 3} more`}
                 </Badge>
               )}
             </div>
@@ -600,7 +605,7 @@ const ProjectDashboard = () => {
             </CardHeader>
             <CardContent className="pt-0">
               <div className="h-40 -mt-4">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" key={`progress-chart-${dynamicProgress}`}>
                   <BarChart
                     layout="vertical"
                     data={[{ name: project.name || project.title, progress: dynamicProgress }]}
