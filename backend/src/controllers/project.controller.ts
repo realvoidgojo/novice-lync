@@ -64,7 +64,7 @@ export const getProjectById = async (req: any, res: Response) => {
 
 export const createProject = async (req: any, res: Response) => {
   try {
-    const { title, description, githubRepo, website, documentation, type, teamId, techStack, startDate, targetDeadline } = req.body;
+    const { title, name, description, githubRepo, website, documentation, type, teamId, techStack, startDate, targetDeadline } = req.body;
     const userId = req.user.id;
     
     const team = await prisma.team.findUnique({ where: { id: teamId } });
@@ -90,6 +90,7 @@ export const createProject = async (req: any, res: Response) => {
     const project = await prisma.project.create({
       data: {
         title,
+        name,
         description,
         githubRepo,
         website,
@@ -99,7 +100,7 @@ export const createProject = async (req: any, res: Response) => {
         startDate: startDate ? new Date(startDate) : null,
         targetDeadline: targetDeadline ? new Date(targetDeadline) : null,
         team: { connect: { id: teamId } }
-      },
+      } as any,
       include: {
         team: true
       }
@@ -115,7 +116,7 @@ export const createProject = async (req: any, res: Response) => {
 export const updateProject = async (req: any, res: Response) => {
   try {
     const { id } = req.params;
-    const { title, description, githubRepo, website, documentation, techStack, startDate, targetDeadline, analytics, progress, status } = req.body;
+    const { title, name, description, githubRepo, website, documentation, techStack, startDate, targetDeadline, analytics, progress, status } = req.body;
     const userId = req.user.id;
     
     const project = await prisma.project.findUnique({
@@ -132,6 +133,7 @@ export const updateProject = async (req: any, res: Response) => {
     // Build update data - only include fields that are explicitly provided
     const updateData: any = {};
     if (title !== undefined) updateData.title = title || project.title;
+    if (name !== undefined) updateData.name = name || (project as any).name;
     if (description !== undefined) updateData.description = description || project.description;
     
     // Sync githubRepo

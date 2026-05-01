@@ -86,6 +86,7 @@ model TeamMember {
 model Project {
   id             String      @id @default(uuid())
   title          String
+  name           String?     // Short Name
   description    String
   startDate      DateTime?
   teamId         String      @unique
@@ -142,6 +143,10 @@ model ConnectionRequest {
   createdAt  DateTime      @default(now())
   receiver   User          @relation("ReceivedRequests", fields: [receiverId], references: [id])
   sender     User          @relation("SentRequests", fields: [senderId], references: [id])
+
+  @@unique([senderId, receiverId])
+  @@index([senderId])
+  @@index([receiverId])
 }
 
 model Community {

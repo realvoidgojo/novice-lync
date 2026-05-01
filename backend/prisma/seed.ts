@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { Role, Year } from '@prisma/client';
+import { Role, Year, RequestStatus, TeamType, ProjectType } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../src/lib/prisma.js';
 
@@ -7,20 +7,26 @@ async function main() {
   console.log('Seeding database...');
 
   // Clear existing data (order matters due to foreign keys)
+  console.log('Purging existing data...');
+  await prisma.weeklyLog.deleteMany();
+  await prisma.mentorReview.deleteMany();
   await prisma.communityMember.deleteMany();
   await prisma.community.deleteMany();
   await prisma.connectionRequest.deleteMany();
   await prisma.certification.deleteMany();
   await prisma.achievement.deleteMany();
   await prisma.message.deleteMany();
+  await prisma.eventAttendee.deleteMany();
   await prisma.event.deleteMany();
   await prisma.project.deleteMany();
   await prisma.teamMember.deleteMany();
   await prisma.team.deleteMany();
+  await prisma.domain.deleteMany();
   await prisma.user.deleteMany();
 
   const defaultPassword = await bcrypt.hash('pass123', 10);
 
+  console.log('Creating users...');
   const manoj = await prisma.user.create({
     data: {
       id: '9c9b8ac8-cc07-4ab4-a5fb-c9d3d5b76e71',

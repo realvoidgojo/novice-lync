@@ -26,7 +26,9 @@ import {
   GitCommit,
   BarChart2,
   Edit,
-  Trash2
+  Trash2,
+  Settings,
+  ArrowRight
 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import ProjectGitHubInsights from "./project/ProjectGitHubInsights";
@@ -46,6 +48,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FileUpload } from "@/components/shared/FileUpload";
 import { toast } from "sonner";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { ProjectDataForm } from "./project/ProjectDataForm";
+
+const projectEditSchema = z.object({
+  title: z.string().min(3, "Title must be at least 3 characters"),
+  name: z.string().optional(),
+  description: z.string().min(10, "Description is required"),
+  githubRepo: z.string().url("Must be a valid URL"),
+  techStack: z.string().optional(),
+  startDate: z.string().optional(),
+  targetDeadline: z.string().optional(),
+  website: z.string().url("Must be a valid URL").optional().or(z.literal("")),
+  documentation: z.string().optional()
+});
 
 // Project dashboard component
 const ProjectDashboard = () => {
@@ -69,6 +87,20 @@ const ProjectDashboard = () => {
         website: data.website || "",
         documentation: data.documentation || ""
       });
+      
+      // Sync edit form
+      resetEditForm({
+        title: data.title || "",
+        name: data.name || "",
+        description: data.description || "",
+        githubRepo: data.githubRepo || "",
+        techStack: data.techStack || "",
+        startDate: data.startDate ? new Date(data.startDate).toISOString().split('T')[0] : "",
+        targetDeadline: data.targetDeadline ? new Date(data.targetDeadline).toISOString().split('T')[0] : "",
+        website: data.website || "",
+        documentation: data.documentation || ""
+      });
+      
       return data;
     }
   });
@@ -149,6 +181,37 @@ const ProjectDashboard = () => {
     enabled: !!projectRepository && isGithubAppConnected,
   });
 
+  const { control: editProjectControl, handleSubmit: handleEditProjectSubmit, reset: resetEditForm } = useForm({
+    resolver: zodResolver(projectEditSchema),
+    defaultValues: {
+      title: "",
+      name: "",
+      description: "",
+      githubRepo: "",
+      techStack: "",
+      startDate: "",
+      targetDeadline: "",
+      website: "",
+      documentation: ""
+    }
+  });
+
+  const updateProjectMutation = useMutation({
+    mutationFn: (data: any) => api.patch(`/dashboard/projects/${projectId}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['projectDetails', projectId] });
+      toast.success("Project updated successfully!");
+      setIsEditLinksOpen(false);
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.error || "Failed to update project.");
+    }
+  });
+
+  const onUpdateProject = (data: any) => {
+    updateProjectMutation.mutate(data);
+  };
+
   // Calculate tech stack from github language data if available
   const techStack = useMemo(() => {
     if (githubInsights?.languages) {
@@ -219,19 +282,7 @@ const ProjectDashboard = () => {
      return project?.analytics?.codeContribution || projectData?.codeContribution || [];
   }, [githubStats, projectData, project?.analytics]);
 
-  const updateProjectMutation = useMutation({
-    mutationFn: (data: any) => api.patch(`/dashboard/projects/${projectId}`, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['projectDetails', projectId] });
-      toast.success("Project updated successfully");
-      setIsEditLinksOpen(false);
-    },
-    onError: (error: any) => {
-      const errorMessage = error.response?.data?.details || error.message || "Failed to update project";
-      toast.error(`Update Error: ${errorMessage}`);
-      console.error("Project update failed:", error);
-    }
-  });
+
 
   const updateMilestonesMutation = useMutation({
     mutationFn: (data: { milestones: any[], progress?: number }) => api.patch(`/dashboard/projects/${projectId}/milestones`, data),
@@ -357,10 +408,50 @@ const ProjectDashboard = () => {
         </Button>
         
         <div className="flex justify-between items-start">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">{project.title}</h1>
-            <p className="text-muted-foreground mt-1 max-w-3xl">{project.description}</p>
+          <div className="flex-1">
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold tracking-tight">{project.title}</h1>
+              {project.name && (
+                <Badge variant="outline" className="bg-muted text-muted-foreground border-muted font-medium">
+                  {project.name}
+                </Badge>
+              )}
+            </div>
+            <p className="text-muted-foreground mt-2 max-w-3xl line-clamp-3 leading-relaxed">
+              {project.description}
+            </p>
           </div>
+
+          {user?.id === project.team.leadId && (
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="icon" className="h-10 w-10 shrink-0">
+                  <Settings size={18} />
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
+                <DialogHeader className="p-6 pb-2">
+                  <DialogTitle className="text-2xl font-bold">Project Settings</DialogTitle>
+                  <DialogDescription>Update your project details and timeline.</DialogDescription>
+                </DialogHeader>
+                <div className="flex-1 overflow-y-auto px-8 py-4 border-y border-muted/30">
+                  <ProjectDataForm 
+                    control={editProjectControl} 
+                    teams={[]} // Not needed for edit
+                    isEdit={true}
+                  />
+                </div>
+                <DialogFooter className="p-6 pt-4 bg-muted/20">
+                  <Button 
+                    onClick={handleEditProjectSubmit(onUpdateProject)}
+                    disabled={updateProjectMutation.isPending}
+                  >
+                    {updateProjectMutation.isPending ? "Saving..." : "Save Changes"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          )}
         </div>
       </div>
       

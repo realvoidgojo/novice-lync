@@ -14,9 +14,10 @@ import { cn } from "@/lib/utils";
 interface ProjectDataFormProps {
   control: any;
   teams: any[];
+  isEdit?: boolean;
 }
 
-export const ProjectDataForm = ({ control, teams }: ProjectDataFormProps) => {
+export const ProjectDataForm = ({ control, teams, isEdit }: ProjectDataFormProps) => {
   return (
     <div className="space-y-8 py-4">
       {/* Basic Info Section */}
@@ -142,31 +143,33 @@ export const ProjectDataForm = ({ control, teams }: ProjectDataFormProps) => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-2">
-              <Users size={14} className="text-muted-foreground" />
-              <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground/80">Assign Team</Label>
+          {!isEdit && (
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                <Users size={14} className="text-muted-foreground" />
+                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground/80">Assign Team</Label>
+              </div>
+              <Controller
+                name="teamId"
+                control={control}
+                render={({ field, fieldState }) => (
+                  <div className="space-y-1.5">
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <SelectTrigger className={`h-11 bg-background/50 border-muted-foreground/20 focus:border-primary/50 transition-all ${fieldState.error ? "border-destructive/50 ring-destructive/20" : ""}`}>
+                        <SelectValue placeholder="Select team you lead" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {teams.map((t: any) => (
+                          <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {fieldState.error && <p className="text-[11px] text-destructive font-semibold px-1">{fieldState.error.message}</p>}
+                  </div>
+                )}
+              />
             </div>
-            <Controller
-              name="teamId"
-              control={control}
-              render={({ field, fieldState }) => (
-                <div className="space-y-1.5">
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <SelectTrigger className={`h-11 bg-background/50 border-muted-foreground/20 focus:border-primary/50 transition-all ${fieldState.error ? "border-destructive/50 ring-destructive/20" : ""}`}>
-                      <SelectValue placeholder="Select team you lead" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {teams.map((t: any) => (
-                        <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {fieldState.error && <p className="text-[11px] text-destructive font-semibold px-1">{fieldState.error.message}</p>}
-                </div>
-              )}
-            />
-          </div>
+          )}
           <div className="space-y-2.5">
             <div className="flex items-center gap-2">
               <Code2 size={14} className="text-muted-foreground" />

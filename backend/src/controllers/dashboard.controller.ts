@@ -66,7 +66,7 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
       const completedTasks = tasks.filter((t: any) => t.status === 'Done').length;
       
       projectProgress.push({
-        name: project.title,
+        name: (project as any).name || project.title,
         completed: completedTasks,
         remaining: totalTasks > 0 ? (totalTasks - completedTasks) : 0,
         total: totalTasks,
