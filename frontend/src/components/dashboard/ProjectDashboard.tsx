@@ -159,7 +159,8 @@ const ProjectDashboard = () => {
     // Resolve deadline: prefer 'deadline', fallback to 'targetDeadline'
     targetDeadline: projectData.targetDeadline || null,
     // Transform Prisma relational objects into the flat arrays expected by the UI
-    team: Array.isArray(projectData.team) 
+    team: projectData.team,
+    teamMembers: Array.isArray(projectData.team) 
       ? projectData.team.map((member: any) => ({
           ...member,
           name: member.name || member.fullName || "User"
