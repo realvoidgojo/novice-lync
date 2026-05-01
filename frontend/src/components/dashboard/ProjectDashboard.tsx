@@ -48,7 +48,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FileUpload } from "@/components/shared/FileUpload";
 import { toast } from "sonner";
-import { useForm } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { ProjectDataForm } from "./project/ProjectDataForm";
@@ -61,6 +61,12 @@ const projectEditSchema = z.object({
   techStack: z.string().optional(),
   startDate: z.string().optional(),
   targetDeadline: z.string().optional(),
+  website: z.string().url("Must be a valid URL").optional().or(z.literal("")),
+  documentation: z.string().optional()
+});
+
+const projectLinksSchema = z.object({
+  githubRepo: z.string().url("Must be a valid URL").optional().or(z.literal("")),
   website: z.string().url("Must be a valid URL").optional().or(z.literal("")),
   documentation: z.string().optional()
 });
@@ -180,6 +186,25 @@ const ProjectDashboard = () => {
     },
     enabled: !!projectRepository && isGithubAppConnected,
   });
+
+  const { control: projectLinksControl, handleSubmit: handleLinksSubmit, reset: resetLinksForm } = useForm({
+    resolver: zodResolver(projectLinksSchema),
+    defaultValues: {
+      githubRepo: "",
+      website: "",
+      documentation: ""
+    }
+  });
+
+  useEffect(() => {
+    if (projectData) {
+      resetLinksForm({
+        githubRepo: projectData.githubRepo || "",
+        website: projectData.website || "",
+        documentation: projectData.documentation || ""
+      });
+    }
+  }, [projectData, resetLinksForm]);
 
   const { control: editProjectControl, handleSubmit: handleEditProjectSubmit, reset: resetEditForm } = useForm({
     resolver: zodResolver(projectEditSchema),
@@ -564,35 +589,51 @@ const ProjectDashboard = () => {
                         <DialogTitle>Edit Project Links</DialogTitle>
                         <DialogDescription>Update your project's repository, website, and documentation.</DialogDescription>
                       </DialogHeader>
-                      <div className="grid gap-4 py-4">
-                        <div className="grid gap-2">
+                      <div className="space-y-4 py-4">
+                        <div className="space-y-2">
                           <Label>GitHub Repository</Label>
-                          <Input 
-                            value={editData.githubRepo} 
-                            onChange={(e) => setEditData({...editData, githubRepo: e.target.value})}
-                            placeholder="https://github.com/..."
+                          <Controller
+                            name="githubRepo"
+                            control={projectLinksControl}
+                            render={({ field, fieldState }) => (
+                              <div className="space-y-1">
+                                <Input {...field} placeholder="https://github.com/..." />
+                                {fieldState.error && <p className="text-xs text-destructive">{fieldState.error.message}</p>}
+                              </div>
+                            )}
                           />
                         </div>
-                        <div className="grid gap-2">
+                        <div className="space-y-2">
                           <Label>Website URL</Label>
-                          <Input 
-                            value={editData.website} 
-                            onChange={(e) => setEditData({...editData, website: e.target.value})}
-                            placeholder="https://..."
+                          <Controller
+                            name="website"
+                            control={projectLinksControl}
+                            render={({ field, fieldState }) => (
+                              <div className="space-y-1">
+                                <Input {...field} placeholder="https://..." />
+                                {fieldState.error && <p className="text-xs text-destructive">{fieldState.error.message}</p>}
+                              </div>
+                            )}
                           />
                         </div>
-                        <div className="grid gap-2">
+                        <div className="space-y-2">
                           <Label>Documentation (Upload)</Label>
-                          <FileUpload 
-                            onUploadComplete={(url) => setEditData({...editData, documentation: url})}
-                            onRemove={() => setEditData({...editData, documentation: ""})}
-                            defaultValue={editData.documentation}
+                          <Controller
+                            name="documentation"
+                            control={projectLinksControl}
+                            render={({ field }) => (
+                              <FileUpload
+                                onUploadComplete={(url) => field.onChange(url)}
+                                onRemove={() => field.onChange("")}
+                                defaultValue={field.value}
+                              />
+                            )}
                           />
                         </div>
                       </div>
                       <DialogFooter>
                         <Button variant="outline" onClick={() => setIsEditLinksOpen(false)}>Cancel</Button>
-                        <Button onClick={() => updateProjectMutation.mutate(editData)}>Save Changes</Button>
+                        <Button onClick={handleLinksSubmit((data) => updateProjectMutation.mutate(data))}>Save Changes</Button>
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>

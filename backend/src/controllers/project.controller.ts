@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
+import { supabase } from '../lib/supabase.js';
 
 export const getProjects = async (req: any, res: Response) => {
   try {
@@ -142,7 +143,27 @@ export const updateProject = async (req: any, res: Response) => {
     }
     
     if (website !== undefined) updateData.website = website || null;
-    if (documentation !== undefined) updateData.documentation = documentation || null;
+    
+    if (documentation !== undefined) {
+      // If we are replacing an existing document, delete the old one from storage
+      if (project.documentation && project.documentation !== documentation) {
+        try {
+          // Extract file path from Supabase URL
+          // Format: https://.../storage/v1/object/public/project-documents/FILENAME
+          const url = project.documentation;
+          if (url.includes('project-documents/')) {
+            const fileName = url.split('project-documents/').pop();
+            if (fileName) {
+              console.log(`[Storage] Deleting old file: ${fileName}`);
+              await supabase.storage.from('project-documents').remove([fileName]);
+            }
+          }
+        } catch (storageError) {
+          console.error('[Storage] Failed to delete old documentation:', storageError);
+        }
+      }
+      updateData.documentation = documentation || null;
+    }
     if (techStack !== undefined) updateData.techStack = techStack || project.techStack;
 
     // Safe Date conversions
