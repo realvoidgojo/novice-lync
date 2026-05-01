@@ -297,7 +297,7 @@ const ProjectDashboard = () => {
     return project?.requiredRoles || [];
   }, [githubInsights, project?.requiredRoles]);
 
-  const teamMembersList = project?.team || [];
+  const teamMembersList = project?.teamMembers || [];
 
   const codeContributionData = useMemo(() => {
     if (githubStats?.contributors) {
@@ -511,9 +511,9 @@ const ProjectDashboard = () => {
             <CardTitle className="text-sm font-medium text-muted-foreground">Team Size</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{project.team.length} members</div>
+            <div className="text-2xl font-bold">{project.teamMembers.length} members</div>
             <div className="flex -space-x-2 mt-2">
-              {project.team.map((member: any) => (
+              {project.teamMembers.map((member: any) => (
                 <Avatar key={member.id} className="h-8 w-8 border-2 border-background">
                   <AvatarImage src={member.avatar} alt={member.name} />
                   <AvatarFallback>{(member.name || "User").split(' ').map((n: string) => n[0]).join('').toUpperCase()}</AvatarFallback>
