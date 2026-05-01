@@ -49,7 +49,7 @@ model User {
   isVerified           Boolean             @default(false)
   expertise            String[]            @default([])
   createdAt            DateTime            @default(now())
-  updatedAt            DateTime            @updatedAt
+  updatedAt            DateTime            @updatedAt @default(now())
   isActive             Boolean             @default(true)
   lastLogin            DateTime?
 }
@@ -60,7 +60,7 @@ model Team {
   leadId    String
   mentorId  String?
   createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  updatedAt      DateTime     @updatedAt @default(now())
   type      TeamType
   projects  Project?
   lead      User         @relation("TeamLead", fields: [leadId], references: [id])
@@ -91,7 +91,7 @@ model Project {
   teamId         String      @unique
   embedding      Float[]     @default([])
   createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  updatedAt      DateTime    @updatedAt @default(now())
   githubRepo     String
   targetDeadline DateTime?
   techStack      String?
