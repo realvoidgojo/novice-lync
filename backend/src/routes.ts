@@ -14,6 +14,7 @@ import { updateProfile, changePassword, verifyAndUpdateGithub, getPublicProfile 
 import { handleGithubCallback, saveGithubInstallation, deleteGithubInstallation, getStudentInsights, handleGithubWebhook, syncGithubInstallation, getProjectCommits, getProjectBranches, getProjectCollaborators, getProjectContributorStats } from './controllers/github.controller.js';
 import { getMentees, submitReview, getMentorAnalytics, getMentorRecommendations, getTeamProjectOverview, getWeeklyLogs, updateWeeklyLogNote } from './controllers/mentor.controller.js';
 import { changeUserRole, approveCertification, approveCommunity, bulkImportUsers, getDashboardAnalytics, getUserStatistics, getDepartmentDashboard, manageDomains, getDomains, verifyUser, getCertifications, getCommunities, getAchievements as adminGetAchievements, approveAchievement, createCommunity, getCommunityMembers, getEventAttendees } from './controllers/admin.controller.js';
+import { getMilestones, createMilestone, toggleMilestone, toggleSubMilestone, deleteMilestone } from './controllers/milestone.controller.js';
 import { roleMiddleware } from './middleware/role.middleware.js';
 
 const router = Router();
@@ -35,6 +36,13 @@ router.patch('/dashboard/projects/:id', authMiddleware, updateProject);
 router.patch('/dashboard/projects/:id/milestones', authMiddleware, updateProjectMilestones);
 router.patch('/dashboard/projects/:id/tasks', authMiddleware, updateProjectTasks);
 router.delete('/dashboard/projects/:id', authMiddleware, deleteProject);
+
+// Milestone Routes
+router.get('/projects/:projectId/milestones', authMiddleware, getMilestones);
+router.post('/projects/:projectId/milestones', authMiddleware, createMilestone);
+router.patch('/milestones/:id/toggle', authMiddleware, toggleMilestone);
+router.patch('/submilestones/:id/toggle', authMiddleware, toggleSubMilestone);
+router.delete('/milestones/:id', authMiddleware, deleteMilestone);
 
 // Event Routes
 router.get('/events', getAllEvents);

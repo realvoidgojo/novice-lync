@@ -8,7 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-  PieChart, Pie, Cell, LineChart, Line
+  PieChart, Pie, Cell, LineChart, Line, AreaChart, Area
 } from "recharts";
 import { 
   Github, 
@@ -28,18 +28,24 @@ import {
   Edit,
   Trash2,
   Settings,
-  ArrowRight
+  ArrowRight,
+  Plus,
+  GitBranch,
+  Layout,
+  Activity
 } from "lucide-react";
+import { format } from "date-fns";
+import { cn } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import ProjectGitHubInsights from "./project/ProjectGitHubInsights";
-import ProjectCommitHistory from "./project/ProjectCommitHistory";
-import ProjectContributorStats from "./project/ProjectContributorStats";
-import ProjectKanbanBoard from "./project/ProjectKanbanBoard";
-import ProjectActivityFeed from "./project/ProjectActivityFeed";
 import { useAuth } from "@/contexts/AuthContext";
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { ProjectActivityFeed } from "./project/ProjectActivityFeed";
+import { ProjectGitHubInsights } from "./project/ProjectGitHubInsights";
+import { ProjectCommitHistory } from "./project/ProjectCommitHistory";
+import { ProjectContributorStats } from "./project/ProjectContributorStats";
+import { ProjectKanbanBoard } from "./project/ProjectKanbanBoard";
 import { CreateMilestoneDialog } from "./project/CreateMilestoneDialog";
 import { CreateTaskDialog } from "./project/CreateTaskDialog";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -239,6 +245,49 @@ const ProjectDashboard = () => {
     updateProjectMutation.mutate(data);
   };
 
+  const { data: milestones = [], isLoading: loadingMilestones } = useQuery({
+    queryKey: ['project-milestones', projectId],
+    queryFn: async () => await api.get(`/projects/${projectId}/milestones`)
+  });
+
+  const toggleMilestoneMutation = useMutation({
+    mutationFn: (id: string) => api.patch(`/milestones/${id}/toggle`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['project-milestones', projectId] })
+  });
+
+  const toggleSubMilestoneMutation = useMutation({
+    mutationFn: (id: string) => api.patch(`/submilestones/${id}/toggle`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['project-milestones', projectId] })
+  });
+
+  const deleteMilestoneMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/milestones/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['project-milestones', projectId] });
+      toast.success("Milestone deleted");
+    }
+  });
+
+  // Calculate dynamic progress
+  const totalSubTasks = milestones.reduce((acc: number, m: any) => acc + (m.subTasks?.length || 0), 0);
+  const completedSubTasks = milestones.reduce((acc: number, m: any) => 
+    acc + (m.subTasks?.filter((st: any) => st.isCompleted).length || 0), 0);
+  
+  const dynamicProgress = totalSubTasks > 0 
+    ? Math.round((completedSubTasks / totalSubTasks) * 100)
+    : milestones.length > 0
+      ? Math.round((milestones.filter((m: any) => m.isCompleted).length / milestones.length) * 100)
+      : 0;
+
+  const timelineData = milestones.map((m: any, idx: number) => {
+    const completedBefore = milestones.slice(0, idx + 1).filter((ms: any) => ms.isCompleted).length;
+    return {
+      date: format(new Date(m.targetDate), "MMM d"),
+      progress: Math.round((completedBefore / milestones.length) * 100),
+      title: m.title
+    };
+  });
+
   // Calculate tech stack from github language data if available
   const techStack = useMemo(() => {
     if (githubInsights?.languages) {
@@ -247,69 +296,19 @@ const ProjectDashboard = () => {
     return project?.requiredRoles || [];
   }, [githubInsights, project?.requiredRoles]);
 
-  // Calculate team contribution from github stats if available (pie chart)
-  const teamContribution = useMemo(() => {
-    if (!project?.team || !Array.isArray(project.team)) return [];
-    
-    return (project.team as any[]).map(member => {
-      const githubUsername = member.githubUsername?.toLowerCase();
-      const stats = Array.isArray(githubStats) 
-        ? githubStats.find((s: any) => s.author?.login?.toLowerCase() === githubUsername)
-        : null;
-        
-      return {
-        name: member.githubUsername || member.name || member.fullName,
-        contribution: stats?.total || 0,
-        avatar: stats?.author?.avatar_url || member.avatar,
-      };
-    }).sort((a: any, b: any) => b.contribution - a.contribution);
-  }, [githubStats, project?.team]);
-
-  const teamMembersList = useMemo(() => {
-     if (!project?.team || !Array.isArray(project.team)) return [];
-     
-     const totalCommitsAll = Array.isArray(githubStats) 
-       ? githubStats.reduce((sum: number, c: any) => sum + (c.total || 0), 0)
-       : 0;
-
-     return (project.team as any[]).map((member: any, index: number) => {
-       const githubUsername = member.githubUsername?.toLowerCase();
-       const stats = Array.isArray(githubStats) 
-         ? githubStats.find((s: any) => s.author?.login?.toLowerCase() === githubUsername)
-         : null;
-       
-       const commitsCount = stats?.total || 0;
-
-       return {
-         id: member.id || String(index),
-         name: member.name || member.fullName || member.githubUsername,
-         role: member.role || "Contributor",
-         contribution: totalCommitsAll > 0 ? Math.round((commitsCount / totalCommitsAll) * 100) : 0,
-         commits: commitsCount,
-         avatar: member.avatar || stats?.author?.avatar_url,
-         profileUrl: stats?.author?.html_url || (member.githubUsername ? `https://github.com/${member.githubUsername}` : undefined)
-       };
-     }).sort((a: any, b: any) => b.commits - a.commits);
-  }, [githubStats, project?.team]);
+  const teamMembersList = project?.team || [];
 
   const codeContributionData = useMemo(() => {
-     if (githubStats && Array.isArray(githubStats) && githubStats.length > 0) {
-       return githubStats.map((c: any) => {
-         const additions = c.weeks?.reduce((sum: number, w: any) => sum + (w.a || 0), 0) || 0;
-         const deletions = c.weeks?.reduce((sum: number, w: any) => sum + (w.d || 0), 0) || 0;
-         
-         return {
-           name: c.author.login,
-           additions,
-           deletions,
-           commits: c.total
-         };
-       }).sort((a: any, b: any) => b.commits - a.commits).slice(0, 5);
-     }
-     return project?.analytics?.codeContribution || projectData?.codeContribution || [];
+    if (githubStats?.contributors) {
+      return githubStats.contributors.map((c: any) => ({
+        name: c.author.login,
+        additions: c.weeks.reduce((acc: number, w: any) => acc + w.a, 0),
+        deletions: c.weeks.reduce((acc: number, w: any) => acc + w.d, 0),
+        commits: c.total
+      })).sort((a: any, b: any) => b.commits - a.commits).slice(0, 5);
+    }
+    return project?.analytics?.codeContribution || projectData?.codeContribution || [];
   }, [githubStats, projectData, project?.analytics]);
-
-
 
   const updateMilestonesMutation = useMutation({
     mutationFn: (data: { milestones: any[], progress?: number }) => api.patch(`/dashboard/projects/${projectId}/milestones`, data),
@@ -333,39 +332,19 @@ const ProjectDashboard = () => {
     }
   });
 
-  const handleMilestoneCreate = (newMilestone: any) => {
-    const currentMilestones = project?.milestones || [];
-    const updatedMilestones = [...currentMilestones, newMilestone];
-    const totalProgress = updatedMilestones.length > 0 ? Math.round(updatedMilestones.reduce((acc: number, m: any) => acc + m.progress, 0) / updatedMilestones.length) : project.progress;
-    updateMilestonesMutation.mutate({ milestones: updatedMilestones, progress: totalProgress });
-  };
-
-  const handleSubMilestoneToggle = (milestoneId: string, subMilestoneId: string, completed: boolean) => {
-    const currentMilestones = project?.milestones || [];
-    const updatedMilestones = currentMilestones.map((m: any) => {
-      if (m.id === milestoneId && m.subMilestones) {
-        const updatedSubMilestones = m.subMilestones.map((sm: any) => sm.id === subMilestoneId ? { ...sm, completed } : sm);
-        const completedCount = updatedSubMilestones.filter((sm: any) => sm.completed).length;
-        const newProgress = Math.round((completedCount / updatedSubMilestones.length) * 100);
-        return { ...m, subMilestones: updatedSubMilestones, progress: newProgress, completed: newProgress === 100 };
-      }
-      return m;
-    });
-    const totalProgress = updatedMilestones.length > 0 ? Math.round(updatedMilestones.reduce((acc: number, m: any) => acc + m.progress, 0) / updatedMilestones.length) : project.progress;
-    updateMilestonesMutation.mutate({ milestones: updatedMilestones, progress: totalProgress });
-  };
-
-  const handleMilestoneToggle = (milestoneId: string, completed: boolean) => {
-    const currentMilestones = project?.milestones || [];
-    const updatedMilestones = currentMilestones.map((m: any) => {
-      if (m.id === milestoneId && (!m.subMilestones || m.subMilestones.length === 0)) {
-        return { ...m, completed, progress: completed ? 100 : 0 };
-      }
-      return m;
-    });
-    const totalProgress = updatedMilestones.length > 0 ? Math.round(updatedMilestones.reduce((acc: number, m: any) => acc + m.progress, 0) / updatedMilestones.length) : project.progress;
-    updateMilestonesMutation.mutate({ milestones: updatedMilestones, progress: totalProgress });
-  };
+  const teamContribution = useMemo(() => {
+    if (githubStats?.contributors) {
+      return githubStats.contributors.map((c: any) => ({
+        name: c.author.login,
+        contribution: c.total
+      })).sort((a: any, b: any) => b.contribution - a.contribution);
+    }
+    
+    return teamMembersList.map((m: any) => ({
+      name: m.name,
+      contribution: m.contribution
+    }));
+  }, [githubStats, teamMembersList]);
 
   const handleTaskSave = (savedTask: any) => {
     const currentTasks = project?.tasks || [];
@@ -496,8 +475,13 @@ const ProjectDashboard = () => {
             <CardTitle className="text-sm font-medium text-muted-foreground">Progress</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{project.progress}%</div>
-            <Progress value={project.progress} className="h-2 mt-2" />
+            <div className="flex justify-between items-end mb-1">
+              <div className="text-2xl font-bold">{dynamicProgress}%</div>
+              <div className="text-xs text-muted-foreground">
+                {milestones.filter((m: any) => m.isCompleted).length} / {milestones.length} Milestones
+              </div>
+            </div>
+            <Progress value={dynamicProgress} className="h-2 mt-2" />
           </CardContent>
         </Card>
         
@@ -781,73 +765,167 @@ const ProjectDashboard = () => {
         
         <TabsContent value="milestones" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <Card className="lg:col-span-1">
-              <CardHeader>
+            <Card className="lg:col-span-1 border-primary/10 shadow-sm">
+              <CardHeader className="border-b border-primary/5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <CardTitle className="text-lg">Project Milestones</CardTitle>
-                    <CardDescription>Track the progress of each milestone</CardDescription>
+                    <CardTitle className="text-lg font-bold">Project Roadmap</CardTitle>
+                    <CardDescription>Execute your project strategy</CardDescription>
                   </div>
-                  <CreateMilestoneDialog onMilestoneCreate={handleMilestoneCreate} />
+                  {isLead && <CreateMilestoneDialog projectId={projectId!} />}
                 </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="pt-6">
                 <div className="space-y-6 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
-                  {project.milestones.map((milestone: any) => (
-                    <div key={milestone.id} className="border-b pb-5 last:pb-0 last:border-0">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          {milestone.completed ? (
-                            <CheckCircle2 size={16} className="text-green-500" />
-                          ) : (
-                            <Clock size={16} className="text-amber-500" />
-                          )}
-                          <h3 className="font-medium text-sm truncate">{milestone.name}</h3>
+                  {milestones.length > 0 ? milestones.map((milestone: any) => (
+                    <div key={milestone.id} className="group relative pl-6 pb-8 last:pb-0">
+                      {/* Timeline Line */}
+                      <div className="absolute left-[7px] top-2 bottom-0 w-[2px] bg-muted group-last:bg-transparent" />
+                      
+                      {/* Milestone Dot */}
+                      <div className={cn(
+                        "absolute left-0 top-1.5 h-4 w-4 rounded-full border-2 bg-background z-10 transition-colors",
+                        milestone.isCompleted ? "border-green-500 bg-green-500" : "border-amber-500"
+                      )} />
+
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5">
+                            <h3 className={cn(
+                              "font-bold text-sm transition-all",
+                              milestone.isCompleted && "text-muted-foreground line-through opacity-70"
+                            )}>
+                              {milestone.title}
+                            </h3>
+                            <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                              <Calendar size={10} />
+                              {format(new Date(milestone.targetDate), "MMM d, yyyy")}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Checkbox 
+                              checked={milestone.isCompleted}
+                              onCheckedChange={() => toggleMilestoneMutation.mutate(milestone.id)}
+                              className="h-5 w-5 border-2"
+                            />
+                            {isLead && (
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-7 w-7 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                                onClick={() => deleteMilestoneMutation.mutate(milestone.id)}
+                              >
+                                <Trash2 size={14} />
+                              </Button>
+                            )}
+                          </div>
                         </div>
-                        <Badge variant={milestone.completed ? "default" : "outline"} className="text-[10px] h-5">
-                          {milestone.completed ? "Done" : "Pending"}
-                        </Badge>
-                      </div>
-                      
-                      <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-1">
-                        <div>Due: {formatDate(milestone.deadline).split(',')[0]}</div>
-                        <div>{milestone.progress}%</div>
-                      </div>
-                      
-                      <Progress value={milestone.progress} className="h-1.5 mb-3" />
-                      
-                      {milestone.subMilestones && milestone.subMilestones.length > 0 && (
-                        <div className="pl-4 border-l border-muted space-y-2 mt-2">
-                          {milestone.subMilestones.map((sm: any) => (
-                            <div key={sm.id} className="flex items-center justify-between">
-                              <div className="flex items-center gap-2">
+
+                        {milestone.subTasks && milestone.subTasks.length > 0 && (
+                          <div className="bg-muted/30 rounded-lg p-3 space-y-2 border border-primary/5">
+                            {milestone.subTasks.map((st: any) => (
+                              <div key={st.id} className="flex items-center gap-3">
                                 <Checkbox 
-                                  id={`sm-${sm.id}`} 
-                                  checked={sm.completed}
-                                  onCheckedChange={(checked) => handleSubMilestoneToggle(milestone.id, sm.id, checked === true)}
-                                  className="h-3 w-3"
+                                  id={`st-${st.id}`} 
+                                  checked={st.isCompleted}
+                                  onCheckedChange={() => toggleSubMilestoneMutation.mutate(st.id)}
+                                  className="h-3.5 w-3.5"
                                 />
-                                <label htmlFor={`sm-${sm.id}`} className={`text-xs ${sm.completed ? 'opacity-50 line-through' : ''}`}>
-                                  {sm.name}
+                                <label 
+                                  htmlFor={`st-${st.id}`} 
+                                  className={cn(
+                                    "text-xs cursor-pointer transition-all",
+                                    st.isCompleted ? "text-muted-foreground line-through opacity-60" : "font-medium"
+                                  )}
+                                >
+                                  {st.title}
                                 </label>
                               </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  ))}
+                  )) : (
+                    <div className="text-center py-12">
+                      <div className="bg-muted/30 rounded-full h-12 w-12 flex items-center justify-center mx-auto mb-3">
+                        <Plus className="text-muted-foreground opacity-40" />
+                      </div>
+                      <p className="text-sm text-muted-foreground font-medium">No milestones defined yet.</p>
+                      {isLead && <p className="text-xs text-muted-foreground/60 mt-1">Start by creating your first milestone.</p>}
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
             
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle className="text-lg">Milestone Timeline</CardTitle>
-                <CardDescription>Visual timeline of milestone completion</CardDescription>
+            <Card className="lg:col-span-2 border-primary/10 shadow-sm">
+              <CardHeader className="border-b border-primary/5">
+                <CardTitle className="text-lg font-bold">Progress Trajectory</CardTitle>
+                <CardDescription>Visualizing your path to completion</CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="pt-6">
                 <div className="h-[400px] lg:h-[500px]">
+                  {milestones.length > 0 ? (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={timelineData}>
+                        <defs>
+                          <linearGradient id="colorProgress" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#374151" opacity={0.3} />
+                        <XAxis 
+                          dataKey="date" 
+                          stroke="#9ca3af" 
+                          fontSize={12} 
+                          tickLine={false} 
+                          axisLine={false}
+                          dy={10}
+                        />
+                        <YAxis 
+                          stroke="#9ca3af" 
+                          fontSize={12} 
+                          tickLine={false} 
+                          axisLine={false}
+                          tickFormatter={(val) => `${val}%`}
+                        />
+                        <Tooltip 
+                          content={({ active, payload }) => {
+                            if (active && payload && payload.length) {
+                              return (
+                                <div className="bg-slate-900 border border-slate-800 p-3 rounded-xl shadow-2xl">
+                                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1">{payload[0].payload.date}</p>
+                                  <p className="text-sm font-bold text-white mb-1">{payload[0].payload.title}</p>
+                                  <p className="text-lg font-black text-blue-400">{payload[0].value}% Complete</p>
+                                </div>
+                              );
+                            }
+                            return null;
+                          }}
+                        />
+                        <Area 
+                          type="monotone" 
+                          dataKey="progress" 
+                          stroke="#3b82f6" 
+                          strokeWidth={4}
+                          fillOpacity={1} 
+                          fill="url(#colorProgress)" 
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center h-full text-center opacity-40">
+                      <BarChart2 size={48} className="mb-4" />
+                      <p className="font-medium">Trajectory will appear here once milestones are added.</p>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={project.milestones.map((m: any) => ({

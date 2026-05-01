@@ -104,6 +104,7 @@ model Project {
   website        String?
   documentation  String?
   team           Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  milestones     Milestone[]
 
   @@index([teamId])
 }
@@ -231,6 +232,27 @@ model WeeklyLog {
   team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
 
   @@unique([teamId, weekStart])
+}
+
+model Milestone {
+  id          String   @id @default(uuid())
+  projectId   String
+  title       String
+  targetDate  DateTime
+  isCompleted Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  subTasks    SubMilestone[]
+}
+
+model SubMilestone {
+  id          String   @id @default(uuid())
+  milestoneId String
+  title       String
+  isCompleted Boolean  @default(false)
+
+  milestone   Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
 }
 
 enum Role {
