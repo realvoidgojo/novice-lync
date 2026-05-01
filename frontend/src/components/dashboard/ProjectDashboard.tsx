@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-  PieChart, Pie, Cell, LineChart, Line, AreaChart, Area
+  PieChart, Pie, Cell, LineChart, Line, AreaChart, Area, LabelList
 } from "recharts";
 import { 
   Github, 
@@ -593,10 +593,23 @@ const ProjectDashboard = () => {
                 <ResponsiveContainer width="100%" height="100%" key={`progress-chart-${dynamicProgress}`}>
                   <BarChart
                     layout="vertical"
-                    data={[{ name: project.name || project.title, progress: dynamicProgress }]}
-                    margin={{ top: 20, right: 60, left: 100, bottom: 20 }}
+                    data={[{ name: project.name || project.title, progress: dynamicProgress, total: 100 }]}
+                    margin={{ top: 20, right: 60, left: 120, bottom: 20 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" horizontal={false} strokeOpacity={0.1} />
+                    <defs>
+                      <linearGradient id="progressGradient" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stopColor="#8b5cf6" />
+                        <stop offset="100%" stopColor="#06b6d4" />
+                      </linearGradient>
+                      <filter id="glow">
+                        <feGaussianBlur stdDeviation="2" result="coloredBlur"/>
+                        <feMerge>
+                          <feMergeNode in="coloredBlur"/>
+                          <feMergeNode in="SourceGraphic"/>
+                        </feMerge>
+                      </filter>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" horizontal={false} strokeOpacity={0.05} />
                     <XAxis 
                       type="number" 
                       domain={[0, 100]} 
@@ -612,33 +625,50 @@ const ProjectDashboard = () => {
                       axisLine={false} 
                       tickLine={false}
                       width={100}
-                      tick={{ fill: '#9ca3af', fontSize: 13, fontWeight: 'bold' }}
+                      tick={{ fill: '#f3f4f6', fontSize: 13, fontWeight: 'bold' }}
                     />
                     <Tooltip 
-                      cursor={{fill: 'rgba(255,255,255,0.05)'}}
+                      cursor={{fill: 'rgba(255,255,255,0.02)'}}
                       content={({ active, payload }) => {
                         if (active && payload && payload.length) {
                           return (
-                            <div className="bg-background/90 border border-border p-2 rounded-md shadow-xl backdrop-blur-md">
-                              <p className="text-sm font-bold text-primary">{payload[0].value}% Complete</p>
+                            <div className="bg-background/95 border border-primary/20 p-3 rounded-lg shadow-2xl backdrop-blur-xl">
+                              <p className="text-sm font-bold text-white mb-1">{payload[0].payload.name}</p>
+                              <div className="flex items-center gap-2">
+                                <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+                                <p className="text-xs font-medium text-primary-foreground/80">{payload[0].value}% Complete</p>
+                              </div>
                             </div>
                           );
                         }
                         return null;
                       }}
                     />
+                    {/* Background Bar (Track) */}
+                    <Bar 
+                      dataKey="total" 
+                      fill="rgba(255,255,255,0.03)" 
+                      radius={[0, 10, 10, 0]} 
+                      barSize={20}
+                      isAnimationActive={false}
+                    />
+                    {/* Progress Bar */}
                     <Bar 
                       dataKey="progress" 
                       fill="url(#progressGradient)" 
                       radius={[0, 10, 10, 0]} 
-                      barSize={16}
+                      barSize={20}
+                      style={{ filter: 'url(#glow)' }}
                     >
-                      <defs>
-                        <linearGradient id="progressGradient" x1="0" y1="0" x2="1" y2="0">
-                          <stop offset="0%" stopColor="#8b5cf6" />
-                          <stop offset="100%" stopColor="#06b6d4" />
-                        </linearGradient>
-                      </defs>
+                      <LabelList 
+                        dataKey="progress"
+                        position="right" 
+                        fill="#06b6d4" 
+                        fontSize={12} 
+                        fontWeight="bold" 
+                        offset={10}
+                        formatter={(val: number) => `${val}%`}
+                      />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
