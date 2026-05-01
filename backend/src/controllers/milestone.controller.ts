@@ -1,5 +1,10 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
+import { io } from '../index.js';
+
+const emitProjectUpdate = (projectId: string) => {
+  io.emit('milestoneUpdated', { projectId });
+};
 
 export const getMilestones = async (req: any, res: Response) => {
   const { projectId } = req.params;
@@ -51,6 +56,7 @@ export const createMilestone = async (req: any, res: Response) => {
       }
     });
 
+    emitProjectUpdate(projectId);
     res.status(201).json(milestone);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -77,6 +83,7 @@ export const toggleMilestone = async (req: any, res: Response) => {
       data: { isCompleted: !milestone.isCompleted }
     });
 
+    emitProjectUpdate(milestone.projectId);
     res.json(updated);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -103,6 +110,7 @@ export const toggleSubMilestone = async (req: any, res: Response) => {
       data: { isCompleted: !subMilestone.isCompleted }
     });
 
+    emitProjectUpdate(subMilestone.milestone.projectId);
     res.json(updated);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -128,6 +136,7 @@ export const deleteMilestone = async (req: any, res: Response) => {
       where: { id }
     });
 
+    emitProjectUpdate(milestone.projectId);
     res.status(204).send();
   } catch (error: any) {
     res.status(500).json({ error: error.message });

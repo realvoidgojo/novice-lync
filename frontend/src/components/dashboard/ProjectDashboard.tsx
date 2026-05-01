@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { io } from "socket.io-client";
 import { useParams, useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -142,6 +143,31 @@ const ProjectDashboard = () => {
       });
     }
   }, [projectData, resetEditForm]);
+
+  useEffect(() => {
+    if (!user?.id || !projectId) return;
+
+    const baseUrl = import.meta.env.VITE_API_URL 
+      ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') 
+      : 'http://localhost:5000';
+
+    const socket = io(baseUrl, {
+      query: { userId: user.id },
+      withCredentials: true,
+    });
+
+    socket.on('milestoneUpdated', (data) => {
+      if (data.projectId === projectId) {
+        console.log('[Socket] Project milestones updated, refreshing...');
+        queryClient.invalidateQueries({ queryKey: ['project-milestones', projectId] });
+        queryClient.invalidateQueries({ queryKey: ['projectDetails', projectId] });
+      }
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [user?.id, projectId, queryClient]);
 
   useEffect(() => {
     if (projectData) {
