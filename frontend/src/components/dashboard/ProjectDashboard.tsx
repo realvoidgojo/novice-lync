@@ -510,30 +510,39 @@ const ProjectDashboard = () => {
         {/* Project Progress */}
         <Card className="bg-card/40 border-primary/10 backdrop-blur-md shadow-xl overflow-hidden group hover:border-primary/30 transition-all duration-300">
           <CardContent className="p-5 flex flex-col items-center justify-between h-[180px] relative">
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 mb-2">Project Progress</span>
-            <div className="relative h-24 w-24 flex items-center justify-center">
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 mb-1">Project Progress</span>
+            <div className="relative h-32 w-32 flex items-center justify-center">
                <svg className="h-full w-full transform -rotate-90" viewBox="0 0 100 100">
-                <circle className="text-muted/10 stroke-current" strokeWidth="10" cx="50" cy="50" r="40" fill="transparent" />
+                <defs>
+                  <linearGradient id="circleGradientDetails" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#8b5cf6" />
+                    <stop offset="100%" stopColor="#06b6d4" />
+                  </linearGradient>
+                </defs>
+                <circle className="text-muted/10 stroke-current" strokeWidth="8" cx="50" cy="50" r="44" fill="transparent" />
                 <circle
                   className="text-primary stroke-current transition-all duration-1000 ease-out"
-                  strokeWidth="10"
-                  strokeDasharray={`${2 * Math.PI * 40}`}
-                  strokeDashoffset={`${2 * Math.PI * 40 * (1 - dynamicProgress / 100)}`}
+                  strokeWidth="8"
+                  strokeDasharray={`${2 * Math.PI * 44}`}
+                  strokeDashoffset={`${2 * Math.PI * 44 * (1 - dynamicProgress / 100)}`}
                   strokeLinecap="round"
                   cx="50"
                   cy="50"
-                  r="40"
+                  r="44"
                   fill="transparent"
-                  style={{ filter: 'drop-shadow(0 0 8px rgba(139, 92, 246, 0.4))', stroke: 'url(#circleGradientDetails)' }}
+                  style={{ 
+                    filter: 'drop-shadow(0 0 12px rgba(139, 92, 246, 0.5))', 
+                    stroke: 'url(#circleGradientDetails)' 
+                  }}
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-2xl font-black tracking-tighter text-white">
+                <span className="text-3xl font-black tracking-tighter text-white drop-shadow-md">
                   {dynamicProgress}%
                 </span>
               </div>
             </div>
-            <div className="text-[10px] font-bold text-primary/80 mt-2 bg-primary/5 px-3 py-1 rounded-full border border-primary/10">
+            <div className="text-[9px] font-bold text-primary/80 mt-1 bg-primary/5 px-3 py-0.5 rounded-full border border-primary/10">
               {milestones.filter((m: any) => m.isCompleted).length} of {milestones.length} Milestones
             </div>
           </CardContent>
@@ -690,39 +699,44 @@ const ProjectDashboard = () => {
               </Card>
 
               <Card className="border-primary/10 bg-card/30 backdrop-blur-md shadow-sm">
-                <CardHeader className="p-4 pb-2">
+                <CardHeader className="p-4 pb-0">
                   <CardTitle className="text-xs font-black uppercase tracking-widest text-muted-foreground/70 flex items-center gap-2">
                     <TrendingUp size={14} className="text-primary" />
-                    Team Impact
+                    Team Contribution
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="p-4 pt-0">
-                  <div className="h-48">
+                <CardContent className="p-0">
+                  <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
+                      <PieChart margin={{ bottom: 20 }}>
                         <Pie
                           data={teamContribution}
                           dataKey="contribution"
                           nameKey="name"
                           cx="50%"
                           cy="50%"
-                          innerRadius={35}
-                          outerRadius={50}
-                          paddingAngle={5}
+                          innerRadius={45}
+                          outerRadius={65}
+                          label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
+                          labelLine={true}
                           stroke="none"
                         >
                           {teamContribution.map((_: any, index: number) => (
-                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} fillOpacity={0.8} />
+                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                           ))}
                         </Pie>
                         <Tooltip 
+                          formatter={(value) => `${value} commits`}
                           contentStyle={{ 
                             backgroundColor: '#111827', 
                             border: '1px solid rgba(139, 92, 246, 0.2)', 
                             borderRadius: '8px',
-                            fontSize: '10px'
+                            padding: '8px 12px'
                           }}
+                          itemStyle={{ color: '#f3f4f6', fontSize: '11px', fontWeight: 'bold' }}
+                          labelStyle={{ color: '#9ca3af', fontSize: '10px' }}
                         />
+                        <Legend iconSize={8} layout="horizontal" verticalAlign="bottom" wrapperStyle={{ fontSize: '10px', paddingTop: '10px' }} />
                       </PieChart>
                     </ResponsiveContainer>
                   </div>
