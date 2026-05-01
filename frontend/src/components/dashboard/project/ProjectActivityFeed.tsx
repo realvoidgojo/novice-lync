@@ -27,7 +27,7 @@ interface ActivityItem {
 interface ProjectActivityFeedProps {
   activities: any[];
   tasks: any[];
-  commits: any[];
+  commits: any[] | { commits: any[], total: number } | null | undefined;
   repoUrl?: string;
 }
 
@@ -50,7 +50,7 @@ const ProjectActivityFeed = ({ activities, tasks, commits, repoUrl }: ProjectAct
       user: t.assignee,
       date: t.lastUpdated || t.createdAt || new Date().toISOString()
     })),
-    ...commits.slice(0, 10).map(c => ({
+    ...((Array.isArray(commits) ? commits : (commits as any)?.commits || []).slice(0, 10).map((c: any) => ({
       id: `c-${c.sha}`,
       type: 'commit' as const,
       title: c.message?.split('\n')[0] || "No message",
@@ -58,7 +58,7 @@ const ProjectActivityFeed = ({ activities, tasks, commits, repoUrl }: ProjectAct
       user: c.author?.name || 'Unknown',
       date: c.date,
       metadata: { url: c.url }
-    }))
+    })))
   ].sort((a, b) => {
     const timeA = new Date(a.date).getTime() || 0;
     const timeB = new Date(b.date).getTime() || 0;

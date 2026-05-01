@@ -77,7 +77,7 @@ const ProjectDashboard = () => {
     ...projectData, 
     ...(projectData.analytics || {}),
     // Resolve deadline: prefer 'deadline', fallback to 'targetDeadline'
-    deadline: projectData.deadline || projectData.targetDeadline || null,
+    targetDeadline: projectData.targetDeadline || null,
     // Transform Prisma relational objects into the flat arrays expected by the UI
     team: Array.isArray(projectData.team) 
       ? projectData.team.map((member: any) => ({
@@ -100,7 +100,7 @@ const ProjectDashboard = () => {
   } : null;
   
   const isGithubAppConnected = !!user?.githubInstallationId || !!projectData?.team?.lead?.githubInstallationId;
-  const projectRepository = project?.githubRepo || project?.repository;
+  const projectRepository = project?.githubRepo;
 
   const { data: githubInsights } = useQuery({
     queryKey: ['githubInsights', projectRepository],
@@ -380,13 +380,13 @@ const ProjectDashboard = () => {
             <CardTitle className="text-sm font-medium text-muted-foreground">Timeline</CardTitle>
           </CardHeader>
           <CardContent>
-            {project.deadline ? (
+            {project.targetDeadline ? (
               <>
                 <div className="text-2xl font-bold">
-                  {calculateDaysLeft(project.deadline)} days left
+                  {calculateDaysLeft(project.targetDeadline)} days left
                 </div>
                 <div className="text-xs text-muted-foreground mt-1">
-                  {project.startDate ? formatDate(project.startDate) : 'TBD'} → {formatDate(project.deadline)}
+                  {project.startDate ? formatDate(project.startDate) : 'TBD'} → {formatDate(project.targetDeadline)}
                 </div>
               </>
             ) : (

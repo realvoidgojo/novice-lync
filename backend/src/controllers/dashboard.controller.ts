@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
-import { getRepoInsights, getRepoContributorStats } from '../services/github.service.js';
+import { getRepoInsights, getRepoContributorStats, getRepoCommits } from '../services/github.service.js';
 
 export const getStats = async (req: any, res: Response): Promise<void> => {
   try {
@@ -66,7 +66,7 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
       const completedTasks = tasks.filter((t: any) => t.status === 'Done').length;
       
       projectProgress.push({
-        name: project.name,
+        name: project.title,
         completed: completedTasks,
         remaining: totalTasks > 0 ? (totalTasks - completedTasks) : 0,
         total: totalTasks,
@@ -82,19 +82,24 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
           if (match && installationId) {
             const [, owner, repo] = match;
             if (owner && repo) {
-              // Use Contributor Stats for accurate, non-capped, per-user counting
+              // Prioritize Contributor Stats to match GitHub's "Contribution" graph (excludes merges)
               const stats = await getRepoContributorStats(installationId, owner, repo);
               
               if (stats.status === 200 && Array.isArray(stats.data)) {
                 const userStats = stats.data.find((c: any) => 
-                  c.author.login === user.githubUsername || 
-                  c.author.login === user.fullName
+                  c.author.login.toLowerCase() === user.githubUsername?.toLowerCase()
                 );
                 githubCommits += (userStats?.total || 0);
               } else {
-                // Fallback to general insights count if stats are still compiling (status 202)
-                const insights = await getRepoInsights(installationId, owner, repo);
-                githubCommits += Number(insights.totalCommits || 0);
+                // If stats are still compiling, we fetch the commit list but 
+                // we'll try to get the most accurate count possible.
+                // For now, we use the total count but note that it might include merges.
+                const userCommits = await getRepoCommits(installationId, owner, repo, { 
+                  author: user.githubUsername || undefined
+                }, 1);
+                if (userCommits) {
+                  githubCommits += userCommits.total;
+                }
               }
             }
           }

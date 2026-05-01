@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useState, useMemo, useEffect } from "react";
+import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -66,15 +66,34 @@ const ProjectCommitHistory = ({ repoUrl, projectId }: ProjectCommitHistoryProps)
   }, [timeRange]);
 
   // Fetch Commits with filters
-  const { data: commits, isLoading, isError, error, refetch, isRefetching } = useQuery({
+  const { 
+    data, 
+    isLoading, 
+    isError, 
+    error, 
+    refetch, 
+    isRefetching,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage
+  } = useInfiniteQuery({
     queryKey: ['projectCommits', repoUrl, selectedBranch, selectedAuthor, timeRange, projectId],
-    queryFn: () => {
-      const params = new URLSearchParams({ repoUrl });
+    queryFn: ({ pageParam = 1 }) => {
+      const params = new URLSearchParams({ 
+        repoUrl, 
+        page: pageParam.toString(), 
+        perPage: "30" 
+      });
       if (projectId) params.append("projectId", projectId);
       if (selectedBranch && selectedBranch !== "all") params.append("branch", selectedBranch);
       if (selectedAuthor && selectedAuthor !== "all") params.append("author", selectedAuthor);
       if (sinceDate) params.append("since", sinceDate);
       return api.get(`/github/commits?${params.toString()}`);
+    },
+    initialPageParam: 1,
+    getNextPageParam: (lastPage: any, allPages: any[]) => {
+      const totalLoaded = allPages.length * 30;
+      return totalLoaded < lastPage.total ? allPages.length + 1 : undefined;
     },
     enabled: !!repoUrl,
   });
@@ -107,8 +126,11 @@ const ProjectCommitHistory = ({ repoUrl, projectId }: ProjectCommitHistoryProps)
     );
   }
 
-  // Group commits by date
-  const groupedCommits = commits?.reduce((acc: any, commit: any) => {
+  // Flatten and group commits by date
+  const commitList = data?.pages.flatMap(page => page.commits) || [];
+  const totalCommits = data?.pages[0]?.total || 0;
+
+  const groupedCommits = commitList.reduce((acc: any, commit: any) => {
     const date = format(new Date(commit.date), 'MMMM d, yyyy');
     if (!acc[date]) acc[date] = [];
     acc[date].push(commit);
@@ -144,7 +166,7 @@ const ProjectCommitHistory = ({ repoUrl, projectId }: ProjectCommitHistoryProps)
           <div className="h-4 w-[1px] bg-muted mx-1 hidden md:block" />
           
           <p className="text-[11px] font-medium text-muted-foreground hidden lg:block uppercase tracking-wider">
-            {commits?.length || 0} commits
+            {totalCommits} commits
           </p>
         </div>
 
@@ -224,11 +246,6 @@ const ProjectCommitHistory = ({ repoUrl, projectId }: ProjectCommitHistoryProps)
                        </Button>
                     </div>
                     <Button variant="outline" size="icon" className="h-8 w-8 bg-background/50 border-muted group-hover:bg-primary/10 group-hover:border-primary/30 transition-all" asChild>
-                      <a href={commit.url} target="_blank" rel="noreferrer" title="View files">
-                        <Code2 size={14} />
-                      </a>
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
                       <a href={commit.url} target="_blank" rel="noreferrer" title="View on GitHub">
                         <ExternalLink size={14} />
                       </a>
@@ -240,7 +257,25 @@ const ProjectCommitHistory = ({ repoUrl, projectId }: ProjectCommitHistoryProps)
           </div>
         ))}
 
-        {(!commits || commits.length === 0) && (
+        {hasNextPage && (
+          <div className="p-8 flex justify-center border-t border-muted/30 bg-muted/10">
+            <Button 
+              variant="outline" 
+              onClick={() => fetchNextPage()} 
+              disabled={isFetchingNextPage}
+              className="px-12 h-10 rounded-full border-primary/20 hover:bg-primary/5 hover:border-primary/40 gap-2"
+            >
+              {isFetchingNextPage ? (
+                <RefreshCw size={14} className="animate-spin" />
+              ) : (
+                <ChevronDown size={14} />
+              )}
+              {isFetchingNextPage ? "Loading..." : "Load More Commits"}
+            </Button>
+          </div>
+        )}
+
+        {commitList.length === 0 && (
           <div className="py-32 flex flex-col items-center justify-center text-center px-4">
             <div className="bg-primary/5 p-6 rounded-full mb-6 ring-1 ring-primary/20">
                <History size={48} className="text-primary/40" />

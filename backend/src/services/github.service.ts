@@ -30,21 +30,26 @@ export function getGithubApp(): App {
   return app;
 }
 
-function handleGithubError(error: any, owner: string, repo: string, installationId: string, context: string): never {
-  if (error.status === 404) {
-    console.warn(`[GitHub Service] Access Denied for ${context}: Repository ${owner}/${repo} not found or app installation ${installationId} lacks access.`);
+function handleGithubError(err: any, owner: string, repo: string, installationId: string, context: string = 'Service'): never {
+  const url = err.request?.url || 'unknown-url';
+  const status = err.status || 'unknown-status';
+  
+  if (status === 404) {
+    console.warn(`[GitHub Service] 404 NOT FOUND for ${context}: ${url} (owner: ${owner}, repo: ${repo}, inst: ${installationId})`);
     throw new Error(`The GitHub App does not have access to ${owner}/${repo}. Please ensure it is installed and has access to this repository.`);
   }
+  if (status === 401 || status === 403) {
+    console.error(`[GitHub Service] AUTH ERROR (${status}) for ${context}: ${url}`);
+    throw new Error(`GitHub App authentication failed for ${owner}/${repo}. Check installation permissions.`);
+  }
   
-  console.error(`[GitHub Service] ${context} ERROR:`, {
-    message: error.message,
-    status: error.status,
+  console.error(`GITHUB SERVICE ERROR (${status}) for ${context}: ${url}`, {
+    message: err.message,
     owner,
     repo,
     installationId
   });
-  
-  throw new Error(error.message || `Failed to fetch GitHub ${context}`);
+  throw err;
 }
 
 export async function getRepoInsights(installationId: string, owner: string, repo: string) {
@@ -71,24 +76,39 @@ export async function getRepoInsights(installationId: string, owner: string, rep
       languages = langData.data;
     } catch (err) { /* ignore */ }
 
-    // 3. Fetch Commits & Group by Date (Last 30 days or last 100)
+    // 3. Fetch Commits & Get Real Total Count
     let commitCount = 0;
     let latestCommit = null;
     let activityData: { date: string, count: number }[] = [];
     
     try {
-      const commits = await octokit.rest.repos.listCommits({
+      // Use per_page: 1 to get the total count from headers efficiently
+      const commitsHeader = await octokit.rest.repos.listCommits({
         owner,
         repo,
-        per_page: 50,
+        per_page: 1,
       });
-      commitCount = commits.data.length;
+      
+      const link = commitsHeader.headers["link"];
+      if (link) {
+        const match = link.match(/page=(\d+)>; rel="last"/);
+        commitCount = (match && match[1]) ? parseInt(match[1]) : commitsHeader.data.length;
+      } else {
+        commitCount = commitsHeader.data.length;
+      }
+
       if (commitCount > 0) {
-        latestCommit = commits.data[0].commit.message;
+        latestCommit = commitsHeader.data[0]?.commit?.message || "Latest commit";
         
-        // Group by date for activity chart (simple last 50 commits spread)
+        // Group by date for activity chart (last 30 commits for visual activity)
+        const recentCommits = await octokit.rest.repos.listCommits({
+          owner,
+          repo,
+          per_page: 30,
+        });
+
         const dateGroups: Record<string, number> = {};
-        commits.data.forEach((c: any) => {
+        recentCommits.data.forEach((c: any) => {
           const date = c.commit.author?.date?.split('T')[0];
           if (date) {
             dateGroups[date] = (dateGroups[date] || 0) + 1;
@@ -98,30 +118,46 @@ export async function getRepoInsights(installationId: string, owner: string, rep
         activityData = Object.entries(dateGroups)
           .map(([date, count]) => ({ date, count }))
           .sort((a, b) => a.date.localeCompare(b.date))
-          .slice(-14); // Last 14 days of activity recorded
+          .slice(-14); 
       }
     } catch (err: any) {
       if (err.status !== 409) throw err;
     }
 
-    // 4. Fetch PRs (Detailed)
+    // 4. Fetch PRs (Get Real Total Count)
     let pullRequestsCount = 0;
     let recentPRs: any[] = [];
     try {
-      const pullRequests = await octokit.rest.pulls.list({
+      const prsHeader = await octokit.rest.pulls.list({
         owner,
         repo,
         state: 'all',
-        per_page: 5,
+        per_page: 1,
       });
-      pullRequestsCount = pullRequests.data.length;
-      recentPRs = pullRequests.data.map((pr: any) => ({
-        title: pr.title,
-        state: pr.state,
-        url: pr.html_url,
-        createdAt: pr.created_at,
-        number: pr.number
-      }));
+
+      const link = prsHeader.headers["link"];
+      if (link) {
+        const match = link.match(/page=(\d+)>; rel="last"/);
+        pullRequestsCount = (match && match[1]) ? parseInt(match[1]) : prsHeader.data.length;
+      } else {
+        pullRequestsCount = prsHeader.data.length;
+      }
+
+      if (pullRequestsCount > 0) {
+        const recentPRsRes = await octokit.rest.pulls.list({
+          owner,
+          repo,
+          state: 'all',
+          per_page: 5,
+        });
+        recentPRs = recentPRsRes.data.map((pr: any) => ({
+          title: pr.title,
+          state: pr.state,
+          url: pr.html_url,
+          createdAt: pr.created_at,
+          number: pr.number
+        }));
+      }
     } catch (err: any) {
       if (err.status !== 409) throw err;
     }
@@ -155,7 +191,8 @@ export async function getRepoCommits(
   owner: string, 
   repo: string, 
   filters: { sha?: string, author?: string, since?: string, until?: string } = {}, 
-  perPage = 30
+  perPage = 30,
+  page = 1
 ) {
   const githubApp = getGithubApp();
   const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
@@ -169,19 +206,43 @@ export async function getRepoCommits(
       since: filters.since,
       until: filters.until,
       per_page: perPage,
+      page
     });
 
-    return commits.data.map((c: any) => ({
-      sha: c.sha,
-      message: c.commit.message,
-      author: {
-        name: c.commit.author?.name,
-        avatar: c.author?.avatar_url,
-        login: c.author?.login || c.commit.author?.name,
-      },
-      date: c.commit.author?.date,
-      url: c.html_url,
-    }));
+    // To get the EXACT total count across all pages, we look at the 'last' page link of a per_page=1 request
+    const countRes = await octokit.rest.repos.listCommits({
+      owner,
+      repo,
+      sha: filters.sha,
+      author: filters.author,
+      since: filters.since,
+      until: filters.until,
+      per_page: 1,
+    });
+    
+    let total = 0;
+    const link = countRes.headers["link"];
+    if (link) {
+      const match = link.match(/page=(\d+)>; rel="last"/);
+      total = (match && match[1]) ? parseInt(match[1]) : countRes.data.length;
+    } else {
+      total = countRes.data.length;
+    }
+
+    return {
+      commits: commits.data.map((c: any) => ({
+        sha: c.sha,
+        message: c.commit.message,
+        author: {
+          name: c.commit.author?.name,
+          avatar: c.author?.avatar_url,
+          login: c.author?.login || c.commit.author?.name,
+        },
+        date: c.commit.author?.date,
+        url: c.html_url,
+      })),
+      total
+    };
   } catch (error: any) {
     return handleGithubError(error, owner, repo, installationId, "Commits");
   }

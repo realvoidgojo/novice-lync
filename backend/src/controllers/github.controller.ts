@@ -358,7 +358,7 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
 };
 
 export const getProjectCommits = async (req: Request, res: Response): Promise<void> => {
-  const { repoUrl, projectId, branch, author, since, until } = req.query;
+  const { repoUrl, projectId, branch, author, since, until, page, perPage } = req.query;
   const userId = (req as any).user?.id;
 
   if (!userId) {
@@ -390,7 +390,7 @@ export const getProjectCommits = async (req: Request, res: Response): Promise<vo
       author: author as string,
       since: since as string,
       until: until as string
-    });
+    }, Number(perPage) || 30, Number(page) || 1);
 
     res.status(200).json(commits);
   } catch (error: any) {
