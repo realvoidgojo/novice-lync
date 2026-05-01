@@ -2,9 +2,38 @@ import 'dotenv/config';
 import { Role, Year, RequestStatus, TeamType, ProjectType } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../src/lib/prisma.js';
+import { createClient } from '@supabase/supabase-js';
+
+const supabase = createClient(
+  process.env.SUPABASE_URL!,
+  process.env.SUPABASE_ANON_KEY!
+);
 
 async function main() {
   console.log('Seeding database...');
+
+  // ── Clear Storage ─────────────────────────────────────────────────────────
+  console.log('Purging project-documents storage...');
+  try {
+    const { data: files, error: listError } = await supabase.storage
+      .from('project-documents')
+      .list();
+
+    if (listError) throw listError;
+
+    if (files && files.length > 0) {
+      const { error: deleteError } = await supabase.storage
+        .from('project-documents')
+        .remove(files.map(f => f.name));
+
+      if (deleteError) throw deleteError;
+      console.log(`Successfully deleted ${files.length} files from storage.`);
+    } else {
+      console.log('Storage is already empty.');
+    }
+  } catch (err: any) {
+    console.warn('Note: Could not purge storage (likely bucket is empty or permissions issue). Skipping...');
+  }
 
   // Clear existing data (order matters due to foreign keys)
   console.log('Purging existing data...');
@@ -116,41 +145,6 @@ async function main() {
       designation: 'Admin',
       secondarySkills: [],
     },
-  });
-
-  // ── Teams ────────────────────────────────────────────────────────────────
-  console.log('Creating teams...');
-  const team = await prisma.team.create({
-    data: {
-      name: "Nova Connect",
-      leadId: harish.id,
-      mentorId: mentor.id,
-      type: TeamType.ACADEMIC,
-      members: {
-        create: [
-          { userId: harish.id, status: RequestStatus.ACCEPTED },
-          { userId: manoj.id, status: RequestStatus.ACCEPTED },
-          { userId: janesh.id, status: RequestStatus.ACCEPTED },
-        ]
-      }
-    }
-  });
-
-  // ── Projects ──────────────────────────────────────────────────────────────
-  console.log('Creating projects...');
-  await prisma.project.create({
-    data: {
-      id: "9af955f9-c7ce-445d-ae20-38ad6d23e716",
-      title: "NL project",
-      name: "nl-project",
-      description: "A comprehensive project validator and student analytics platform.",
-      githubRepo: "https://github.com/realvoidgojo/novice-lync",
-      type: ProjectType.ACADEMIC,
-      teamId: team.id,
-      status: "In Progress",
-      startDate: new Date(),
-      targetDeadline: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-    } as any
   });
 
   console.log('Seeding completed successfully.');
