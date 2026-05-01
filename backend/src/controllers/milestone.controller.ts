@@ -27,7 +27,6 @@ export const createMilestone = async (req: any, res: Response) => {
   const userId = req.user.id;
 
   try {
-    // Security: Ensure user is a member of the project's team
     const project = await prisma.project.findUnique({
       where: { id: projectId },
       include: { team: { include: { members: true } } }
@@ -35,7 +34,7 @@ export const createMilestone = async (req: any, res: Response) => {
 
     if (!project) return res.status(404).json({ error: 'Project not found' });
     
-    const isMember = project.team.members.some(m => m.userId === userId && m.status === 'ACCEPTED');
+    const isMember = project.team.members.some((m: any) => m.userId === userId && m.status === 'ACCEPTED');
     if (!isMember) return res.status(403).json({ error: 'Access denied' });
 
     const milestone = await prisma.milestone.create({
@@ -44,7 +43,7 @@ export const createMilestone = async (req: any, res: Response) => {
         title,
         targetDate: new Date(targetDate),
         subTasks: {
-          create: subTasks.map((st: string) => ({ title: st }))
+          create: subTasks.map((st: { title: string }) => ({ title: st.title }))
         }
       },
       include: {
@@ -70,7 +69,7 @@ export const toggleMilestone = async (req: any, res: Response) => {
 
     if (!milestone) return res.status(404).json({ error: 'Milestone not found' });
 
-    const isMember = milestone.project.team.members.some(m => m.userId === userId && m.status === 'ACCEPTED');
+    const isMember = milestone.project.team.members.some((m: any) => m.userId === userId && m.status === 'ACCEPTED');
     if (!isMember) return res.status(403).json({ error: 'Access denied' });
 
     const updated = await prisma.milestone.update({
@@ -96,7 +95,7 @@ export const toggleSubMilestone = async (req: any, res: Response) => {
 
     if (!subMilestone) return res.status(404).json({ error: 'Sub-milestone not found' });
 
-    const isMember = subMilestone.milestone.project.team.members.some(m => m.userId === userId && m.status === 'ACCEPTED');
+    const isMember = subMilestone.milestone.project.team.members.some((m: any) => m.userId === userId && m.status === 'ACCEPTED');
     if (!isMember) return res.status(403).json({ error: 'Access denied' });
 
     const updated = await prisma.subMilestone.update({

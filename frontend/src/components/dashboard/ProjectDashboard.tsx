@@ -41,11 +41,11 @@ import { useAuth } from "@/contexts/AuthContext";
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { ProjectActivityFeed } from "./project/ProjectActivityFeed";
-import { ProjectGitHubInsights } from "./project/ProjectGitHubInsights";
-import { ProjectCommitHistory } from "./project/ProjectCommitHistory";
-import { ProjectContributorStats } from "./project/ProjectContributorStats";
-import { ProjectKanbanBoard } from "./project/ProjectKanbanBoard";
+import ProjectActivityFeed from "./project/ProjectActivityFeed";
+import ProjectGitHubInsights from "./project/ProjectGitHubInsights";
+import ProjectCommitHistory from "./project/ProjectCommitHistory";
+import ProjectContributorStats from "./project/ProjectContributorStats";
+import ProjectKanbanBoard from "./project/ProjectKanbanBoard";
 import { CreateMilestoneDialog } from "./project/CreateMilestoneDialog";
 import { CreateTaskDialog } from "./project/CreateTaskDialog";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -251,12 +251,12 @@ const ProjectDashboard = () => {
   });
 
   const toggleMilestoneMutation = useMutation({
-    mutationFn: (id: string) => api.patch(`/milestones/${id}/toggle`),
+    mutationFn: (id: string) => api.patch(`/milestones/${id}/toggle`, {}),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['project-milestones', projectId] })
   });
 
   const toggleSubMilestoneMutation = useMutation({
-    mutationFn: (id: string) => api.patch(`/submilestones/${id}/toggle`),
+    mutationFn: (id: string) => api.patch(`/submilestones/${id}/toggle`, {}),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['project-milestones', projectId] })
   });
 
@@ -926,45 +926,7 @@ const ProjectDashboard = () => {
             </Card>
           </div>
         </TabsContent>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={project.milestones.map((m: any) => ({
-                        name: m.name,
-                        progress: m.progress,
-                        deadline: new Date(m.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-                      }))}
-                      margin={{ top: 20, right: 30, left: 20, bottom: 60 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                      <XAxis 
-                        dataKey="name" 
-                        tick={{ fontSize: 11 }}
-                        interval={0}
-                        angle={-45}
-                        textAnchor="end"
-                      />
-                      <YAxis 
-                        label={{ value: 'Progress (%)', angle: -90, position: 'insideLeft', fontSize: 12 }}
-                        domain={[0, 100]}
-                        tick={{ fontSize: 12 }}
-                      />
-                      <Tooltip
-                        formatter={(value) => [`${value}%`, 'Progress']}
-                        labelFormatter={(label, payload) => {
-                          if (payload && payload.length > 0) {
-                            return `${label} (Due: ${payload[0].payload.deadline})`;
-                          }
-                          return label;
-                        }}
-                      />
-                      <Bar dataKey="progress" fill="#0ea5e9" radius={[4, 4, 0, 0]} maxBarSize={50} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
+
         
         <TabsContent value="team" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
