@@ -223,55 +223,6 @@ export function ProjectTeamTab({ projectId, repoUrl }: ProjectTeamTabProps) {
             </CardContent>
           </Card>
 
-          {/* Impact/Commit Share Pie Chart */}
-          <Card className="border-primary/10 bg-card/50 backdrop-blur-sm shadow-sm">
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <PieChartIcon className="h-5 w-5 text-primary" />
-                Commit Share
-              </CardTitle>
-              <CardDescription>Relative impact of each member based on commit count</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {!hasGithubData ? (
-                <div className="h-64 flex flex-col items-center justify-center opacity-30">
-                  <PieChartIcon size={40} />
-                </div>
-              ) : (
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={members}
-                        dataKey="commits"
-                        nameKey="name"
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={85}
-                        paddingAngle={5}
-                        stroke="none"
-                      >
-                        {members.map((_, index) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip 
-                        contentStyle={{ 
-                          backgroundColor: 'rgba(17, 24, 39, 0.95)', 
-                          border: '1px solid rgba(139, 92, 246, 0.2)', 
-                          borderRadius: '12px',
-                          backdropFilter: 'blur(10px)'
-                        }}
-                        itemStyle={{ fontSize: '11px', fontWeight: 'bold', color: '#fff' }}
-                      />
-                      <Legend iconType="circle" layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: '10px' }} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </div>
       </div>
     </div>

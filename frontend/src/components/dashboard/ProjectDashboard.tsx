@@ -361,11 +361,18 @@ const ProjectDashboard = () => {
     }
   });
 
+  const { data: teamStatsData } = useQuery({
+    queryKey: ['project-team-stats', projectId],
+    queryFn: () => api.get(`/projects/${projectId}/team-stats`),
+    enabled: !!projectId,
+    staleTime: 5 * 60 * 1000,
+  });
+
   const teamContribution = useMemo(() => {
-    if (githubStats?.contributors) {
-      return githubStats.contributors.map((c: any) => ({
-        name: c.author.login,
-        contribution: c.total
+    if (teamStatsData?.members) {
+      return teamStatsData.members.map((m: any) => ({
+        name: m.name,
+        contribution: m.commits
       })).sort((a: any, b: any) => b.contribution - a.contribution);
     }
     
@@ -373,7 +380,7 @@ const ProjectDashboard = () => {
       name: m.name,
       contribution: m.contribution
     }));
-  }, [githubStats, teamMembersList]);
+  }, [teamStatsData, teamMembersList]);
 
   const handleTaskSave = (savedTask: any) => {
     const currentTasks = project?.tasks || [];

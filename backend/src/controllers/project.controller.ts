@@ -26,10 +26,11 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
     const isMember = project.team.leadId === userId || project.team.members.some(m => m.userId === userId && m.status === 'ACCEPTED');
     if (!isMember) return res.status(403).json({ error: 'Access denied' });
 
-    // Combine lead and members into a single list for stats
+    // Combine lead and members into a single list for stats (avoiding duplicates)
+    const membersOnly = project.team.members.filter(m => m.status === 'ACCEPTED' && m.userId !== project.team.leadId);
     const allTeamMembers = [
       { user: project.team.lead },
-      ...project.team.members.filter(m => m.status === 'ACCEPTED')
+      ...membersOnly
     ];
 
     if (!project.githubRepo) {
