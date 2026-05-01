@@ -498,62 +498,65 @@ const ProjectDashboard = () => {
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="lg:col-span-2 border-primary/10 bg-card/50 backdrop-blur-sm overflow-hidden">
-          <CardHeader className="pb-0 pt-3">
-            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Project Progress</CardTitle>
+        <Card className="lg:col-span-1 border-primary/10 bg-card/50 backdrop-blur-sm">
+          <CardHeader className="pb-2 pt-3">
+            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider text-center">Progress</CardTitle>
           </CardHeader>
-          <CardContent className="pb-2 pt-0">
-            <div className="h-24 -mt-2">
-              <ResponsiveContainer width="100%" height="100%" key={`top-progress-${dynamicProgress}`}>
-                <BarChart
-                  layout="vertical"
-                  data={[{ name: 'Progress', progress: dynamicProgress, total: 100 }]}
-                  margin={{ top: 10, right: 40, left: 0, bottom: 10 }}
-                >
-                  <defs>
-                    <linearGradient id="progressGradient" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0%" stopColor="#8b5cf6" />
-                      <stop offset="100%" stopColor="#06b6d4" />
-                    </linearGradient>
-                  </defs>
-                  <XAxis type="number" domain={[0, 100]} hide />
-                  <YAxis dataKey="name" type="category" hide />
-                  <Tooltip 
-                    cursor={{fill: 'transparent'}}
-                    content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        const p = payload.find(x => x.dataKey === 'progress');
-                        if (p) return (
-                          <div className="bg-background/95 border border-primary/20 px-2 py-1 rounded shadow-xl backdrop-blur-md">
-                            <p className="text-[10px] font-bold text-primary">{p.value}% Complete</p>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                  <Bar dataKey="total" fill="rgba(255,255,255,0.03)" radius={[0, 4, 4, 0]} barSize={12} isAnimationActive={false} />
-                  <Bar dataKey="progress" fill="url(#progressGradient)" radius={[0, 4, 4, 0]} barSize={12}>
-                    <LabelList dataKey="progress" position="right" fill="#06b6d4" fontSize={10} fontWeight="bold" offset={8} formatter={(v: number) => `${v}%`} />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+          <CardContent className="flex flex-col items-center justify-center pb-4">
+            <div className="relative h-24 w-24">
+              {/* Circular Progress Ring */}
+              <svg className="h-full w-full" viewBox="0 0 100 100">
+                <circle
+                  className="text-muted/20 stroke-current"
+                  strokeWidth="8"
+                  cx="50"
+                  cy="50"
+                  r="42"
+                  fill="transparent"
+                ></circle>
+                <circle
+                  className="text-primary stroke-current transition-all duration-1000 ease-out"
+                  strokeWidth="8"
+                  strokeDasharray={`${2 * Math.PI * 42}`}
+                  strokeDashoffset={`${2 * Math.PI * 42 * (1 - dynamicProgress / 100)}`}
+                  strokeLinecap="round"
+                  cx="50"
+                  cy="50"
+                  r="42"
+                  fill="transparent"
+                  style={{ 
+                    filter: 'drop-shadow(0 0 4px rgba(139, 92, 246, 0.5))',
+                    stroke: 'url(#circleGradient)' 
+                  }}
+                ></circle>
+                <defs>
+                  <linearGradient id="circleGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#8b5cf6" />
+                    <stop offset="100%" stopColor="#06b6d4" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="text-2xl font-black tracking-tighter">{dynamicProgress}%</span>
+              </div>
+            </div>
+            <div className="mt-2 text-xs font-medium text-muted-foreground text-center">
+              {milestones.filter((m: any) => m.isCompleted).length} / {milestones.length} Milestones
             </div>
           </CardContent>
         </Card>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:col-span-2">
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Timeline</CardTitle>
+          <CardHeader className="pb-2 pt-3">
+            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider text-center">Timeline</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col items-center justify-center text-center">
             {project.targetDeadline ? (
               <>
                 <div className="text-2xl font-bold">
                   {calculateDaysLeft(project.targetDeadline)} days left
                 </div>
-                <div className="text-xs text-muted-foreground mt-1">
+                <div className="text-[10px] text-muted-foreground mt-1">
                   {project.startDate ? formatDate(project.startDate) : 'TBD'} → {formatDate(project.targetDeadline)}
                 </div>
               </>
@@ -564,10 +567,10 @@ const ProjectDashboard = () => {
         </Card>
         
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Team Size</CardTitle>
+          <CardHeader className="pb-2 pt-3">
+            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider text-center">Team Size</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col items-center justify-center">
             <div className="text-2xl font-bold">{project.teamMembers.length} members</div>
             <div className="flex -space-x-2 mt-2">
               {project.teamMembers.map((member: any) => (
@@ -581,30 +584,29 @@ const ProjectDashboard = () => {
         </Card>
         
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Tech Stack</CardTitle>
+          <CardHeader className="pb-2 pt-3">
+            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider text-center">Tech Stack</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{techStack.length} technologies</div>
-            <div className="flex flex-wrap gap-1 mt-2">
-              {(showAllTech ? techStack : techStack.slice(0, 3)).map((tech: string, i: number) => (
-                <Badge key={i} variant="secondary" className="text-xs">
+          <CardContent className="flex flex-col items-center justify-center">
+            <div className="text-2xl font-bold">{techStack.length} tech</div>
+            <div className="flex flex-wrap gap-1 mt-2 justify-center">
+              {(showAllTech ? techStack : techStack.slice(0, 2)).map((tech: string, i: number) => (
+                <Badge key={i} variant="secondary" className="text-[10px] px-1 py-0 h-4">
                   {tech}
                 </Badge>
               ))}
-              {techStack.length > 3 && (
+              {techStack.length > 2 && (
                 <Badge 
                   variant="outline" 
-                  className="text-xs cursor-pointer hover:bg-primary/10 transition-colors"
+                  className="text-[10px] px-1 py-0 h-4 cursor-pointer hover:bg-primary/10 transition-colors"
                   onClick={() => setShowAllTech(!showAllTech)}
                 >
-                  {showAllTech ? "show less" : `+${techStack.length - 3} more`}
+                  {showAllTech ? "less" : `+${techStack.length - 2}`}
                 </Badge>
               )}
             </div>
           </CardContent>
         </Card>
-        </div>
       </div>
       
       <Tabs defaultValue="overview" className="mt-6">

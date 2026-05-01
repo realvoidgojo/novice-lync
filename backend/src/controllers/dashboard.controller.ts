@@ -39,45 +39,52 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
           include: {
             lead: true
           }
+        },
+        milestones: {
+          include: {
+            subTasks: true
+          }
         }
       }
     });
 
     // 3. Filter for Active count based on user's projects
-    const activeProjectsCount = userProjects.filter((p: any) => p.status !== 'Completed').length;
+    const activeProjectsCount = (userProjects as any[]).filter((p: any) => p.status !== 'Completed').length;
 
     let pendingTasks = 0;
     let githubCommits = 0;
     const projectProgress = [];
 
-    for (const project of userProjects) {
-      const analytics = (project.analytics as any) || {};
-      const tasks = analytics.tasks || [];
-      
-      // Calculate Pending Tasks assigned to user (match by Name or GitHub handle)
-      const userPendingTasks = tasks.filter((t: any) => 
-        (t.assignee === user.fullName || (user.githubUsername && t.assignee === user.githubUsername)) && 
-        t.status !== 'Done'
-      ).length;
-      pendingTasks += userPendingTasks;
+    for (const project of (userProjects as any[])) {
+      // Calculate Project Progress from Milestones/SubMilestones
+      const milestones = project.milestones || [];
+      const totalSubTasks = milestones.reduce((sum: number, m: any) => sum + (m.subTasks?.length || 0), 0);
+      const completedSubTasks = milestones.reduce((sum: number, m: any) => sum + (m.subTasks?.filter((s: any) => s.isCompleted).length || 0), 0);
 
-      // Calculate Project Progress
-      const totalTasks = tasks.length;
-      const completedTasks = tasks.filter((t: any) => t.status === 'Done').length;
+      let progress = 0;
+      if (totalSubTasks > 0) {
+        progress = Math.round((completedSubTasks / totalSubTasks) * 100);
+      } else if (milestones.length > 0) {
+        progress = Math.round((milestones.filter((m: any) => m.isCompleted).length / milestones.length) * 100);
+      }
       
+      // Calculate Pending SubMilestones as "Pending Tasks"
+      const incompleteSubTasks = milestones.reduce((sum: number, m: any) => sum + (m.subTasks?.filter((s: any) => !s.isCompleted).length || 0), 0);
+      pendingTasks += incompleteSubTasks;
+
       projectProgress.push({
-        name: (project as any).name || project.title,
-        completed: completedTasks,
-        remaining: totalTasks > 0 ? (totalTasks - completedTasks) : 0,
-        total: totalTasks,
-        percentage: totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0
+        name: project.name || project.title,
+        completed: progress,
+        remaining: 100 - progress,
+        total: 100,
+        percentage: progress
       });
 
       // Calculate GitHub Commits (aggregated from linked projects)
       if (project.githubRepo) {
         try {
           const match = project.githubRepo.match(/github\.com\/([^/]+)\/([^/.]+)/);
-          const installationId = project.team.lead.githubInstallationId || user.githubInstallationId;
+          const installationId = project.team?.lead?.githubInstallationId || user.githubInstallationId;
           
           if (match && installationId) {
             const [, owner, repo] = match;
