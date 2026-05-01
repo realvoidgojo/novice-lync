@@ -33,7 +33,8 @@ import {
   Plus,
   GitBranch,
   Layout,
-  Activity
+  Activity,
+  TrendingUp
 } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -638,192 +639,112 @@ const ProjectDashboard = () => {
           </TabsList>
         </div>
         
-        <TabsContent value="overview" className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-1 space-y-6">
-              <Card className="border-primary/20 shadow-sm">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-lg">Project Links</CardTitle>
-                  {isLead && (
-                    <Dialog open={isEditLinksOpen} onOpenChange={setIsEditLinksOpen}>
-                      <DialogTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary">
-                          <Edit size={16} />
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent className="sm:max-w-[500px]">
-                        <DialogHeader>
-                          <DialogTitle>Edit Project Links</DialogTitle>
-                          <DialogDescription>Update your project's repository, website, and documentation.</DialogDescription>
-                        </DialogHeader>
-                        <div className="space-y-4 py-4">
-                          <div className="space-y-2">
-                            <Label>GitHub Repository</Label>
-                            <Controller
-                              name="githubRepo"
-                              control={projectLinksControl}
-                              render={({ field, fieldState }) => (
-                                <div className="space-y-1">
-                                  <Input {...field} placeholder="https://github.com/..." />
-                                  {fieldState.error && <p className="text-xs text-destructive">{fieldState.error.message}</p>}
-                                </div>
-                              )}
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label>Website URL</Label>
-                            <Controller
-                              name="website"
-                              control={projectLinksControl}
-                              render={({ field, fieldState }) => (
-                                <div className="space-y-1">
-                                  <Input {...field} placeholder="https://..." />
-                                  {fieldState.error && <p className="text-xs text-destructive">{fieldState.error.message}</p>}
-                                </div>
-                              )}
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label>Documentation (Upload)</Label>
-                            <Controller
-                              name="documentation"
-                              control={projectLinksControl}
-                              render={({ field }) => (
-                                <FileUpload
-                                  onUploadComplete={(url) => field.onChange(url)}
-                                  onRemove={() => field.onChange("")}
-                                  defaultValue={field.value}
-                                />
-                              )}
-                            />
-                          </div>
-                        </div>
-                        <DialogFooter>
-                          <Button variant="outline" onClick={() => setIsEditLinksOpen(false)}>Cancel</Button>
-                          <Button onClick={handleLinksSubmit((data) => updateProjectMutation.mutate(data))}>Save Changes</Button>
-                        </DialogFooter>
-                      </DialogContent>
-                    </Dialog>
-                  )}
+        <TabsContent value="overview" className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Sidebar Info */}
+            <div className="lg:col-span-3 space-y-4">
+              <Card className="border-primary/10 bg-card/30 backdrop-blur-md shadow-sm">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-black uppercase tracking-widest text-muted-foreground/70 flex items-center gap-2">
+                    <Link2 size={14} className="text-primary" />
+                    Resources
+                  </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Github size={18} className="text-muted-foreground" />
-                      <span className="text-sm font-medium">Repository</span>
-                    </div>
+                <CardContent className="p-4 pt-0 space-y-3">
+                  <div className="group">
+                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-tighter">Repository</span>
                     {projectRepository ? (
-                      <a href={projectRepository} target="_blank" rel="noreferrer" className="block text-xs text-primary hover:underline truncate pl-7">
-                        {projectRepository.replace('https://', '')}
+                      <a href={projectRepository} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs text-primary hover:text-primary/80 transition-colors truncate mt-0.5">
+                        <Github size={12} />
+                        {projectRepository.replace('https://github.com/', '')}
                       </a>
                     ) : (
-                      <span className="text-xs text-muted-foreground italic pl-7">Not set</span>
+                      <span className="block text-xs text-muted-foreground italic">Not linked</span>
                     )}
                   </div>
                   
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Globe size={18} className="text-muted-foreground" />
-                      <span className="text-sm font-medium">Website</span>
-                    </div>
+                  <div className="group">
+                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-tighter">Live Preview</span>
                     {project.website ? (
-                      <a href={project.website} target="_blank" rel="noreferrer" className="block text-xs text-primary hover:underline truncate pl-7">
+                      <a href={project.website} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs text-primary hover:text-primary/80 transition-colors truncate mt-0.5">
+                        <Globe size={12} />
                         {project.website.replace('https://', '')}
                       </a>
                     ) : (
-                      <span className="text-xs text-muted-foreground italic pl-7">Not set</span>
+                      <span className="block text-xs text-muted-foreground italic">Not set</span>
                     )}
                   </div>
 
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <FileText size={18} className="text-muted-foreground" />
-                      <span className="text-sm font-medium">Documentation</span>
-                    </div>
+                  <div className="group">
+                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-tighter">Documentation</span>
                     {project.documentation ? (
-                      <a href={project.documentation} target="_blank" rel="noreferrer" className="block text-xs text-primary hover:underline truncate pl-7">
-                        View Documentation
+                      <a href={project.documentation} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs text-primary hover:text-primary/80 transition-colors truncate mt-0.5">
+                        <FileText size={12} />
+                        View Docs
                       </a>
                     ) : (
-                      <span className="text-xs text-muted-foreground italic pl-7">Not set</span>
+                      <span className="block text-xs text-muted-foreground italic">Not uploaded</span>
                     )}
                   </div>
                 </CardContent>
               </Card>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Tech Stack</CardTitle>
+              <Card className="border-primary/10 bg-card/30 backdrop-blur-md shadow-sm">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-black uppercase tracking-widest text-muted-foreground/70 flex items-center gap-2">
+                    <TrendingUp size={14} className="text-primary" />
+                    Team Impact
+                  </CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <div className="flex flex-wrap gap-2">
-                    {techStack.length > 0 ? techStack.map((tech: string, index: number) => (
-                      <Badge key={index} className="px-3 py-1 text-sm bg-muted/50">
-                        {tech}
-                      </Badge>
-                    )) : (
-                      <div className="text-sm text-muted-foreground italic">No programming languages detected</div>
-                    )}
+                <CardContent className="p-4 pt-0">
+                  <div className="h-48">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={teamContribution}
+                          dataKey="contribution"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={35}
+                          outerRadius={50}
+                          paddingAngle={5}
+                          stroke="none"
+                        >
+                          {teamContribution.map((_: any, index: number) => (
+                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} fillOpacity={0.8} />
+                          ))}
+                        </Pie>
+                        <Tooltip 
+                          contentStyle={{ 
+                            backgroundColor: '#111827', 
+                            border: '1px solid rgba(139, 92, 246, 0.2)', 
+                            borderRadius: '8px',
+                            fontSize: '10px'
+                          }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
                   </div>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Team Contribution</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {isGithubPollingTimeout ? (
-                    <div className="flex flex-col items-center justify-center h-64 text-center p-4">
-                      <Clock size={32} className="text-muted-foreground mb-2 opacity-50" />
-                      <p className="text-sm text-muted-foreground">GitHub stats are taking longer than usual to prepare. Please check back later.</p>
-                      <Button variant="outline" size="sm" className="mt-4" onClick={() => setGithubStatsRetries(0)}>Retry Now</Button>
-                    </div>
-                  ) : (
-                    <div className="h-64">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart margin={{ left: 40, right: 40 }}>
-                          <Pie
-                            data={teamContribution}
-                            dataKey="contribution"
-                            nameKey="name"
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={45}
-                            outerRadius={65}
-                            label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
-                            labelLine={true}
-                          >
-                            {teamContribution.map((_: any, index: number) => (
-                              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                            ))}
-                          </Pie>
-                          <Tooltip 
-                            formatter={(value) => githubStats ? `${value} commits` : `${value}%`}
-                            contentStyle={{ 
-                              backgroundColor: '#111827', 
-                              border: '1px solid #374151', 
-                              borderRadius: '8px',
-                              padding: '8px 12px'
-                            }}
-                            itemStyle={{ color: '#f3f4f6', fontSize: '12px', fontWeight: 'bold' }}
-                            labelStyle={{ color: '#9ca3af', fontSize: '10px', marginBottom: '4px' }}
-                          />
-                          <Legend iconSize={8} layout="horizontal" verticalAlign="bottom" wrapperStyle={{ fontSize: '10px', paddingTop: '20px' }} />
-                        </PieChart>
-                      </ResponsiveContainer>
-                    </div>
-                  )}
                 </CardContent>
               </Card>
             </div>
             
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle className="text-lg">Project Milestone & Activity Feed</CardTitle>
-                <CardDescription>Real-time updates from tasks, activities, and GitHub commits</CardDescription>
+            {/* Main Feed Area */}
+            <Card className="lg:col-span-9 border-primary/10 bg-card/30 backdrop-blur-md">
+              <CardHeader className="p-6 pb-2">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-xl font-bold flex items-center gap-2">
+                      <Activity size={20} className="text-primary" />
+                      Activity Feed
+                    </CardTitle>
+                    <CardDescription className="text-xs">Real-time updates from tasks and GitHub</CardDescription>
+                  </div>
+                  <Badge variant="outline" className="text-[10px] font-bold border-primary/20 text-primary">LIVE SYNC</Badge>
+                </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="p-6">
                 <ProjectActivityFeed 
                   activities={project.activities}
                   tasks={project.tasks}
