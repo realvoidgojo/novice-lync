@@ -254,12 +254,15 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
         const account = installationResponse.data.account as any;
         console.log(`[GitHub Sync] Success: Existing installation found for account ${account?.login}.`);
         
-        // Even if it exists, let's make sure the username matches
+        // Only update username if we are CERTAIN it matches the user
         if (account?.login && !user.githubUsername) {
-           await prisma.user.update({
-             where: { id: userId },
-             data: { githubUsername: account.login }
-           });
+           const usernameTaken = await prisma.user.findUnique({ where: { githubUsername: account.login } });
+           if (!usernameTaken) {
+             await prisma.user.update({
+               where: { id: userId },
+               data: { githubUsername: account.login }
+             });
+           }
         }
 
         res.status(200).json({ 
@@ -310,16 +313,26 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
       if (found) {
         console.log(`[GitHub Sync] Found matching installation! ID: ${found.id}, Account: ${found.account.login}`);
         
-        // Update githubUsername if we found it via manual search or it was missing
+        // Only update githubUsername if it was provided manually by the user
         const updateData: any = { githubInstallationId: found.id.toString() };
-        if (manualUsername || !user.githubUsername) {
+        if (manualUsername) {
           updateData.githubUsername = found.account.login;
         }
 
-        const updatedUser = await prisma.user.update({
-          where: { id: userId },
-          data: updateData
-        });
+        let updatedUser;
+        try {
+          updatedUser = await prisma.user.update({
+            where: { id: userId },
+            data: updateData
+          });
+        } catch (dbError) {
+          console.error(`[GitHub Sync] DB Update Failed:`, dbError);
+          // If update failed (e.g. username taken), just update the installation ID
+          updatedUser = await prisma.user.update({
+            where: { id: userId },
+            data: { githubInstallationId: found.id.toString() }
+          });
+        }
         
         res.status(200).json({ 
           success: true,

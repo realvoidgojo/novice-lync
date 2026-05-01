@@ -86,6 +86,17 @@ const ProjectsPage = () => {
     }
   });
 
+  const updateProjectMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string, data: any }) => api.patch(`/dashboard/projects/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
+      toast.success("Project updated successfully!");
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.error || "Failed to update project.");
+    }
+  });
+
   const academicProjects = projects.filter((p: any) => p.type === 'ACADEMIC');
   const tempProjects = projects.filter((p: any) => p.type === 'TEMPORARY');
   
@@ -130,9 +141,57 @@ const ProjectsPage = () => {
             </Badge>
             {isLead && (
               <div className="flex gap-1">
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={(e) => e.stopPropagation()}>
-                  <Settings size={16} />
-                </Button>
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-8 w-8 text-muted-foreground hover:text-primary" 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        // Reset form with current project data
+                        resetAcademic({
+                          title: project.title,
+                          name: project.name || "",
+                          description: project.description,
+                          githubRepo: project.githubRepo,
+                          techStack: project.techStack || "",
+                          startDate: project.startDate ? new Date(project.startDate).toISOString().split('T')[0] : "",
+                          targetDeadline: project.targetDeadline ? new Date(project.targetDeadline).toISOString().split('T')[0] : "",
+                          website: project.website || "",
+                          documentation: project.documentation || ""
+                        });
+                      }}
+                    >
+                      <Settings size={16} />
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent 
+                    className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 backdrop-blur-md border-primary/20 shadow-2xl"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <DialogHeader className="p-6 pb-2">
+                      <DialogTitle className="text-2xl font-bold tracking-tight">Edit Project Details</DialogTitle>
+                      <DialogDescription className="text-muted-foreground/80">Modify your project identity and timeline.</DialogDescription>
+                    </DialogHeader>
+                    <div className="flex-1 overflow-y-auto px-8 py-4 border-y border-muted/30 min-h-0 bg-background/30">
+                      <form id={`edit-project-form-${project.id}`} onSubmit={handleAcademicSubmit((data) => updateProjectMutation.mutate({ id: project.id, data }))}>
+                        <ProjectDataForm control={academicControl} teams={[]} isEdit={true} />
+                      </form>
+                    </div>
+                    <DialogFooter className="p-6 pt-4 bg-muted/20">
+                      <Button 
+                        type="submit" 
+                        form={`edit-project-form-${project.id}`}
+                        disabled={updateProjectMutation.isPending}
+                        className="w-full sm:w-auto px-8 h-11 font-bold"
+                      >
+                        {updateProjectMutation.isPending ? "Saving..." : "Save Changes"}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+
                 {project.type === 'TEMPORARY' && (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>

@@ -118,6 +118,42 @@ async function main() {
     },
   });
 
+  // ── Teams ────────────────────────────────────────────────────────────────
+  console.log('Creating teams...');
+  const team = await prisma.team.create({
+    data: {
+      name: "Nova Connect",
+      leadId: harish.id,
+      mentorId: mentor.id,
+      type: TeamType.ACADEMIC,
+      members: {
+        create: [
+          { userId: harish.id, status: RequestStatus.ACCEPTED },
+          { userId: manoj.id, status: RequestStatus.ACCEPTED },
+          { userId: janesh.id, status: RequestStatus.ACCEPTED },
+        ]
+      }
+    }
+  });
+
+  // ── Projects ──────────────────────────────────────────────────────────────
+  console.log('Creating projects...');
+  await prisma.project.create({
+    data: {
+      id: "9af955f9-c7ce-445d-ae20-38ad6d23e716",
+      title: "NL project",
+      name: "nl-project",
+      description: "A comprehensive project validator and student analytics platform.",
+      githubRepo: "https://github.com/realvoidgojo/novice-lync",
+      type: ProjectType.ACADEMIC,
+      teamId: team.id,
+      status: "In Progress",
+      startDate: new Date(),
+      targetDeadline: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    } as any
+  });
+
+  console.log('Seeding completed successfully.');
 }
 
 main()
