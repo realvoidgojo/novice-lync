@@ -5,7 +5,7 @@ import { prisma } from '../lib/prisma.js';
 export const updateProfile = async (req: any, res: Response): Promise<void> => {
   try {
     const userId = req.user.id;
-    const { fullName, avatar, primarySkill, department, githubUsername, primaryRole, interestedDomain, secondarySkills, bio } = req.body;
+    const { fullName, avatar, primarySkill, department, githubUsername, primaryRole, interestedDomain, secondarySkills, bio, designation, linkedinUrl } = req.body;
     
     const parsedSkills = typeof secondarySkills === 'string' 
       ? secondarySkills.split(',').map((s: string) => s.trim()).filter(Boolean) 
@@ -22,6 +22,8 @@ export const updateProfile = async (req: any, res: Response): Promise<void> => {
         primaryRole,
         interestedDomain,
         bio,
+        designation,
+        linkedinUrl,
         ...(parsedSkills !== undefined && { secondarySkills: parsedSkills })
       } as any
     });
@@ -186,16 +188,23 @@ export const getPublicProfile = async (req: any, res: Response): Promise<void> =
         avatar: true,
         points: true,
         certifications: {
+          where: {
+            status: { not: 'REJECTED' }
+          },
           select: {
             id: true,
             name: true,
             issuer: true,
             date: true,
             status: true,
-            credentialId: true
-          }
+            credentialId: true,
+            verificationUrl: true
+          } as any
         },
         achievements: {
+          where: {
+            status: { not: 'REJECTED' }
+          },
           select: {
             id: true,
             eventName: true,

@@ -184,6 +184,7 @@ model Certification {
   domain       String     @default("Technology")
   userId       String
   credentialId String?
+  verificationUrl String?
   user         User       @relation(fields: [userId], references: [id])
 }
 

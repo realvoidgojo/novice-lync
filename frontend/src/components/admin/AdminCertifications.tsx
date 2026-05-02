@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { Award, Trophy } from "lucide-react";
+import { Award, Trophy, Trash2 } from "lucide-react";
 
 const AdminCertifications = () => {
   const [certifications, setCertifications] = useState<any[]>([]);
@@ -75,6 +75,28 @@ const AdminCertifications = () => {
     }
   };
 
+  const handleDeleteCert = async (certId: string) => {
+    if (!window.confirm("Are you sure you want to permanently delete this certification?")) return;
+    try {
+      await api.delete(`/admin/certifications/${certId}`);
+      toast.success("Certification deleted permanently.");
+      fetchCertifications();
+    } catch (error) {
+      toast.error("Failed to delete certification");
+    }
+  };
+
+  const handleDeleteAchievement = async (achId: string) => {
+    if (!window.confirm("Are you sure you want to permanently delete this achievement?")) return;
+    try {
+      await api.delete(`/admin/achievements/${achId}`);
+      toast.success("Achievement deleted permanently.");
+      fetchAchievements();
+    } catch (error) {
+      toast.error("Failed to delete achievement");
+    }
+  };
+
   const pendingCerts = certifications.filter(c => c.status === "PENDING").length;
   const pendingAchievements = achievements.filter(a => a.status === "PENDING").length;
 
@@ -82,24 +104,13 @@ const AdminCertifications = () => {
     <div className="space-y-6 animate-in fade-in duration-300">
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight text-foreground">Approvals</h2>
+          <h2 className="text-3xl font-bold tracking-tight text-foreground">Manage Credentials</h2>
           <p className="text-muted-foreground mt-1">
-            Review student submissions. Approved items are permanently saved; rejected items are removed.
+            View and manage student records. All submissions are auto-approved to build student profiles instantly.
           </p>
         </div>
         <div className="flex gap-3">
-          {pendingCerts > 0 && (
-            <Badge variant="secondary" className="text-sm px-3 py-1">
-              <Award className="h-3 w-3 mr-1" />
-              {pendingCerts} cert{pendingCerts !== 1 ? "s" : ""} pending
-            </Badge>
-          )}
-          {pendingAchievements > 0 && (
-            <Badge variant="secondary" className="text-sm px-3 py-1">
-              <Trophy className="h-3 w-3 mr-1" />
-              {pendingAchievements} achievement{pendingAchievements !== 1 ? "s" : ""} pending
-            </Badge>
-          )}
+          {/* Pending indicators removed for zero-validation flow */}
         </div>
       </div>
 
@@ -108,20 +119,10 @@ const AdminCertifications = () => {
           <TabsTrigger value="certifications" className="flex gap-2">
             <Award className="h-4 w-4" />
             Certifications
-            {pendingCerts > 0 && (
-              <span className="ml-1 bg-primary text-primary-foreground text-xs rounded-full px-1.5 py-0.5">
-                {pendingCerts}
-              </span>
-            )}
           </TabsTrigger>
           <TabsTrigger value="achievements" className="flex gap-2">
             <Trophy className="h-4 w-4" />
             Achievements
-            {pendingAchievements > 0 && (
-              <span className="ml-1 bg-primary text-primary-foreground text-xs rounded-full px-1.5 py-0.5">
-                {pendingAchievements}
-              </span>
-            )}
           </TabsTrigger>
         </TabsList>
 
@@ -145,64 +146,54 @@ const AdminCertifications = () => {
                       <TableHead>Issuer</TableHead>
                       <TableHead>Domain</TableHead>
                       <TableHead>Date</TableHead>
-                      <TableHead>Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {certifications.map((cert) => (
-                      <TableRow key={cert.id}>
-                        <TableCell className="font-medium">
-                          {cert.user?.fullName || cert.user?.email || "Unknown"}
-                        </TableCell>
-                        <TableCell>{cert.name}</TableCell>
-                        <TableCell>{cert.issuer}</TableCell>
-                        <TableCell>{cert.domain}</TableCell>
-                        <TableCell>
-                          {cert.date ? new Date(cert.date).toLocaleDateString() : "—"}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              cert.status === "APPROVED"
-                                ? "default"
-                                : cert.status === "REJECTED"
-                                ? "destructive"
-                                : "secondary"
-                            }
-                          >
-                            {cert.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right space-x-2">
-                          {cert.status === "PENDING" && (
-                            <>
-                              <Button
-                                variant="default"
-                                size="sm"
-                                className="bg-green-600 hover:bg-green-700 text-white"
-                                onClick={() => handleCertAction(cert.id, "APPROVED")}
-                              >
-                                Approve
-                              </Button>
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => handleCertAction(cert.id, "REJECTED")}
-                              >
-                                Reject
-                              </Button>
-                            </>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {certifications.length === 0 && (
+                    {certifications.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                           No certifications submitted yet.
                         </TableCell>
                       </TableRow>
+                    ) : (
+                      certifications.map((cert) => (
+                        <TableRow key={cert.id}>
+                          <TableCell className="font-bold">
+                            {cert.user?.fullName || cert.user?.email || "Unknown"}
+                          </TableCell>
+                          <TableCell>{cert.name}</TableCell>
+                          <TableCell>{cert.issuer}</TableCell>
+                          <TableCell>
+                            <Badge variant="secondary">{cert.domain}</Badge>
+                          </TableCell>
+                          <TableCell>
+                            {cert.date ? new Date(cert.date).toLocaleDateString() : "—"}
+                          </TableCell>
+                          <TableCell className="text-right flex items-center justify-end gap-2">
+                            {cert.verificationUrl && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-primary border-primary/20 hover:bg-primary/5"
+                                asChild
+                              >
+                                <a href={cert.verificationUrl} target="_blank" rel="noreferrer">
+                                  Show Credential
+                                </a>
+                              </Button>
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-destructive hover:bg-destructive/10"
+                              onClick={() => handleDeleteCert(cert.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
                     )}
                   </TableBody>
                 </Table>
@@ -211,7 +202,6 @@ const AdminCertifications = () => {
           </Card>
         </TabsContent>
 
-        {/* Achievements Tab */}
         <TabsContent value="achievements">
           <Card>
             <CardHeader>
@@ -231,72 +221,48 @@ const AdminCertifications = () => {
                       <TableHead>Organization</TableHead>
                       <TableHead>Tags</TableHead>
                       <TableHead>Date</TableHead>
-                      <TableHead>Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {achievements.map((ach) => (
-                      <TableRow key={ach.id}>
-                        <TableCell className="font-medium">
-                          {ach.user?.fullName || ach.user?.email || "Unknown"}
-                        </TableCell>
-                        <TableCell>{ach.eventName}</TableCell>
-                        <TableCell>{ach.organizationName}</TableCell>
-                        <TableCell>
-                          <div className="flex flex-wrap gap-1">
-                            {(ach.tags || []).map((tag: string, i: number) => (
-                              <Badge key={i} variant="outline" className="text-xs">
-                                {tag}
-                              </Badge>
-                            ))}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          {ach.createdAt ? new Date(ach.createdAt).toLocaleDateString() : "—"}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              ach.status === "APPROVED"
-                                ? "default"
-                                : ach.status === "REJECTED"
-                                ? "destructive"
-                                : "secondary"
-                            }
-                          >
-                            {ach.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right space-x-2">
-                          {ach.status === "PENDING" && (
-                            <>
-                              <Button
-                                variant="default"
-                                size="sm"
-                                className="bg-green-600 hover:bg-green-700 text-white"
-                                onClick={() => handleAchievementAction(ach.id, "APPROVED")}
-                              >
-                                Approve
-                              </Button>
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => handleAchievementAction(ach.id, "REJECTED")}
-                              >
-                                Reject
-                              </Button>
-                            </>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {achievements.length === 0 && (
+                    {achievements.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                           No achievements submitted yet.
                         </TableCell>
                       </TableRow>
+                    ) : (
+                      achievements.map((ach) => (
+                        <TableRow key={ach.id}>
+                          <TableCell className="font-bold">
+                            {ach.user?.fullName || ach.user?.email || "Unknown"}
+                          </TableCell>
+                          <TableCell>{ach.eventName}</TableCell>
+                          <TableCell>{ach.organizationName}</TableCell>
+                          <TableCell>
+                            <div className="flex flex-wrap gap-1">
+                              {(ach.tags || []).map((tag: string, i: number) => (
+                                <Badge key={i} variant="outline" className="text-[10px]">
+                                  {tag}
+                                </Badge>
+                              ))}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {ach.createdAt ? new Date(ach.createdAt).toLocaleDateString() : "—"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-destructive hover:bg-destructive/10"
+                              onClick={() => handleDeleteAchievement(ach.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
                     )}
                   </TableBody>
                 </Table>

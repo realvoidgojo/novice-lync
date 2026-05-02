@@ -47,24 +47,6 @@ const AchievementsPage = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          {activeForm === 'none' && (
-            <div className="flex gap-2">
-              <Button 
-                onClick={() => setActiveForm('certification')} 
-                className="gap-1 bg-blue-600 hover:bg-blue-700"
-              >
-                <Award className="h-4 w-4" />
-                Add Certificate
-              </Button>
-              <Button 
-                onClick={() => setActiveForm('achievement')} 
-                className="gap-1 bg-purple-600 hover:bg-purple-700"
-              >
-                <Plus className="h-4 w-4" />
-                Add Achievement
-              </Button>
-            </div>
-          )}
         </div>
       </div>
 
@@ -98,54 +80,65 @@ const AchievementsPage = () => {
             )}
 
             {activeForm === 'none' && (
-              <Tabs defaultValue="all">
-                <TabsList>
-                  <TabsTrigger value="all" className="gap-2">
-                    <Trophy className="h-4 w-4" />
-                    All Records
-                  </TabsTrigger>
-                  <TabsTrigger value="approved" className="gap-2">
-                    <FileCheck className="h-4 w-4" />
-                    Approved
-                  </TabsTrigger>
-                  <TabsTrigger value="pending" className="gap-2">
-                    <Clock className="h-4 w-4" />
-                    Pending
-                  </TabsTrigger>
-                  <TabsTrigger value="rejected" className="gap-2">
-                    <XCircle className="h-4 w-4" />
-                    Rejected
-                  </TabsTrigger>
-                </TabsList>
+              <div className="space-y-12">
+                {/* 1. Certifications Section */}
+                <section className="space-y-6">
+                  <div className="flex items-center justify-between border-b pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-600 border border-blue-500/20">
+                        <Award className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <h2 className="text-2xl font-bold">Professional Certifications</h2>
+                        <p className="text-sm text-muted-foreground italic">Verified credentials from Udemy, NPTEL, Coursera, etc.</p>
+                      </div>
+                    </div>
+                    <Button 
+                      onClick={() => setActiveForm('certification')} 
+                      className="gap-1.5 bg-blue-600 hover:bg-blue-700 h-9 font-semibold shadow-sm"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Add Certificate
+                    </Button>
+                  </div>
 
-                <TabsContent value="all" className="mt-6">
-                  <CertificationList items={allItems} />
-                </TabsContent>
-                
-                <TabsContent value="approved" className="mt-6">
-                  <CertificationList 
-                    items={allItems.filter(
-                      (item: any) => item.status?.toLowerCase() === "approved"
-                    )} 
-                  />
-                </TabsContent>
-                
-                <TabsContent value="pending" className="mt-6">
-                  <CertificationList 
-                    items={allItems.filter(
-                      (item: any) => item.status?.toLowerCase() === "pending"
-                    )} 
-                  />
-                </TabsContent>
-                
-                <TabsContent value="rejected" className="mt-6">
-                  <CertificationList 
-                    items={allItems.filter(
-                      (item: any) => item.status?.toLowerCase() === "rejected"
-                    )} 
-                  />
-                </TabsContent>
-              </Tabs>
+                  <div className="mt-4">
+                    <CertificationList items={achievementData.certifications} />
+                  </div>
+                </section>
+
+                {/* 2. Achievements Section */}
+                <section className="space-y-6">
+                  <div className="flex items-center justify-between border-b pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-600 border border-purple-500/20">
+                        <Trophy className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <h2 className="text-2xl font-bold">Competitive Achievements</h2>
+                        <p className="text-sm text-muted-foreground italic">Hackathons, coding contests, and extracurricular honors.</p>
+                      </div>
+                    </div>
+                    <Button 
+                      onClick={() => setActiveForm('achievement')} 
+                      className="gap-1.5 bg-purple-600 hover:bg-purple-700 h-9 font-semibold shadow-sm"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Add Achievement
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4">
+                    <CertificationList items={achievementData.achievements} />
+                    {achievementData.achievements.length === 0 && (
+                      <div className="py-12 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center bg-muted/20">
+                         <Trophy className="h-10 w-10 text-muted-foreground/30 mb-3" />
+                         <p className="text-muted-foreground text-sm">No achievements listed yet.</p>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              </div>
             )}
           </>
         )}

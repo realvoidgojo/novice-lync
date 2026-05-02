@@ -106,13 +106,13 @@ const AdminDashboard = () => {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pending Approvals</CardTitle>
+            <CardTitle className="text-sm font-medium">Student Records</CardTitle>
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{data?.pendingApprovals || 0}</div>
+            <div className="text-2xl font-bold">{data?.totalCertifications || 0}</div>
             <p className="text-xs text-muted-foreground">
-              Requires your attention
+              Total items tracked
             </p>
           </CardContent>
         </Card>
@@ -222,6 +222,40 @@ const AdminDashboard = () => {
           </CardContent>
         </Card>
 
+        {/* Explore Projects Section */}
+        <Card className="lg:col-span-1 border-primary/20 bg-primary/5 shadow-lg relative overflow-hidden group h-full flex flex-col">
+          <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none group-hover:scale-110 transition-transform duration-500">
+            <FolderKanban size={120} />
+          </div>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FolderKanban className="text-primary" />
+              Explore Projects
+            </CardTitle>
+            <CardDescription>Oversee all academic projects across the institution</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 relative z-10 flex-1">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Access the global projects directory to monitor team progress, GitHub activity, and department-wide academic metrics.
+            </p>
+            <Button 
+              className="w-full mt-4 h-12 shadow-xl shadow-primary/20 font-bold bg-primary hover:bg-primary/90 text-white rounded-xl transition-all hover:scale-[1.02] active:scale-[0.98] gap-2"
+              onClick={() => navigate("/admin/projects")}
+            >
+              View Institutional Projects
+              <Eye size={18} />
+            </Button>
+          </CardContent>
+          <div className="px-6 py-4 border-t border-primary/10 bg-primary/5 mt-auto">
+            <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-primary/70">
+              <span>Status: Live Monitoring</span>
+              <div className="flex items-center gap-1.5">
+                <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                Active
+              </div>
+            </div>
+          </div>
+        </Card>
       </div>
     </div>
   );

@@ -18,6 +18,7 @@ import {
   XCircle,
   Award,
   Trophy,
+  ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -106,9 +107,9 @@ const CertificationList = ({ items, isAdminView = false }: CertificationListProp
                     </CardDescription>
                   </div>
                 </div>
-                {getStatusBadge(item.status)}
-              </div>
-            </CardHeader>
+                </div>
+                {/* Status badges removed for zero-validation workflow */}
+              </CardHeader>
             <CardContent className="py-2">
               {isAchievement ? (
                 <div className="flex flex-wrap gap-1 mt-1">
@@ -130,6 +131,19 @@ const CertificationList = ({ items, isAdminView = false }: CertificationListProp
               )}
             </CardContent>
             <CardFooter className="pt-2 flex justify-between">
+              {!isAchievement && (item as CertificationType).verificationUrl && (
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="text-primary hover:bg-primary/5 gap-1.5 h-8 font-semibold"
+                  asChild
+                >
+                  <a href={(item as CertificationType).verificationUrl} target="_blank" rel="noreferrer">
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Show Credential
+                  </a>
+                </Button>
+              )}
               {/* Removed View Doc button as requested */}
               
               {isAdminView && item.status === "pending" && (

@@ -19,6 +19,8 @@ interface User {
   secondarySkills?: string[];
   githubInstallationId?: string;
   githubUsername?: string;
+  designation?: string;
+  linkedinUrl?: string;
 }
 
 interface AuthContextType {

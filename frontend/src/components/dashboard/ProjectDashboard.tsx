@@ -688,9 +688,9 @@ const ProjectDashboard = () => {
         <div className="w-full overflow-x-auto no-scrollbar mb-4">
           <TabsList className="inline-flex w-max min-w-full justify-start md:justify-center p-1">
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            {!isReadOnly && <TabsTrigger value="milestones">Milestones</TabsTrigger>}
+            {(isAdmin || !isReadOnly) && <TabsTrigger value="milestones">Milestones</TabsTrigger>}
             <TabsTrigger value="team">Team</TabsTrigger>
-            {!isReadOnly && <TabsTrigger value="tasks">Tasks (Kanban)</TabsTrigger>}
+            {(isAdmin || !isReadOnly) && <TabsTrigger value="tasks">Tasks (Kanban)</TabsTrigger>}
             <TabsTrigger value="github" className="flex items-center gap-1">
               <Github size={14} />
               <span>GitHub</span>
@@ -839,7 +839,7 @@ const ProjectDashboard = () => {
                     <CardTitle className="text-lg font-bold">Project Roadmap</CardTitle>
                     <CardDescription>Execute your project strategy</CardDescription>
                   </div>
-                  {isLead && !isMentor && <CreateMilestoneDialog projectId={projectId!} />}
+                  {isLead && !isReadOnly && <CreateMilestoneDialog projectId={projectId!} />}
                 </div>
               </CardHeader>
               <CardContent className="pt-6">
@@ -870,13 +870,13 @@ const ProjectDashboard = () => {
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
-                            <Checkbox 
-                              checked={milestone.isCompleted}
-                              onCheckedChange={() => !isMentor && toggleMilestoneMutation.mutate(milestone.id)}
-                              disabled={isMentor}
-                              className="h-5 w-5 border-2"
-                            />
-                            {(isLead && !isMentor) && (
+                             <Checkbox 
+                               checked={milestone.isCompleted}
+                               onCheckedChange={() => !isReadOnly && toggleMilestoneMutation.mutate(milestone.id)}
+                               disabled={isReadOnly}
+                               className="h-5 w-5 border-2"
+                             />
+                             {(isLead && !isReadOnly) && (
                               <Button 
                                 variant="ghost" 
                                 size="icon" 
@@ -893,13 +893,13 @@ const ProjectDashboard = () => {
                           <div className="bg-muted/30 rounded-lg p-3 space-y-2 border border-primary/5">
                             {milestone.subTasks.map((st: any) => (
                               <div key={st.id} className="flex items-center gap-3">
-                                <Checkbox 
-                                  id={`st-${st.id}`} 
-                                  checked={st.isCompleted}
-                                  onCheckedChange={() => !isMentor && toggleSubMilestoneMutation.mutate(st.id)}
-                                  disabled={isMentor}
-                                  className="h-3.5 w-3.5"
-                                />
+                                 <Checkbox 
+                                   id={`st-${st.id}`} 
+                                   checked={st.isCompleted}
+                                   onCheckedChange={() => !isReadOnly && toggleSubMilestoneMutation.mutate(st.id)}
+                                   disabled={isReadOnly}
+                                   className="h-3.5 w-3.5"
+                                 />
                                 <label 
                                   htmlFor={`st-${st.id}`} 
                                   className={cn(
@@ -1005,12 +1005,12 @@ const ProjectDashboard = () => {
         </TabsContent>
         
         <TabsContent value="tasks" className="space-y-6">
-          <ProjectKanbanBoard 
+           <ProjectKanbanBoard 
             tasks={project.tasks}
             onTaskUpdate={handleTaskSave}
             onTaskDelete={handleTaskDelete}
             teamMembers={teamMembersList}
-            isMentor={isMentor}
+            isReadOnly={isReadOnly}
           />
         </TabsContent>
         

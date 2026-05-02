@@ -7,7 +7,7 @@ import { getProjects, getProjectById, updateProject, createProject, deleteProjec
 import { getAllEvents, createEvent, deleteEvent, joinEvent } from './controllers/event.controller.js';
 import { getRecommendedConnections, getPendingRequests, getAllUsers, getFriends, getMessages, sendMessage } from './controllers/connection.controller.js';
 import { getMyCommunities, getExploreCommunities, joinCommunity, submitCommunity, updateCommunityStatus } from './controllers/community.controller.js';
-import { getAchievements, createCertification, createAchievement, getRankings } from './controllers/achievement.controller.js';
+import { getAchievements, createCertification, createAchievement, getRankings, deleteCertification, deleteAchievement } from './controllers/achievement.controller.js';
 import { getMyTeams, getAllTeams, createTeam, deleteTeam, acceptInvite, getMentors } from './controllers/team.controller.js';
 import { requestConnection, acceptConnection, declineConnection } from './controllers/connection.controller.js';
 import { updateProfile, changePassword, verifyAndUpdateGithub, getPublicProfile } from './controllers/user.controller.js';
@@ -116,6 +116,8 @@ router.get('/admin/certifications', authMiddleware, roleMiddleware(['ADMIN', 'IN
 router.patch('/admin/certifications/:certId/approve', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), approveCertification);
 router.get('/admin/achievements', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), adminGetAchievements);
 router.patch('/admin/achievements/:achievementId/approve', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), approveAchievement);
+router.delete('/admin/certifications/:id', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), deleteCertification);
+router.delete('/admin/achievements/:id', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), deleteAchievement);
 router.get('/admin/communities', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), getCommunities);
 router.patch('/admin/communities/:communityId/approve', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), approveCommunity);
 router.post('/admin/users/bulk-import', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), bulkImportUsers);

@@ -46,6 +46,9 @@ const formSchema = z.object({
   }),
   expiryDate: z.date().optional(),
   credentialId: z.string().optional(),
+  verificationUrl: z.string().url({
+    message: "Please enter a valid verification URL.",
+  }).optional().or(z.literal("")),
   domain: z.enum(["Technology", "Business", "Science", "Arts", "Healthcare", "Engineering", "Other"] as const),
   description: z.string().min(10, {
     message: "Description must be at least 10 characters.",
@@ -69,6 +72,7 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
       domain: "Technology",
       description: "",
       credentialId: "",
+      verificationUrl: "",
     },
   });
 
@@ -79,6 +83,7 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
         issuer: values.issuer,
         date: values.issueDate,
         credentialId: values.credentialId,
+        verificationUrl: values.verificationUrl,
         domain: values.domain,
       }),
     onSuccess: () => {
@@ -124,14 +129,58 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Issuing Organization</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g. Coursera, Udemy" {...field} />
-                    </FormControl>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select issuer" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="Udemy">Udemy</SelectItem>
+                        <SelectItem value="NPTEL">NPTEL</SelectItem>
+                        <SelectItem value="Coursera">Coursera</SelectItem>
+                        <SelectItem value="Credly">Credly / Acclaim</SelectItem>
+                        <SelectItem value="Google">Google</SelectItem>
+                        <SelectItem value="Microsoft">Microsoft</SelectItem>
+                        <SelectItem value="Other">Other (Requires Manual Review)</SelectItem>
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             </div>
+
+            <FormField
+              control={form.control}
+              name="verificationUrl"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Verification URL</FormLabel>
+                  <FormControl>
+                    <Input 
+                      placeholder="Paste your public certificate link here" 
+                      {...field} 
+                    />
+                  </FormControl>
+                  <div className="text-[11px] text-muted-foreground mt-1">
+                    {form.watch("issuer") === "Udemy" && (
+                      <p className="text-primary font-medium italic">Example: https://www.udemy.com/certificate/UC-xxx/</p>
+                    )}
+                    {form.watch("issuer") === "NPTEL" && (
+                      <p className="text-primary font-medium italic">Example: https://nptel.ac.in/content/noc/NOC24/SEM1/Ecertificates/...</p>
+                    )}
+                    {form.watch("issuer") === "Credly" && (
+                      <p className="text-primary font-medium italic">Example: https://www.credly.com/badges/xxx-xxx-xxx</p>
+                    )}
+                    {!["Udemy", "NPTEL", "Credly"].includes(form.watch("issuer")) && form.watch("issuer") && (
+                      <p>Ensure the link is public and accessible without logging in.</p>
+                    )}
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <FormField

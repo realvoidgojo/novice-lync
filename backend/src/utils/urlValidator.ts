@@ -1,58 +1,84 @@
+import fetch from 'node-fetch';
+
 /**
- * Validates a URL against Google Safe Browsing API to detect malicious, phishing, or malware links.
- * 
- * @param url The URL to validate
- * @returns Promise<boolean> True if safe or if validation service is unavailable, false if malicious
+ * Smart URL Validator
+ * Pings the URL to check if it actually exists (200 OK)
+ * to prevent students from submitting "fake" links that just match the domain.
  */
-export async function isUrlSafe(url: string): Promise<boolean> {
-  const apiKey = process.env.GOOGLE_SAFE_BROWSING_KEY;
-  
-  // Fail-safe: If no API key is configured, log a warning and allow the URL
+export const verifyUrlExists = async (url: string): Promise<boolean> => {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+
+    const response = await fetch(url, {
+      method: 'HEAD',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+      },
+      signal: controller.signal
+    });
+
+    if (response.ok) {
+      clearTimeout(timeout);
+      return true;
+    }
+
+    const getResponse = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+      },
+      signal: controller.signal
+    });
+    
+    clearTimeout(timeout);
+    return getResponse.ok;
+  } catch (error) {
+    console.error(`[Smart-Verify] Failed to ping URL: ${url}`, error);
+    return false;
+  }
+};
+
+/**
+ * Google Safe Browsing Validation
+ * Checks if the URL is malicious/phishing
+ */
+export const isUrlSafe = async (url: string): Promise<boolean> => {
+  const apiKey = process.env.GOOGLE_SAFE_BROWSING_API_KEY || process.env.GOOGLE_SAFE_BROWSING_KEY;
+
   if (!apiKey) {
-    console.warn('[Security] GOOGLE_SAFE_BROWSING_KEY is not configured. Skipping URL threat validation.');
-    return true;
+    console.warn('[Security] Google Safe Browsing API key not found. Skipping deep check.');
+    return true; 
   }
 
   try {
-    const endpoint = `https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${apiKey}`;
-
-    const payload = {
-      client: {
-        clientId: "novice-lync",
-        clientVersion: "1.0.0"
-      },
-      threatInfo: {
-        threatTypes: ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE", "POTENTIALLY_HARMFUL_APPLICATION"],
-        platformTypes: ["ANY_PLATFORM"],
-        threatEntryTypes: ["URL"],
-        threatEntries: [{ url }]
-      }
-    };
-
     console.log(`[Security] Checking URL safety: ${url}`);
-    const response = await fetch(endpoint, {
+    
+    const response = await fetch(`https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({
+        client: { clientId: "novice-lync", clientVersion: "1.0.0" },
+        threatInfo: {
+          threatTypes: ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE", "POTENTIALLY_HAZARDOUS"],
+          platformTypes: ["ANY_PLATFORM"],
+          threatEntryTypes: ["URL"],
+          threatEntries: [{ url }]
+        }
+      })
     });
 
-    if (!response.ok) {
-      throw new Error(`Google Safe Browsing API responded with status ${response.status}`);
+    const data: any = await response.json();
+    
+    if (data.matches && data.matches.length > 0) {
+      console.warn(`[Security Warning] Malicious URL detected: ${url}`);
+      return false;
     }
 
-    const data = await response.json() as any;
-    
-    // If data.matches exists, the URL is malicious
-    if (data.matches && data.matches.length > 0) {
-      console.error(`[Security Warning] Malicious URL detected: ${url}`);
-      return false; // URL is unsafe
-    }
-    
     console.log(`[Security] URL is safe: ${url}`);
-    return true; // URL is safe
+    return true;
   } catch (error) {
-    console.error("[Security] Error validating URL with Google Safe Browsing:", error);
-    // Fallback to true (allow) to avoid blocking users if the external service is down
+    console.error('[Security Error] Safe Browsing Check Failed:', error);
     return true; 
   }
-}
+};

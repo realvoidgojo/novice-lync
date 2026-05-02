@@ -61,6 +61,8 @@ const SettingsPage = () => {
   const [domain, setDomain] = useState(user?.interestedDomain || "");
   const [secondarySkills, setSecondarySkills] = useState(user?.secondarySkills?.join(', ') || "");
   const [bio, setBio] = useState(user?.bio || "");
+  const [designation, setDesignation] = useState(user?.designation || "");
+  const [linkedinUrl, setLinkedinUrl] = useState(user?.linkedinUrl || "");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -142,7 +144,9 @@ const SettingsPage = () => {
       primaryRole: role,
       interestedDomain: domain,
       secondarySkills: secondarySkills,
-      bio
+      bio,
+      designation,
+      linkedinUrl
     });
   };
 
@@ -257,7 +261,7 @@ const SettingsPage = () => {
             <Palette size={16} />
             <span className="hidden sm:inline">Appearance</span>
           </TabsTrigger>
-          {user?.role !== 'MENTOR' && (
+          {user?.role !== 'MENTOR' && user?.role !== 'ADMIN' && (
             <TabsTrigger value="integrations" className="flex items-center gap-2">
               <Github size={16} />
               <span className="hidden sm:inline">Integrations</span>
@@ -266,6 +270,25 @@ const SettingsPage = () => {
         </TabsList>
 
         <TabsContent value="account" className="space-y-4">
+          {user?.role === 'MENTOR' && (!user?.designation || !user?.linkedinUrl) && (
+            <Card className="border-primary/50 shadow-md bg-primary/5 mb-6 animate-in slide-in-from-top-4 fade-in duration-500">
+              <CardContent className="flex flex-col items-center justify-center p-10 text-center space-y-4">
+                <div className="bg-background shadow-inner shadow-primary/20 p-4 rounded-full border border-primary/20 text-primary">
+                  <UserRoundCog size={48} />
+                </div>
+                <h2 className="text-2xl font-bold">Mentor Profile Setup</h2>
+                <p className="text-muted-foreground max-w-md">
+                  Complete your professional profile to start mentoring teams. 
+                  Adding your designation and LinkedIn helps students and institutions verify your credentials.
+                </p>
+                <div className="flex gap-4">
+                  {!designation && <Badge variant="outline" className="bg-primary/10 border-primary/20">Designation Required</Badge>}
+                  {!linkedinUrl && <Badge variant="outline" className="bg-primary/10 border-primary/20">LinkedIn Required</Badge>}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {user?.role !== 'MENTOR' && !githubUsername && new URLSearchParams(location.search).get("setup") === "true" && (
             <Card className="border-primary/50 shadow-md bg-primary/5 mb-6 animate-in slide-in-from-top-4 fade-in duration-500">
               <CardContent className="flex flex-col items-center justify-center p-10 text-center space-y-4">
@@ -335,6 +358,26 @@ const SettingsPage = () => {
                   <Input id="university" value={university} onChange={(e) => setUniversity(e.target.value)} />
                 </div>
 
+                {user?.role === 'MENTOR' && (
+                  <>
+                    <div className="col-span-1 md:col-span-2 mt-4">
+                      <h3 className="text-sm font-bold uppercase tracking-widest text-primary flex items-center gap-2">
+                        <UserRoundCog size={16} />
+                        Professional Profile
+                      </h3>
+                      <Separator className="mt-2" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="designation">Designation</Label>
+                      <Input id="designation" value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="e.g. Associate Professor" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="linkedin">LinkedIn URL</Label>
+                      <Input id="linkedin" value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} placeholder="https://linkedin.com/in/username" />
+                    </div>
+                  </>
+                )}
+
                 <div className="space-y-2">
                   <Label htmlFor="role">Primary Role</Label>
                   <div className="h-10 flex items-center">
@@ -344,21 +387,23 @@ const SettingsPage = () => {
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="domain">Interested Domain</Label>
-                  <Select value={domain} onValueChange={(v) => setDomain(v)}>
-                    <SelectTrigger id="domain">
-                      <SelectValue placeholder="Select a domain" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {DOMAINS.map((d) => (
-                        <SelectItem key={d} value={d}>
-                          {d}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                {user?.role !== 'MENTOR' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="domain">Interested Domain</Label>
+                    <Select value={domain} onValueChange={(v) => setDomain(v)}>
+                      <SelectTrigger id="domain">
+                        <SelectValue placeholder="Select a domain" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {DOMAINS.map((d) => (
+                          <SelectItem key={d} value={d}>
+                            {d}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
 
                 {user?.role !== 'MENTOR' && (
                   <div className="space-y-2">

@@ -27,6 +27,7 @@ export type CertificationType = {
   reviewedAt?: string;
   reviewNotes?: string;
   credentialId?: string; // New field
+  verificationUrl?: string; // New field
   type: 'certification';
 };
 
