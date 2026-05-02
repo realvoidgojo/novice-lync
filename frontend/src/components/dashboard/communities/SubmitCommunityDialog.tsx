@@ -14,7 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { Globe, Instagram, MessageCircle, Twitter, MapPin, Hash } from "lucide-react";
+import { Globe, MapPin, PlusCircle, Link as LinkIcon, Info, Trash2, Plus } from "lucide-react";
+import { getSocialIcon } from "@/utils/communityUtils";
 
 interface SubmitCommunityDialogProps {
   isOpen: boolean;
@@ -29,10 +30,9 @@ const SubmitCommunityDialog = ({ isOpen, onClose }: SubmitCommunityDialogProps) 
     domain: "",
     websiteUrl: "",
     location: "", // comma separated
-    twitter: "",
-    discord: "",
-    whatsapp: ""
   });
+  
+  const [socialLinks, setSocialLinks] = useState<string[]>([""]);
 
   const mutation = useMutation({
     mutationFn: (data: any) => api.post('/dashboard/communities/submit', data),
@@ -46,13 +46,11 @@ const SubmitCommunityDialog = ({ isOpen, onClose }: SubmitCommunityDialogProps) 
         domain: "",
         websiteUrl: "",
         location: "",
-        twitter: "",
-        discord: "",
-        whatsapp: ""
       });
+      setSocialLinks([""]);
     },
-    onError: () => {
-      toast.error("Failed to submit community. Please try again.");
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Failed to submit community");
     }
   });
 
@@ -64,16 +62,9 @@ const SubmitCommunityDialog = ({ isOpen, onClose }: SubmitCommunityDialogProps) 
     }
 
     const payload = {
-      name: formData.name,
-      description: formData.description,
-      domain: formData.domain,
-      websiteUrl: formData.websiteUrl,
+      ...formData,
       location: formData.location.split(',').map(tag => tag.trim()).filter(Boolean),
-      socialLinks: {
-        twitter: formData.twitter,
-        discord: formData.discord,
-        whatsapp: formData.whatsapp
-      }
+      socialLinks: socialLinks.filter(link => link.trim() !== "")
     };
 
     mutation.mutate(payload);
@@ -84,26 +75,58 @@ const SubmitCommunityDialog = ({ isOpen, onClose }: SubmitCommunityDialogProps) 
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  const handleSocialLinkChange = (index: number, value: string) => {
+    const newLinks = [...socialLinks];
+    newLinks[index] = value;
+    setSocialLinks(newLinks);
+  };
+
+  const addSocialLink = () => {
+    setSocialLinks([...socialLinks, ""]);
+  };
+
+  const removeSocialLink = (index: number) => {
+    if (socialLinks.length === 1) {
+      setSocialLinks([""]);
+      return;
+    }
+    const newLinks = socialLinks.filter((_, i) => i !== index);
+    setSocialLinks(newLinks);
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="text-xl flex items-center gap-2">
-            <PlusCircle size={20} className="text-primary" />
-            Submit Local Community
-          </DialogTitle>
-          <DialogDescription>
-            Propose a new community for your college or region. It will be visible once approved.
-          </DialogDescription>
+      <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto bg-slate-950 border-slate-800 text-slate-100 p-0 overflow-hidden">
+        <div className="h-2 bg-primary w-full" />
+        
+        <DialogHeader className="px-6 pt-6 pb-4 border-b border-slate-800/50 bg-slate-900/50">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-primary/10 text-primary border border-primary/20">
+              <PlusCircle size={24} />
+            </div>
+            <div>
+              <DialogTitle className="text-xl font-black uppercase tracking-tight">
+                Submit Community
+              </DialogTitle>
+              <DialogDescription className="text-slate-500 text-xs font-bold uppercase tracking-wider mt-0.5">
+                Propose a new hub for discovery
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6 pt-4">
+        <form onSubmit={handleSubmit} className="px-6 py-6 space-y-8 bg-slate-950">
+          {/* Section 1: Basic Info */}
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="h-4 w-1 bg-primary rounded-full" />
+              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Essential Details</h4>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="space-y-2">
-                <Label htmlFor="name" className="text-xs uppercase font-bold text-muted-foreground flex items-center gap-2">
-                  <Hash size={14} />
-                  Community Name *
+                <Label htmlFor="name" className="text-[10px] uppercase font-black text-slate-400 tracking-widest">
+                  Community Name <span className="text-primary">*</span>
                 </Label>
                 <Input 
                   id="name" 
@@ -112,13 +135,12 @@ const SubmitCommunityDialog = ({ isOpen, onClose }: SubmitCommunityDialogProps) 
                   value={formData.name}
                   onChange={handleChange}
                   required
-                  className="bg-muted/30 border-border/50"
+                  className="bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm h-11"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="domain" className="text-xs uppercase font-bold text-muted-foreground flex items-center gap-2">
-                  <Globe size={14} />
-                  Main Domain *
+                <Label htmlFor="domain" className="text-[10px] uppercase font-black text-slate-400 tracking-widest">
+                  Domain/Category <span className="text-primary">*</span>
                 </Label>
                 <Input 
                   id="domain" 
@@ -127,97 +149,131 @@ const SubmitCommunityDialog = ({ isOpen, onClose }: SubmitCommunityDialogProps) 
                   value={formData.domain}
                   onChange={handleChange}
                   required
-                  className="bg-muted/30 border-border/50"
+                  className="bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm h-11"
                 />
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description" className="text-xs uppercase font-bold text-muted-foreground">Description *</Label>
+              <Label htmlFor="description" className="text-[10px] uppercase font-black text-slate-400 tracking-widest">Description <span className="text-primary">*</span></Label>
               <Textarea 
                 id="description" 
                 name="description" 
-                placeholder="What is this community about?" 
+                placeholder="Briefly describe the purpose and activities of this community..." 
                 value={formData.description}
                 onChange={handleChange}
                 required
-                className="min-h-[100px] bg-muted/30 border-border/50"
+                className="min-h-[100px] bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm"
               />
             </div>
+          </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="websiteUrl" className="text-xs uppercase font-bold text-muted-foreground flex items-center gap-2">
-                <Globe size={14} />
-                Website URL (Used for Logo)
-              </Label>
-              <Input 
-                id="websiteUrl" 
-                name="websiteUrl" 
-                placeholder="https://example.com" 
-                value={formData.websiteUrl}
-                onChange={handleChange}
-                className="bg-muted/30 border-border/50"
-              />
+          {/* Section 2: Presence */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="h-4 w-1 bg-blue-500 rounded-full" />
+              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Digital Presence</h4>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="location" className="text-xs uppercase font-bold text-muted-foreground flex items-center gap-2">
-                <MapPin size={14} />
-                Location Tags
-              </Label>
-              <Input 
-                id="location" 
-                name="location" 
-                placeholder="e.g. Chennai, Tamilnadu (Comma separated)" 
-                value={formData.location}
-                onChange={handleChange}
-                className="bg-muted/30 border-border/50"
-              />
-            </div>
-
-            <div className="pt-4 border-t border-border/40 space-y-4">
-              <Label className="text-xs uppercase font-bold text-primary">Social Connections</Label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="space-y-2">
+                <Label htmlFor="websiteUrl" className="text-[10px] uppercase font-black text-slate-400 tracking-widest">
+                  Official Website
+                </Label>
                 <div className="relative">
-                  <Twitter size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <Globe size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" />
                   <Input 
-                    name="twitter" 
-                    placeholder="Twitter URL" 
-                    value={formData.twitter}
+                    id="websiteUrl" 
+                    name="websiteUrl" 
+                    placeholder="https://community.org" 
+                    value={formData.websiteUrl}
                     onChange={handleChange}
-                    className="pl-10 bg-muted/30 border-border/50 text-sm"
+                    className="pl-10 bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm h-11"
                   />
                 </div>
+                <p className="text-[9px] text-slate-600 font-bold uppercase italic mt-1 flex items-center gap-1">
+                  <Info size={10} /> We use this to fetch your community logo
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="location" className="text-[10px] uppercase font-black text-slate-400 tracking-widest">
+                  Location Tags
+                </Label>
                 <div className="relative">
-                  <MessageCircle size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <MapPin size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" />
                   <Input 
-                    name="discord" 
-                    placeholder="Discord Invite Link" 
-                    value={formData.discord}
+                    id="location" 
+                    name="location" 
+                    placeholder="e.g. Chennai, Bangalore" 
+                    value={formData.location}
                     onChange={handleChange}
-                    className="pl-10 bg-muted/30 border-border/50 text-sm"
-                  />
-                </div>
-                <div className="relative">
-                  <Instagram size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                  <Input 
-                    name="whatsapp" 
-                    placeholder="WhatsApp Link" 
-                    value={formData.whatsapp}
-                    onChange={handleChange}
-                    className="pl-10 bg-muted/30 border-border/50 text-sm"
+                    className="pl-10 bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm h-11"
                   />
                 </div>
               </div>
             </div>
+
+            <div className="space-y-4 pt-2">
+              <div className="flex justify-between items-center">
+                <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest">
+                  Social Links
+                </Label>
+                <Button 
+                  type="button" 
+                  variant="ghost" 
+                  size="sm" 
+                  onClick={addSocialLink}
+                  className="h-7 text-primary hover:text-primary hover:bg-primary/10 text-[9px] font-black uppercase tracking-widest gap-1"
+                >
+                  <Plus size={12} /> Add Link
+                </Button>
+              </div>
+              
+              <div className="space-y-3">
+                {socialLinks.map((link, index) => (
+                  <div key={index} className="flex gap-2">
+                    <div className="relative flex-1 group">
+                      <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-primary transition-colors">
+                        {getSocialIcon(link)}
+                      </div>
+                      <Input 
+                        placeholder="Paste link here (LinkedIn, Twitter, Discord, etc.)" 
+                        value={link}
+                        onChange={(e) => handleSocialLinkChange(index, e.target.value)}
+                        className="pl-10 bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm h-11"
+                      />
+                    </div>
+                    <Button 
+                      type="button" 
+                      variant="ghost" 
+                      size="icon" 
+                      onClick={() => removeSocialLink(index)}
+                      className="h-11 w-11 shrink-0 text-slate-600 hover:text-red-500 hover:bg-red-500/10 border border-slate-800"
+                    >
+                      <Trash2 size={16} />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
 
-          <DialogFooter className="pt-4 border-t border-border/40">
-            <Button type="button" variant="outline" onClick={onClose} disabled={mutation.isPending}>
-              Cancel
+          <DialogFooter className="pt-6 border-t border-slate-800/50 flex flex-col sm:flex-row gap-3">
+            <Button 
+              type="button" 
+              variant="ghost" 
+              onClick={onClose} 
+              disabled={mutation.isPending}
+              className="text-slate-500 hover:text-slate-100 font-bold uppercase text-[10px] tracking-widest"
+            >
+              Discard
             </Button>
-            <Button type="submit" disabled={mutation.isPending} className="bg-primary shadow-lg shadow-primary/20">
-              {mutation.isPending ? "Submitting..." : "Submit for Review"}
+            <Button 
+              type="submit" 
+              disabled={mutation.isPending} 
+              className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-xl shadow-primary/10 font-black uppercase text-[10px] tracking-[0.2em] h-11 px-8"
+            >
+              {mutation.isPending ? "Processing..." : "Submit Proposal"}
             </Button>
           </DialogFooter>
         </form>
@@ -225,22 +281,5 @@ const SubmitCommunityDialog = ({ isOpen, onClose }: SubmitCommunityDialogProps) 
     </Dialog>
   );
 };
-
-const PlusCircle = ({ size, className }: { size: number; className?: string }) => (
-  <svg 
-    width={size} 
-    height={size} 
-    viewBox="0 0 24 24" 
-    fill="none" 
-    stroke="currentColor" 
-    strokeWidth="2" 
-    strokeLinecap="round" 
-    strokeLinejoin="round" 
-    className={className}
-  >
-    <circle cx="12" cy="12" r="10" />
-    <path d="M12 8v8M8 12h8" />
-  </svg>
-);
 
 export default SubmitCommunityDialog;

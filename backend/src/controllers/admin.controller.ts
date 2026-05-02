@@ -326,6 +326,7 @@ export const getCertifications = async (req: Request, res: Response) => {
 export const getCommunities = async (req: Request, res: Response) => {
   try {
     const communities = await prisma.community.findMany({
+      include: { members: true },
       orderBy: { name: 'asc' }
     });
     res.json(communities);
@@ -418,7 +419,7 @@ export const getDepartmentDashboard = async (req: any, res: Response) => {
 export const createCommunity = async (req: any, res: Response) => {
   try {
     const adminId = req.user.id;
-    const { name, description, domain, type } = req.body;
+    const { name, description, domain, type, websiteUrl, location, socialLinks } = req.body;
     
     if (!name || !description || !domain || !type) {
       return res.status(400).json({ message: "Missing required fields" });
@@ -432,7 +433,9 @@ export const createCommunity = async (req: any, res: Response) => {
         type: type, // LOCAL or GLOBAL
         status: 'APPROVED',
         creatorId: adminId,
-        location: []
+        websiteUrl,
+        location: Array.isArray(location) ? location : [],
+        socialLinks: socialLinks || []
       }
     });
 
@@ -440,6 +443,53 @@ export const createCommunity = async (req: any, res: Response) => {
   } catch (error: any) {
     console.error('Error creating community:', error);
     res.status(500).json({ message: 'Failed to create community', error: error.message });
+  }
+};
+
+export const updateCommunity = async (req: any, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { name, description, domain, type, status, location, websiteUrl, socialLinks } = req.body;
+
+    const updatedCommunity = await prisma.community.update({
+      where: { id },
+      data: {
+        name,
+        description,
+        domain,
+        type,
+        status,
+        websiteUrl,
+        location: Array.isArray(location) ? location : undefined,
+        socialLinks: socialLinks || undefined
+      }
+    });
+
+    res.json(updatedCommunity);
+  } catch (error: any) {
+    console.error('Error updating community:', error);
+    res.status(500).json({ message: 'Failed to update community', error: error.message });
+  }
+};
+
+export const deleteCommunity = async (req: any, res: Response) => {
+  try {
+    const { id } = req.params;
+    
+    // First delete all members
+    await prisma.communityMember.deleteMany({
+      where: { communityId: id }
+    });
+    
+    // Then delete the community
+    await prisma.community.delete({
+      where: { id }
+    });
+
+    res.json({ message: 'Community deleted successfully' });
+  } catch (error: any) {
+    console.error('Error deleting community:', error);
+    res.status(500).json({ message: 'Failed to delete community', error: error.message });
   }
 };
 

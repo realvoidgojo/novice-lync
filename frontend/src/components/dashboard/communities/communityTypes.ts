@@ -2,6 +2,7 @@
 export interface Community {
   id: string;
   name: string;
+  domain: string;
   description: string;
   banner: string;
   topics: string[];

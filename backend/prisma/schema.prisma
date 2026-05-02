@@ -42,6 +42,7 @@ model User {
   attendedEvents       EventAttendee[]     @relation("AttendedEvents")
   receivedMessages     Message[]           @relation("ReceivedMessages")
   sentMessages         Message[]           @relation("SentMessages")
+  submittedCommunities Community[]         @relation("SubmittedCommunities")
   teamsAsLead          Team[]              @relation("TeamLead")
   teamsAsMentor        Team[]              @relation("TeamMentor")
   teams                TeamMember[]
@@ -156,11 +157,14 @@ model Community {
   description String
   domain      String
   creatorId   String?
+  creator     User?             @relation("SubmittedCommunities", fields: [creatorId], references: [id])
   location    String[]          @default([])
   socialLinks Json?             @default("{}")
-  status      CommunityStatus   @default(APPROVED)
+  status      CommunityStatus   @default(PENDING)
   type        CommunityType     @default(GLOBAL)
   websiteUrl  String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt @default(now())
   members     CommunityMember[]
 }
 

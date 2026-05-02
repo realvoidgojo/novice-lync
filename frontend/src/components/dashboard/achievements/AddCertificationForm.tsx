@@ -50,9 +50,6 @@ const formSchema = z.object({
     message: "Please enter a valid verification URL.",
   }).optional().or(z.literal("")),
   domain: z.enum(["Technology", "Business", "Science", "Arts", "Healthcare", "Engineering", "Other"] as const),
-  description: z.string().min(10, {
-    message: "Description must be at least 10 characters.",
-  }),
 });
 
 type CertificationFormValues = z.infer<typeof formSchema>;
@@ -70,7 +67,6 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
       name: "",
       issuer: "",
       domain: "Technology",
-      description: "",
       credentialId: "",
       verificationUrl: "",
     },
@@ -129,22 +125,9 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Issuing Organization</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select issuer" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="Udemy">Udemy</SelectItem>
-                        <SelectItem value="NPTEL">NPTEL</SelectItem>
-                        <SelectItem value="Coursera">Coursera</SelectItem>
-                        <SelectItem value="Credly">Credly / Acclaim</SelectItem>
-                        <SelectItem value="Google">Google</SelectItem>
-                        <SelectItem value="Microsoft">Microsoft</SelectItem>
-                        <SelectItem value="Other">Other (Requires Manual Review)</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                      <Input placeholder="e.g. Udemy, Google, NPTEL" {...field} />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -265,23 +248,6 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
               />
             </div>
 
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <Textarea 
-                      placeholder="Provide a brief description of your certification and the skills you learned" 
-                      className="min-h-[120px]" 
-                      {...field} 
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
 
 
             <div className="flex justify-end gap-3">

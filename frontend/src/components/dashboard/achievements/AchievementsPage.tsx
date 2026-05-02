@@ -80,64 +80,70 @@ const AchievementsPage = () => {
             )}
 
             {activeForm === 'none' && (
-              <div className="space-y-12">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-4">
                 {/* 1. Certifications Section */}
-                <section className="space-y-6">
-                  <div className="flex items-center justify-between border-b pb-4">
+                <Card className="flex flex-col border-slate-800 bg-slate-900 shadow-xl overflow-hidden group min-h-[600px] text-slate-50">
+                  <CardHeader className="flex flex-row items-center justify-between border-b border-slate-800/50 py-4 px-5 bg-slate-900/50">
                     <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-600 border border-blue-500/20">
-                        <Award className="h-6 w-6" />
+                      <div className="h-9 w-9 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-500 border border-blue-500/20">
+                        <Award className="h-5 w-5" />
                       </div>
                       <div>
-                        <h2 className="text-2xl font-bold">Professional Certifications</h2>
-                        <p className="text-sm text-muted-foreground italic">Verified credentials from Udemy, NPTEL, Coursera, etc.</p>
+                        <CardTitle className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-500">
+                          Certifications
+                        </CardTitle>
                       </div>
                     </div>
                     <Button 
                       onClick={() => setActiveForm('certification')} 
-                      className="gap-1.5 bg-blue-600 hover:bg-blue-700 h-9 font-semibold shadow-sm"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-[10px] px-3 bg-slate-950/50 border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-blue-400 gap-1.5"
                     >
-                      <Plus className="h-4 w-4" />
-                      Add Certificate
+                      <Plus className="h-3.5 w-3.5" />
+                      Add New
                     </Button>
-                  </div>
+                  </CardHeader>
 
-                  <div className="mt-4">
+                  <CardContent className="flex-1 overflow-y-auto p-0 styled-scrollbar">
                     <CertificationList items={achievementData.certifications} />
-                  </div>
-                </section>
+                  </CardContent>
+                </Card>
 
                 {/* 2. Achievements Section */}
-                <section className="space-y-6">
-                  <div className="flex items-center justify-between border-b pb-4">
+                <Card className="flex flex-col border-slate-800 bg-slate-900 shadow-xl overflow-hidden group min-h-[600px] text-slate-50">
+                  <CardHeader className="flex flex-row items-center justify-between border-b border-slate-800/50 py-4 px-5 bg-slate-900/50">
                     <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-600 border border-purple-500/20">
-                        <Trophy className="h-6 w-6" />
+                      <div className="h-9 w-9 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500 border border-amber-500/20">
+                        <Trophy className="h-5 w-5" />
                       </div>
                       <div>
-                        <h2 className="text-2xl font-bold">Competitive Achievements</h2>
-                        <p className="text-sm text-muted-foreground italic">Hackathons, coding contests, and extracurricular honors.</p>
+                        <CardTitle className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-500">
+                          Achievements
+                        </CardTitle>
                       </div>
                     </div>
                     <Button 
                       onClick={() => setActiveForm('achievement')} 
-                      className="gap-1.5 bg-purple-600 hover:bg-purple-700 h-9 font-semibold shadow-sm"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-[10px] px-3 bg-slate-950/50 border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-amber-400 gap-1.5"
                     >
-                      <Plus className="h-4 w-4" />
-                      Add Achievement
+                      <Plus className="h-3.5 w-3.5" />
+                      Add New
                     </Button>
-                  </div>
+                  </CardHeader>
 
-                  <div className="grid grid-cols-1 gap-4">
+                  <CardContent className="flex-1 overflow-y-auto p-0 styled-scrollbar">
                     <CertificationList items={achievementData.achievements} />
                     {achievementData.achievements.length === 0 && (
-                      <div className="py-12 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center bg-muted/20">
-                         <Trophy className="h-10 w-10 text-muted-foreground/30 mb-3" />
-                         <p className="text-muted-foreground text-sm">No achievements listed yet.</p>
+                      <div className="h-full min-h-[300px] flex flex-col items-center justify-center p-8 text-center opacity-40">
+                         <Trophy className="h-12 w-12 text-slate-700 mb-4" />
+                         <p className="text-sm text-slate-500 italic">No achievements recorded yet.</p>
                       </div>
                     )}
-                  </div>
-                </section>
+                  </CardContent>
+                </Card>
               </div>
             )}
           </>
