@@ -52,7 +52,7 @@ const EventsPage = () => {
   });
 
   const joinMutation = useMutation({
-    mutationFn: (id: string) => api.post(`/events/${id}/join`),
+    mutationFn: (id: string) => api.post(`/events/${id}/join`, {}),
     onSuccess: () => {
       toast.success("Joined event successfully!");
     },
@@ -61,13 +61,20 @@ const EventsPage = () => {
     }
   });
 
-  // Filtering and Grouping Logic
   const groupedEvents = useMemo(() => {
-    const filtered = events.filter(event => 
-      event.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      event.orgName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      event.location.toLowerCase().includes(searchTerm.toLowerCase())
-    ).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const filtered = events.filter(event => {
+      const eventDate = new Date(event.date);
+      eventDate.setHours(0, 0, 0, 0);
+      
+      const matchesSearch = event.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        event.orgName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        event.location.toLowerCase().includes(searchTerm.toLowerCase());
+
+      return matchesSearch && eventDate >= today;
+    }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
     const groups: Record<string, Event[]> = {};
 

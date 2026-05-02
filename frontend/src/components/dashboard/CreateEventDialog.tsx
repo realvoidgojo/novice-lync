@@ -166,7 +166,7 @@ export function CreateEventDialog({ onSuccess }: { onSuccess?: () => void }) {
                               !field.value && "text-muted-foreground"
                             )}
                           >
-                            {field.value ? format(field.value, "PPP") : "Pick a date"}
+                            {field.value ? format(field.value, "d/MMM/yyyy") : "Pick a date"}
                             <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                           </Button>
                         </FormControl>

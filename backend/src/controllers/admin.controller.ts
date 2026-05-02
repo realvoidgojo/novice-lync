@@ -482,7 +482,9 @@ export const getEventAttendees = async (req: any, res: Response) => {
             fullName: true,
             email: true,
             department: true,
-            avatar: true
+            avatar: true,
+            year: true,
+            githubUsername: true
           }
         }
       }

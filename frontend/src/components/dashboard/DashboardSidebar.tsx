@@ -56,9 +56,21 @@ const DashboardSidebar = () => {
       essential: true
     },
     { 
+      icon: UserCircle, 
+      path: user?.githubUsername ? `/@${user.githubUsername}` : "/dashboard/settings?setup=true", 
+      tooltip: "My Profile",
+      essential: true
+    },
+    { 
       icon: UserRound, 
       path: "/dashboard/connect", 
       tooltip: "Connect",
+      essential: true
+    },
+    { 
+      icon: Users, 
+      path: "/dashboard/teams", 
+      tooltip: "Teams",
       essential: true
     },
     { 
@@ -68,25 +80,14 @@ const DashboardSidebar = () => {
       essential: true
     },
     { 
-      icon: Globe, 
-      path: "/dashboard/communities", 
-      tooltip: "Communities",
-      essential: true
-    },
-    { 
-      icon: UserCircle, 
-      path: user?.githubUsername ? `/@${user.githubUsername}` : "/dashboard/settings?setup=true", 
-      tooltip: "My Profile" 
-    },
-    { 
       icon: CalendarClock, 
       path: "/dashboard/events", 
       tooltip: "Events" 
     },
     { 
-      icon: Users, 
-      path: "/dashboard/teams", 
-      tooltip: "Teams" 
+      icon: Globe, 
+      path: "/dashboard/communities", 
+      tooltip: "Communities" 
     },
     { 
       icon: Award, 

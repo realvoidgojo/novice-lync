@@ -9,8 +9,14 @@ export const getAllEvents = async (req: Request, res: Response): Promise<void> =
         creator: {
           select: {
             fullName: true,
-            avatar: true
+            avatar: true,
+            department: true,
+            year: true,
+            githubUsername: true
           }
+        },
+        _count: {
+          select: { attendees: true }
         }
       }
     });

@@ -310,15 +310,21 @@ const ProjectsPage = () => {
           <CardTitle className="mt-2 text-xl">{project.title}</CardTitle>
           <CardDescription className="line-clamp-2">{project.description}</CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap gap-1 mt-4">
-            {project.techStack?.split(',').map((tech: string, i: number) => (
-              <Badge key={i} variant="secondary" className="text-xs">
-                {tech.trim()}
-              </Badge>
-            ))}
-          </div>
-        </CardContent>
+        {project.techStack && project.techStack.split(',').some(t => t.trim() !== "") && (
+          <CardContent>
+            <div className="flex flex-wrap gap-1 mt-4">
+              {project.techStack.split(',')
+                .map((tech: string) => tech.trim())
+                .filter((tech: string) => tech !== "")
+                .map((tech: string, i: number) => (
+                  <Badge key={i} variant="secondary" className="text-xs">
+                    {tech}
+                  </Badge>
+                ))
+              }
+            </div>
+          </CardContent>
+        )}
         <CardFooter className="flex justify-between text-sm text-muted-foreground pt-4 border-t">
           {project.targetDeadline && (
             <div className="flex items-center gap-1">

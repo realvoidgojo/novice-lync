@@ -45,19 +45,9 @@ const AdminSidebar = () => {
       tooltip: "Dashboard" 
     },
     { 
-      icon: Award, 
-      path: "/admin/certifications", 
-      tooltip: "Certifications" 
-    },
-    { 
-      icon: Globe, 
-      path: "/admin/communities", 
-      tooltip: "Communities" 
-    },
-    { 
-      icon: Calendar, 
-      path: "/admin/events", 
-      tooltip: "Events" 
+      icon: BarChart3, 
+      path: "/admin/analytics", 
+      tooltip: "Analytics" 
     },
     { 
       icon: FolderKanban, 
@@ -65,9 +55,19 @@ const AdminSidebar = () => {
       tooltip: "Explore Projects" 
     },
     { 
-      icon: BarChart3, 
-      path: "/admin/analytics", 
-      tooltip: "Analytics" 
+      icon: Award, 
+      path: "/admin/certifications", 
+      tooltip: "Certifications" 
+    },
+    { 
+      icon: Calendar, 
+      path: "/admin/events", 
+      tooltip: "Events" 
+    },
+    { 
+      icon: Globe, 
+      path: "/admin/communities", 
+      tooltip: "Communities" 
     },
   ];
 
