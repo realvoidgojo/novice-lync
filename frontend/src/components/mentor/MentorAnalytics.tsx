@@ -1,26 +1,10 @@
-import { useState, useEffect } from "react";
+import { useMentorAnalytics } from "@/hooks/useMentorData";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { api } from "@/lib/api";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
 
 const MentorAnalytics = () => {
-  const [data, setData] = useState<any>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchAnalytics = async () => {
-      try {
-        const res = await api.get('/mentor/analytics');
-        setData(res);
-      } catch (error) {
-        console.error("Error fetching analytics:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchAnalytics();
-  }, []);
+  const { data, isLoading } = useMentorAnalytics();
 
   // Real data from API
   const monthlyProgress = data?.monthlyProgress || [];

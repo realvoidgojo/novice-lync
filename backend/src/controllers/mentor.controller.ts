@@ -2,7 +2,7 @@ import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { getRepoInsights, getRepoCommits, getRepoContributorStats } from '../services/github.service.js';
 import { generateWeeklySummary } from '../services/ai.service.js';
-import { startOfWeek, endOfWeek, subWeeks, format } from 'date-fns';
+import { startOfWeek, endOfWeek, subWeeks, format, subMonths, startOfMonth } from 'date-fns';
 
 export const getMentees = async (req: any, res: Response): Promise<void> => {
   try {
@@ -69,7 +69,8 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
       where: { mentorId },
       include: {
         projects: true,
-        mentorReviews: true
+        mentorReviews: true,
+        members: true
       }
     });
 
@@ -78,8 +79,20 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
     const completedProjects = teams.filter(t => t.projects && t.projects.status === 'Completed').length;
     const totalReviews = teams.reduce((acc, t) => acc + t.mentorReviews.length, 0);
 
-    // Simple progress tracking
-    // 2. Calculate Team Performance (Average progress per team)
+    // 1. Calculate Student Satisfaction (Average rating from MentorReviews)
+    const allRatings = teams.flatMap(t => t.mentorReviews.map(r => r.rating).filter(r => r !== null) as number[]);
+    const studentSatisfaction = allRatings.length > 0 
+      ? Number((allRatings.reduce((acc, curr) => acc + curr, 0) / allRatings.length).toFixed(1))
+      : 5.0; // Default if no reviews
+
+    // 2. Calculate Retention Rate (% of members in ACCEPTED status)
+    const allMembers = teams.flatMap(t => t.members);
+    const acceptedMembers = allMembers.filter(m => m.status === 'ACCEPTED').length;
+    const retentionRate = allMembers.length > 0 
+      ? Math.round((acceptedMembers / allMembers.length) * 100) 
+      : 100;
+
+    // 3. Team Performance (Current progress per team)
     const teamPerformance = teams.map(t => ({
       name: t.name,
       score: t.projects?.progress || 0
@@ -87,21 +100,48 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
 
     const averageProgress = teams.reduce((acc, t) => acc + (t.projects?.progress || 0), 0) / (totalTeams || 1);
 
-    // 3. Calculate Monthly Progress (Average progress across all teams grouped by month)
-    // For simplicity, we'll use the project's updatedAt for the last 6 months
+    // 4. Monthly Progress (Real historical data from ProgressSnapshots)
+    const now = new Date();
+    const sixMonthsAgo = subMonths(now, 6);
+    
+    const snapshots = await prisma.progressSnapshot.findMany({
+      where: {
+        project: {
+          team: { mentorId }
+        },
+        recordedAt: { gte: sixMonthsAgo }
+      },
+      orderBy: { recordedAt: 'asc' }
+    });
+
     const monthlyProgress = [];
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const now = new Date();
+    
     for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const d = subMonths(now, i);
+      const monthStart = startOfMonth(d);
+      const monthEnd = new Date(d.getFullYear(), d.getMonth() + 1, 0);
       const monthName = months[d.getMonth()];
       
-      // In a real scenario, we'd have a 'ProjectHistory' table. 
-      // For now, we'll return the current average progress for the current month and scale down for previous months to show a trend.
-      // If we don't have historical data, we'll just show the current status.
+      // Get snapshots for this month
+      const monthSnapshots = snapshots.filter((s: any) => 
+        s.recordedAt >= monthStart && s.recordedAt <= monthEnd
+      );
+
+      let avgProg = 0;
+      if (monthSnapshots.length > 0) {
+        avgProg = Math.round(monthSnapshots.reduce((acc: number, s: any) => acc + s.progress, 0) / monthSnapshots.length);
+      } else if (i === 0) {
+        // If current month has no snapshots, use current average progress
+        avgProg = Math.round(averageProgress);
+      } else {
+        // Fallback for previous months if no snapshots exist (show trend based on current)
+        avgProg = Math.max(0, Math.round(averageProgress - (i * 10)));
+      }
+
       monthlyProgress.push({
         name: monthName,
-        progress: i === 0 ? Math.round(averageProgress) : Math.max(0, Math.round(averageProgress - (i * 10)))
+        progress: avgProg
       });
     }
 
@@ -113,9 +153,8 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
       averageProgress: Math.round(averageProgress),
       teamPerformance,
       monthlyProgress,
-      // Real metrics that were previously mocked
-      retentionRate: 100, // Default for now
-      studentSatisfaction: 5.0, // Default for now
+      retentionRate,
+      studentSatisfaction,
     });
   } catch (error) {
     console.error('Get mentor analytics error:', error);
@@ -171,7 +210,15 @@ export const getTeamProjectOverview = async (req: any, res: Response): Promise<v
     const team = await prisma.team.findUnique({
       where: { id: teamId },
       include: {
-        projects: true,
+        projects: {
+          include: {
+            milestones: {
+              include: {
+                subTasks: true
+              }
+            }
+          }
+        },
         members: {
           include: {
             user: true
@@ -188,19 +235,34 @@ export const getTeamProjectOverview = async (req: any, res: Response): Promise<v
 
     const repoUrl = team.projects.githubRepo;
     const match = repoUrl.match(/github\.com\/([^/]+)\/([^/.]+)/);
-    if (!match) {
-      res.status(400).json({ error: 'Invalid GitHub URL' });
+    
+    const installationId = team.lead.githubInstallationId;
+
+    // Graceful degradation if GitHub is not connected or URL is invalid
+    if (!installationId || !match) {
+      // Return existing logs or empty logs if no GitHub
+      res.json({
+        githubConnected: false,
+        insights: null,
+        contributions: team.members.map(m => ({
+          name: m.user.fullName,
+          username: m.user.githubUsername,
+          commits: 0,
+          percentage: 0,
+          isActive: false
+        })),
+        milestones: team.projects.milestones,
+        members: team.members.map(m => ({
+          name: m.user.fullName,
+          username: m.user.githubUsername,
+          isActive: false
+        }))
+      });
       return;
     }
 
     const owner = match[1]!;
     const repo = match[2]!;
-    const installationId = team.lead.githubInstallationId;
-
-    if (!installationId) {
-      res.status(400).json({ error: 'GitHub not connected for this team' });
-      return;
-    }
 
     const [insights, contributorStats] = await Promise.all([
       getRepoInsights(installationId, owner, repo),
@@ -223,9 +285,10 @@ export const getTeamProjectOverview = async (req: any, res: Response): Promise<v
     });
 
     res.json({
+      githubConnected: true,
       insights,
       contributions,
-      milestones: (team.projects.analytics as any)?.milestones || [], 
+      milestones: team.projects.milestones, 
       members: contributions
     });
   } catch (error) {
@@ -243,7 +306,9 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
       include: {
         projects: true,
         lead: true,
-        weeklyLogs: true
+        weeklyLogs: {
+          orderBy: { weekStart: 'desc' }
+        }
       }
     });
 
@@ -254,19 +319,19 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
 
     const repoUrl = team.projects.githubRepo;
     const match = repoUrl.match(/github\.com\/([^/]+)\/([^/.]+)/);
-    if (!match) {
-      res.status(400).json({ error: 'Invalid GitHub URL' });
+    const installationId = team.lead.githubInstallationId;
+
+    if (!installationId || !match) {
+      // Return existing logs or empty logs if no GitHub
+      res.json({
+        githubConnected: false,
+        logs: team.weeklyLogs
+      });
       return;
     }
 
     const owner = match[1]!;
     const repo = match[2]!;
-    const installationId = team.lead.githubInstallationId;
-
-    if (!installationId) {
-      res.status(400).json({ error: 'GitHub not connected for this team' });
-      return;
-    }
 
     // Process last 4 weeks
     const logs = [];
@@ -276,8 +341,6 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
       const weekDate = subWeeks(new Date(), i);
       const weekStart = startOfWeek(weekDate, { weekStartsOn: 1 }); // Monday
       const weekEnd = endOfWeek(weekDate, { weekStartsOn: 1 });
-
-      console.log(`Processing week ${i}: ${format(weekStart, 'yyyy-MM-dd')} to ${format(weekEnd, 'yyyy-MM-dd')}`);
 
       let log = (team.weeklyLogs as any[]).find(l => 
         format(new Date(l.weekStart), 'yyyy-MM-dd') === format(weekStart, 'yyyy-MM-dd')
@@ -291,8 +354,6 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
       const isStaleLog = (l: any) => l && FAILED_SUMMARY_MARKERS.some(m => l.summary?.includes(m));
 
       if (!log || isStaleLog(log)) {
-        console.log(`Log not found for week ${i}, fetching from GitHub...`);
-        // Fetch commits for this week
         try {
           const commitData = await getRepoCommits(installationId, owner, repo, {
             since: weekStart.toISOString(),
@@ -300,26 +361,22 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
           });
 
           const commits = commitData.commits;
-          console.log(`Found ${commits.length} commits for week ${i}`);
 
           if (commits.length > 0) {
             const summary = await generateWeeklySummary(commits);
             
-            // Group commits by member
             const commitsByMember: Record<string, number> = {};
             commits.forEach((c: any) => {
               const author = c.author?.login || 'Unknown';
               commitsByMember[author] = (commitsByMember[author] || 0) + 1;
             });
 
-            console.log('Upserting weekly log in DB...');
             log = await prisma.weeklyLog.upsert({
               where: { teamId_weekStart: { teamId, weekStart } },
               update: { summary, commits: commitsByMember as any },
               create: { teamId, weekStart, summary, commits: commitsByMember as any }
             });
           } else {
-            // No commits this week
             log = {
               id: `empty-${i}-${teamId}`,
               weekStart,
@@ -329,8 +386,6 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
             } as any;
           }
         } catch (githubError: any) {
-          console.error(`GitHub/AI error for week ${i}:`, githubError);
-          // Fallback log instead of failing the whole request
           log = {
             id: `error-${i}-${teamId}`,
             weekStart,
@@ -343,7 +398,10 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
       logs.push(log);
     }
 
-    res.json(logs);
+    res.json({
+      githubConnected: true,
+      logs
+    });
   } catch (error) {
     console.error('Get weekly logs error:', error);
     res.status(500).json({ error: 'Internal Server Error' });

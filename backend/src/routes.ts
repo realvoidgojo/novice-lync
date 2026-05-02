@@ -102,13 +102,13 @@ router.get('/github/stats', authMiddleware, getProjectContributorStats);
 router.post('/github/webhook', handleGithubWebhook);
 
 // Mentor Specific Routes
-router.get('/mentor/mentees', authMiddleware, getMentees);
-router.post('/mentor/review/:teamId', authMiddleware, submitReview);
-router.get('/mentor/analytics', authMiddleware, getMentorAnalytics);
-router.get('/mentor/recommendations', authMiddleware, getMentorRecommendations);
-router.get('/mentor/team/:teamId/overview', authMiddleware, getTeamProjectOverview);
-router.get('/mentor/team/:teamId/weekly-logs', authMiddleware, getWeeklyLogs);
-router.patch('/mentor/weekly-logs/:logId/notes', authMiddleware, updateWeeklyLogNote);
+router.get('/mentor/mentees', authMiddleware, roleMiddleware(['MENTOR', 'ADMIN']), getMentees);
+router.post('/mentor/review/:teamId', authMiddleware, roleMiddleware(['MENTOR', 'ADMIN']), submitReview);
+router.get('/mentor/analytics', authMiddleware, roleMiddleware(['MENTOR', 'ADMIN']), getMentorAnalytics);
+router.get('/mentor/recommendations', authMiddleware, roleMiddleware(['MENTOR', 'ADMIN']), getMentorRecommendations);
+router.get('/mentor/team/:teamId/overview', authMiddleware, roleMiddleware(['MENTOR', 'ADMIN']), getTeamProjectOverview);
+router.get('/mentor/team/:teamId/weekly-logs', authMiddleware, roleMiddleware(['MENTOR', 'ADMIN']), getWeeklyLogs);
+router.patch('/mentor/weekly-logs/:logId/notes', authMiddleware, roleMiddleware(['MENTOR', 'ADMIN']), updateWeeklyLogNote);
 
 // Admin / Institution Routes
 router.post('/admin/users/:userId/role', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), changeUserRole);

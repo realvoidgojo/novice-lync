@@ -1,34 +1,16 @@
-import { useState, useEffect } from "react";
+import { useMentees, useMentorAnalytics } from "@/hooks/useMentorData";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { api } from "@/lib/api";
 import { Link } from "react-router-dom";
 import { Users, BookOpen, BarChart3, ChevronRight, Star } from "lucide-react";
 
 const MentorDashboard = () => {
-  const [mentees, setMentees] = useState<any[]>([]);
-  const [stats, setStats] = useState<any>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data: mentees = [], isLoading: isMenteesLoading } = useMentees();
+  const { data: stats, isLoading: isStatsLoading } = useMentorAnalytics();
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [menteesRes, statsRes] = await Promise.all([
-          api.get('/mentor/mentees'),
-          api.get('/mentor/analytics')
-        ]);
-        setMentees(menteesRes);
-        setStats(statsRes);
-      } catch (error) {
-        console.error("Error fetching mentor data:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
+  const isLoading = isMenteesLoading || isStatsLoading;
 
   if (isLoading) {
     return <div>Loading Dashboard...</div>;

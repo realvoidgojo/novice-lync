@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,9 +20,6 @@ import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { 
   Github, 
-  ExternalLink, 
-  MessageSquare, 
-  Star, 
   ArrowLeft, 
   LayoutDashboard, 
   CalendarClock, 
@@ -47,6 +44,8 @@ import {
   CartesianGrid
 } from "recharts";
 import { format } from "date-fns";
+import { useQueryClient } from "@tanstack/react-query";
+import { useTeamOverview, useWeeklyLogs } from "@/hooks/useMentorData";
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
 
@@ -54,42 +53,24 @@ const TeamReview = () => {
   const { teamId } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   
-  const [overview, setOverview] = useState<any>(null);
-  const [weeklyLogs, setWeeklyLogs] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data: overview, isLoading: isOverviewLoading } = useTeamOverview(teamId);
+  const { data: logsData, isLoading: isLogsLoading } = useWeeklyLogs(teamId);
+  
+  const weeklyLogs = logsData?.logs || [];
+  const githubConnected = overview?.githubConnected && logsData?.githubConnected;
+
   const [activeTab, setActiveTab] = useState("overview");
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      try {
-        const [overviewRes, logsRes] = await Promise.all([
-          api.get(`/mentor/team/${teamId}/overview`),
-          api.get(`/mentor/team/${teamId}/weekly-logs`)
-        ]);
-        setOverview(overviewRes);
-        setWeeklyLogs(logsRes);
-      } catch (error: any) {
-        console.error("Error fetching team data:", error);
-        toast({
-          title: "Error fetching data",
-          description: error.message,
-          variant: "destructive"
-        });
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchData();
-  }, [teamId]);
+  const isLoading = isOverviewLoading || isLogsLoading;
 
   const handleSaveNote = async (logId: string, notes: string) => {
     try {
       await api.patch(`/mentor/weekly-logs/${logId}/notes`, { notes });
       toast({ title: "Note saved successfully" });
-      // Update local state
-      setWeeklyLogs(prev => prev.map(l => l.id === logId ? { ...l, notes } : l));
+      // Invalidate query to refetch
+      queryClient.invalidateQueries({ queryKey: ['mentor', 'team', teamId, 'weekly-logs'] });
     } catch (error: any) {
       toast({
         title: "Error saving note",
@@ -319,13 +300,26 @@ const TeamReview = () => {
                   
                   <Separator className="my-4" />
                   
+                  {!githubConnected && (
+                    <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl mb-4 flex items-start gap-3">
+                      <AlertCircle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-bold text-amber-500">GitHub Not Connected</p>
+                        <p className="text-xs text-amber-500/80">The team lead hasn't connected their GitHub account. Activity data and automated insights are unavailable.</p>
+                      </div>
+                    </div>
+                  )}
+                  
                   <div>
                     <h4 className="text-sm font-semibold mb-3">Project Milestones</h4>
                     <div className="space-y-3">
                       {overview.milestones?.length > 0 ? overview.milestones.map((m: any, i: number) => (
-                        <div key={i} className="flex items-center gap-2 text-sm">
-                          <CheckCircle2 className="h-4 w-4 text-primary" />
-                          <span>{m.name || m.title || "Milestone"}</span>
+                        <div key={m.id || i} className="flex items-center justify-between text-sm">
+                          <div className="flex items-center gap-2">
+                            <CheckCircle2 className={`h-4 w-4 ${m.isCompleted ? "text-primary" : "text-muted-foreground"}`} />
+                            <span className={m.isCompleted ? "line-through text-muted-foreground" : ""}>{m.title}</span>
+                          </div>
+                          {m.targetDate && <span className="text-[10px] text-muted-foreground">{format(new Date(m.targetDate), 'MMM dd')}</span>}
                         </div>
                       )) : (
                         <p className="text-xs text-muted-foreground italic">No specific milestones flagged yet.</p>

@@ -147,6 +147,90 @@ async function main() {
     },
   });
 
+  console.log('Creating teams and projects...');
+  const team1 = await prisma.team.create({
+    data: {
+      name: 'Cyber Sentinel',
+      leadId: harish.id,
+      mentorId: mentor.id,
+      type: TeamType.ACADEMIC,
+      members: {
+        create: [
+          { userId: harish.id, status: RequestStatus.ACCEPTED },
+          { userId: manoj.id, status: RequestStatus.ACCEPTED },
+          { userId: janesh.id, status: RequestStatus.REJECTED }
+        ]
+      }
+    }
+  });
+
+  const project1 = await prisma.project.create({
+    data: {
+      title: 'Decentralized Identity Vault',
+      name: 'DIV',
+      description: 'A secure, decentralized platform for managing digital identities using zero-knowledge proofs.',
+      githubRepo: 'https://github.com/realvoidgojo/identity-vault',
+      teamId: team1.id,
+      type: ProjectType.ACADEMIC,
+      progress: 75,
+      status: 'In Progress',
+      techStack: 'React, Node.js, Solidity'
+    }
+  });
+
+  console.log('Adding milestones...');
+  await prisma.milestone.create({
+    data: {
+      projectId: project1.id,
+      title: 'Smart Contract Architecture',
+      isCompleted: true,
+      targetDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), // 30 days ago
+      subTasks: {
+        create: [
+          { title: 'Define interface', isCompleted: true },
+          { title: 'Implement security checks', isCompleted: true }
+        ]
+      }
+    }
+  });
+
+  await prisma.milestone.create({
+    data: {
+      projectId: project1.id,
+      title: 'Frontend Integration',
+      isCompleted: false,
+      targetDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000), // 15 days from now
+      subTasks: {
+        create: [
+          { title: 'Connect Wallet provider', isCompleted: true },
+          { title: 'Build dashboard UI', isCompleted: false }
+        ]
+      }
+    }
+  });
+
+  console.log('Recording progress snapshots...');
+  const now = new Date();
+  for (let i = 4; i >= 0; i--) {
+    await prisma.progressSnapshot.create({
+      data: {
+        projectId: project1.id,
+        progress: 75 - (i * 15),
+        recordedAt: new Date(now.getFullYear(), now.getMonth() - i, 15)
+      }
+    });
+  }
+
+  console.log('Adding mentor reviews...');
+  await prisma.mentorReview.create({
+    data: {
+      mentorId: mentor.id,
+      teamId: team1.id,
+      content: 'Excellent progress on the backend security. Focus on the frontend integration next.',
+      rating: 5
+    }
+  });
+
   console.log('Seeding completed successfully.');
 }
 

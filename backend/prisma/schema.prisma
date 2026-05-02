@@ -106,8 +106,20 @@ model Project {
   documentation  String?
   team           Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
   milestones     Milestone[]
+  progressSnapshots ProgressSnapshot[]
 
   @@index([teamId])
+}
+
+model ProgressSnapshot {
+  id         String   @id @default(uuid())
+  projectId  String
+  progress   Int
+  recordedAt DateTime @default(now())
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([recordedAt])
 }
 
 model Event {

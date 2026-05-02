@@ -362,6 +362,16 @@ export const updateProject = async (req: any, res: Response) => {
       where: { id },
       data: updateData
     });
+
+    // Record progress snapshot if progress was updated
+    if (progress !== undefined) {
+      await prisma.progressSnapshot.create({
+        data: {
+          projectId: id,
+          progress: progress
+        }
+      });
+    }
     
     res.json(updated);
   } catch (error: any) {
@@ -433,6 +443,16 @@ export const updateProjectMilestones = async (req: any, res: Response) => {
         progress: progress !== undefined ? progress : project.progress
       }
     });
+
+    // Record progress snapshot if progress changed or was explicitly provided
+    if (progress !== undefined || project.progress !== updated.progress) {
+      await prisma.progressSnapshot.create({
+        data: {
+          projectId: id,
+          progress: updated.progress
+        }
+      });
+    }
 
     res.json(updated);
   } catch (error: any) {
