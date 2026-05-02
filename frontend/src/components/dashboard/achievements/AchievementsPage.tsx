@@ -40,7 +40,7 @@ const AchievementsPage = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Achievements & Certifications</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Certifications & Achievements</h1>
           <p className="text-muted-foreground mt-1">
             Track your accomplishments and professional records
           </p>
@@ -94,8 +94,8 @@ const AchievementsPage = () => {
                         </CardTitle>
                       </div>
                     </div>
-                    <Button 
-                      onClick={() => setActiveForm('certification')} 
+                    <Button
+                      onClick={() => setActiveForm('certification')}
                       variant="outline"
                       size="sm"
                       className="h-8 text-[10px] px-3 bg-slate-950/50 border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-blue-400 gap-1.5"
@@ -123,8 +123,8 @@ const AchievementsPage = () => {
                         </CardTitle>
                       </div>
                     </div>
-                    <Button 
-                      onClick={() => setActiveForm('achievement')} 
+                    <Button
+                      onClick={() => setActiveForm('achievement')}
                       variant="outline"
                       size="sm"
                       className="h-8 text-[10px] px-3 bg-slate-950/50 border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-amber-400 gap-1.5"
@@ -138,8 +138,8 @@ const AchievementsPage = () => {
                     <CertificationList items={achievementData.achievements} />
                     {achievementData.achievements.length === 0 && (
                       <div className="h-full min-h-[300px] flex flex-col items-center justify-center p-8 text-center opacity-40">
-                         <Trophy className="h-12 w-12 text-slate-700 mb-4" />
-                         <p className="text-sm text-slate-500 italic">No achievements recorded yet.</p>
+                        <Trophy className="h-12 w-12 text-slate-700 mb-4" />
+                        <p className="text-sm text-slate-500 italic">No achievements recorded yet.</p>
                       </div>
                     )}
                   </CardContent>
