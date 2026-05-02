@@ -142,3 +142,49 @@ export const joinCommunity = async (req: any, res: Response) => {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
+
+export const getCommunityById = async (req: any, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user.id;
+    
+    const community = await prisma.community.findUnique({
+      where: { id },
+      include: { 
+        members: {
+          include: {
+            user: {
+              select: { id: true, fullName: true, avatar: true }
+            }
+          }
+        }
+      }
+    });
+    
+    if (!community) {
+      return res.status(404).json({ error: 'Community not found' });
+    }
+    
+    const isJoined = community.members.some(m => m.userId === userId);
+    
+    res.json({
+      id: community.id,
+      name: community.name,
+      description: community.description,
+      domain: community.domain,
+      type: community.type,
+      location: community.location,
+      websiteUrl: community.websiteUrl,
+      socialLinks: community.socialLinks,
+      memberCount: community.members.length,
+      postCount: 0,
+      banner: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1200&auto=format&fit=crop",
+      topics: [community.domain, ...community.location],
+      members: community.members.map(m => m.user),
+      isJoined
+    });
+  } catch (error: any) {
+    console.error('getCommunityById Error:', error.message);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};

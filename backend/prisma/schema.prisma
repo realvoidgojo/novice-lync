@@ -246,6 +246,7 @@ model Milestone {
   targetDate  DateTime
   isCompleted Boolean  @default(false)
   createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt @default(now())
 
   project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   subTasks    SubMilestone[]
@@ -256,6 +257,8 @@ model SubMilestone {
   milestoneId String
   title       String
   isCompleted Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt @default(now())
 
   milestone   Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
 }

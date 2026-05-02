@@ -153,18 +153,87 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
   }
 };
 
-export const getActivity = async (req: Request, res: Response): Promise<void> => {
-  // Generate some mock activity for the calendar using past 60 days
-  const activityData = [];
-  for (let i = 0; i < 60; i++) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    activityData.push({
-      date: d.toISOString().split('T')[0],
-      count: Math.floor(Math.random() * 10)
-    });
-  }
-  
-  res.json(activityData);
-};
+export const getActivity = async (req: any, res: Response): Promise<void> => {
+  try {
+    const userId = req.user.id;
+    
+    // Fetch all project activities/updates for this user over the last 60 days
+    const sixtyDaysAgo = new Date();
+    sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
 
+    // We'll count completed milestones/submilestones as "activity" for now
+    // plus any GitHub activity we can find in the project logs if they existed.
+    // However, since we don't have a centralized 'Activity' table yet, 
+    // we'll aggregate from project updates.
+    
+    const milestones = await prisma.milestone.findMany({
+      where: {
+        project: {
+          OR: [
+            { team: { leadId: userId } },
+            { team: { members: { some: { userId: userId, status: 'ACCEPTED' } } } }
+          ]
+        },
+        isCompleted: true,
+        updatedAt: { gte: sixtyDaysAgo }
+      },
+      select: { updatedAt: true }
+    });
+
+    const subMilestones = await prisma.subMilestone.findMany({
+      where: {
+        milestone: {
+          project: {
+            OR: [
+              { team: { leadId: userId } },
+              { team: { members: { some: { userId: userId, status: 'ACCEPTED' } } } }
+            ]
+          }
+        },
+        isCompleted: true,
+        updatedAt: { gte: sixtyDaysAgo }
+      },
+      select: { updatedAt: true }
+    });
+
+    const activityGroups: Record<string, number> = {};
+    
+    // Initialize last 60 days with 0
+    for (let i = 0; i < 60; i++) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const dateKey = d.toISOString().split('T')[0];
+      if (dateKey) {
+        activityGroups[dateKey] = 0;
+      }
+    }
+
+    milestones.forEach(m => {
+      if (m.updatedAt) {
+        const dateKey = m.updatedAt.toISOString().split('T')[0];
+        if (dateKey && activityGroups[dateKey] !== undefined) {
+          activityGroups[dateKey]++;
+        }
+      }
+    });
+
+    subMilestones.forEach(s => {
+      if (s.updatedAt) {
+        const dateKey = s.updatedAt.toISOString().split('T')[0];
+        if (dateKey && activityGroups[dateKey] !== undefined) {
+          activityGroups[dateKey]++;
+        }
+      }
+    });
+
+    const activityData = Object.entries(activityGroups).map(([date, count]) => ({
+      date,
+      count
+    })).sort((a, b) => a.date.localeCompare(b.date));
+    
+    res.json(activityData);
+  } catch (error) {
+    console.error('Activity Fetch Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};

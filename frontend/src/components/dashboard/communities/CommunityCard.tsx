@@ -23,12 +23,12 @@ const CommunityCard = ({ community, onClick, onJoin, isMember, isViewOnly }: Com
     
   const icons = parseSocialIcons(socialLinksArray as string[]);
 
-  const handleCardClick = () => {
-    if (community.websiteUrl) {
-      window.open(community.websiteUrl.startsWith('http') ? community.websiteUrl : `https://${community.websiteUrl}`, '_blank');
-    } else {
-      onClick();
+  const handleCardClick = (e: React.MouseEvent) => {
+    // Prevent navigation if clicking on a link or button inside the card
+    if ((e.target as HTMLElement).closest('a') || (e.target as HTMLElement).closest('button')) {
+      return;
     }
+    onClick();
   };
 
   return (
@@ -49,9 +49,24 @@ const CommunityCard = ({ community, onClick, onJoin, isMember, isViewOnly }: Com
           </div>
           
           <div className="flex flex-col gap-2 min-w-0">
-            <h3 className="font-black text-xl tracking-tight text-slate-100 group-hover:text-primary transition-colors">
-              {community.name}
-            </h3>
+            <div className="flex items-center justify-between min-w-0">
+              <h3 className="font-black text-xl tracking-tight text-slate-100 group-hover:text-primary transition-colors truncate pr-2">
+                {community.name}
+              </h3>
+              {community.websiteUrl && (
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="h-8 w-8 text-slate-500 hover:text-primary hover:bg-primary/10 rounded-full shrink-0"
+                  asChild
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <a href={community.websiteUrl.startsWith('http') ? community.websiteUrl : `https://${community.websiteUrl}`} target="_blank" rel="noreferrer">
+                    <ExternalLink className="h-4 w-4" />
+                  </a>
+                </Button>
+              )}
+            </div>
             
             <div className="flex flex-wrap gap-2">
               {community.type === 'LOCAL' ? (

@@ -21,6 +21,7 @@ interface User {
   githubUsername?: string;
   designation?: string;
   linkedinUrl?: string;
+  expertise?: string[];
 }
 
 interface AuthContextType {

@@ -63,6 +63,7 @@ const SettingsPage = () => {
   const [bio, setBio] = useState(user?.bio || "");
   const [designation, setDesignation] = useState(user?.designation || "");
   const [linkedinUrl, setLinkedinUrl] = useState(user?.linkedinUrl || "");
+  const [expertise, setExpertise] = useState(user?.expertise?.join(', ') || "");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -146,7 +147,8 @@ const SettingsPage = () => {
       secondarySkills: secondarySkills,
       bio,
       designation,
-      linkedinUrl
+      linkedinUrl,
+      expertise: expertise.split(',').map(s => s.trim()).filter(Boolean)
     });
   };
 
@@ -252,7 +254,7 @@ const SettingsPage = () => {
       <Separator className="my-6" />
 
       <Tabs defaultValue="account" className="w-full">
-        <TabsList className="grid grid-cols-3 w-full max-w-2xl mb-8">
+        <TabsList className={`grid ${user?.role === 'MENTOR' || user?.role === 'ADMIN' ? 'grid-cols-2' : 'grid-cols-3'} w-full max-w-md mb-8`}>
           <TabsTrigger value="account" className="flex items-center gap-2">
             <UserRoundCog size={16} />
             <span className="hidden sm:inline">Account</span>
@@ -320,8 +322,8 @@ const SettingsPage = () => {
                   <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input id="email" type="email" value={email} disabled />
+                  <Label htmlFor="email" className="text-muted-foreground/70">Account Email</Label>
+                  <Input id="email" type="email" value={email} disabled className="bg-muted/30 border-muted text-muted-foreground font-mono text-sm opacity-100 cursor-not-allowed" />
                 </div>
                 
                 {user?.role !== 'MENTOR' && (
@@ -360,7 +362,7 @@ const SettingsPage = () => {
 
                 {user?.role === 'MENTOR' && (
                   <>
-                    <div className="col-span-1 md:col-span-2 mt-4">
+                    <div className="col-span-1 md:col-span-2 mt-6">
                       <h3 className="text-sm font-bold uppercase tracking-widest text-primary flex items-center gap-2">
                         <UserRoundCog size={16} />
                         Professional Profile
@@ -369,20 +371,33 @@ const SettingsPage = () => {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="designation">Designation</Label>
-                      <Input id="designation" value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="e.g. Associate Professor" />
+                      <Input id="designation" value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="e.g. Associate Professor" className="bg-background/50" />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="linkedin">LinkedIn URL</Label>
-                      <Input id="linkedin" value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} placeholder="https://linkedin.com/in/username" />
+                      <Input id="linkedin" value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} placeholder="https://linkedin.com/in/username" className="bg-background/50" />
+                    </div>
+
+                    <div className="col-span-1 md:col-span-2 mt-6">
+                      <h3 className="text-sm font-bold uppercase tracking-widest text-primary flex items-center gap-2">
+                        <Palette size={16} />
+                        Expertise & Skills
+                      </h3>
+                      <Separator className="mt-2" />
+                    </div>
+                    <div className="col-span-1 md:col-span-2 space-y-2">
+                      <Label htmlFor="expertise">Areas of Expertise</Label>
+                      <Input id="expertise" value={expertise} onChange={(e) => setExpertise(e.target.value)} placeholder="e.g. Machine Learning, System Design, Career Mentoring" className="bg-background/50" />
+                      <p className="text-[10px] text-muted-foreground italic">Comma separated list of your core professional strengths.</p>
                     </div>
                   </>
                 )}
 
                 <div className="space-y-2">
-                  <Label htmlFor="role">Primary Role</Label>
+                  <Label htmlFor="role">Account Type</Label>
                   <div className="h-10 flex items-center">
-                    <Badge variant="secondary" className="px-3 py-1 font-bold uppercase tracking-wider text-[10px]">
-                      {user?.role === 'MENTOR' ? 'Mentor' : (user?.role === 'STUDENT' ? 'Student' : 'Staff')}
+                    <Badge variant="secondary" className="px-3 py-1 font-black uppercase tracking-[0.1em] text-[9px] bg-primary/10 text-primary border-primary/20">
+                      {user?.role === 'MENTOR' ? 'Verified Mentor' : (user?.role === 'STUDENT' ? 'Student Developer' : 'Administrator')}
                     </Badge>
                   </div>
                 </div>

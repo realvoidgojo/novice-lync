@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -10,54 +10,67 @@ import {
   TrendingUp, 
   Calendar, 
   Hash, 
-  Filter, 
-  Bell 
+  ArrowLeft,
+  Globe
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
-import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import PostList from "./posts/PostList";
 import CreatePost from "./posts/CreatePost";
 import CommunityInfo from "./CommunityInfo";
-import { myCommunitiesData, exploreCommunities, featuredCommunities } from "./communityData";
 import CommunityMembers from "./CommunityMembers";
 import TrendingTopics from "./TrendingTopics";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const CommunityDetail = () => {
   const { communityId } = useParams<{ communityId: string }>();
   const [activeTab, setActiveTab] = useState("posts");
   const [isCreatingPost, setIsCreatingPost] = useState(false);
-  const [isJoined, setIsJoined] = useState(false);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
+  const { data: community, isLoading, error } = useQuery({
+    queryKey: ['community', communityId],
+    queryFn: async () => await api.get(`/dashboard/communities/${communityId}`),
+    enabled: !!communityId
+  });
 
-
-  // Find the community from all possible sources
-  const allCommunities = [...myCommunitiesData, ...exploreCommunities, ...featuredCommunities];
-  const community = allCommunities.find(c => c.id === communityId);
-  
-
-
-  useEffect(() => {
-    if (community) {
-      setIsJoined(community.isJoined);
+  const joinMutation = useMutation({
+    mutationFn: (id: string) => api.post('/dashboard/communities/join', { communityId: id }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['community', communityId] });
+      toast.success(`You have joined ${community?.name}`);
     }
-  }, [community, communityId]);
+  });
 
   const handleJoinCommunity = () => {
-    setIsJoined(!isJoined);
-    if (!isJoined) {
-      toast.success(`You have joined ${community?.name}`);
-    } else {
-      toast.success(`You have left ${community?.name}`);
-    }
+    if (communityId) joinMutation.mutate(communityId);
   };
 
-  if (!community) {
+  if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <p>Community not found</p>
+      <div className="space-y-6">
+        <Skeleton className="h-64 w-full rounded-xl" />
+        <div className="flex justify-between items-center">
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-10 w-32" />
+        </div>
+        <Skeleton className="h-[400px] w-full" />
+      </div>
+    );
+  }
+
+  if (error || !community) {
+    return (
+      <div className="flex flex-col items-center justify-center h-64 gap-4">
+        <p className="text-muted-foreground font-medium">Community not found or access denied.</p>
+        <Button variant="outline" onClick={() => navigate('/dashboard/communities')}>
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back to Communities
+        </Button>
       </div>
     );
   }
@@ -103,11 +116,11 @@ const CommunityDetail = () => {
                 <span>{community.postCount.toLocaleString()}</span>
               </div>
               
-              {isJoined ? (
+              {community.isJoined ? (
                 <Button 
                   variant="outline" 
-                  onClick={handleJoinCommunity}
                   className="bg-white/20 text-white border-white/30 hover:bg-white/30 backdrop-blur-sm"
+                  disabled
                 >
                   Joined
                 </Button>
@@ -115,8 +128,22 @@ const CommunityDetail = () => {
                 <Button 
                   onClick={handleJoinCommunity}
                   className="bg-primary/90 hover:bg-primary"
+                  disabled={joinMutation.isPending}
                 >
-                  Join Community
+                  {joinMutation.isPending ? "Joining..." : "Join Community"}
+                </Button>
+              )}
+
+              {community.websiteUrl && (
+                <Button 
+                  variant="outline" 
+                  size="icon"
+                  asChild
+                  className="bg-black/30 border-white/20 text-white hover:bg-black/50 backdrop-blur-sm"
+                >
+                  <a href={community.websiteUrl.startsWith('http') ? community.websiteUrl : `https://${community.websiteUrl}`} target="_blank" rel="noreferrer">
+                    <Globe size={18} />
+                  </a>
                 </Button>
               )}
             </div>
