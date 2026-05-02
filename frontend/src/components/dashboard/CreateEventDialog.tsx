@@ -50,7 +50,9 @@ const eventFormSchema = z.object({
   price: z.string().optional().refine((val) => !val || !isNaN(Number(val)), {
     message: "Price must be a number",
   }),
-  websiteUrl: z.string().url({ message: "Please enter a valid URL." }),
+  websiteUrl: z.string()
+    .url({ message: "Please enter a valid URL." })
+    .regex(/^https?:\/\//, { message: "URL must start with http:// or https://" }),
 });
 
 export function CreateEventDialog({ onSuccess }: { onSuccess?: () => void }) {

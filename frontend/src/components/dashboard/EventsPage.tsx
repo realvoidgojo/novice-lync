@@ -29,6 +29,7 @@ type Event = {
   websiteUrl: string;
   creatorId: string;
   createdAt: string;
+  isJoined: boolean;
 };
 
 const EventsPage = () => {
@@ -163,6 +164,7 @@ const EventsPage = () => {
                     key={event.id} 
                     event={event} 
                     currentUserId={user?.id}
+                    isJoined={event.isJoined}
                     onDelete={(id) => deleteMutation.mutate(id)}
                     onJoin={(id) => joinMutation.mutate(id)}
                   />

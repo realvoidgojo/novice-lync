@@ -35,3 +35,25 @@ export const authMiddleware = async (
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
+export const optionalAuth = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const authHeader = req.headers.authorization;
+  
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return next();
+  }
+
+  const token = authHeader.split(' ')[1] || '';
+  
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.user = decoded;
+    next();
+  } catch (err) {
+    // If token is invalid, just proceed without user
+    next();
+  }
+};

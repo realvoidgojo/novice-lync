@@ -1,8 +1,10 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
+import { isUrlSafe } from '../utils/urlValidator.js';
 
-export const getAllEvents = async (req: Request, res: Response): Promise<void> => {
+export const getAllEvents = async (req: any, res: Response): Promise<void> => {
   try {
+    const userId = req.user?.id;
     const events = await prisma.event.findMany({
       orderBy: { date: 'asc' },
       include: {
@@ -17,10 +19,21 @@ export const getAllEvents = async (req: Request, res: Response): Promise<void> =
         },
         _count: {
           select: { attendees: true }
-        }
+        },
+        attendees: userId ? {
+          where: { userId },
+          select: { userId: true }
+        } : false
       }
     });
-    res.json(events);
+
+    const eventsWithStatus = events.map(event => ({
+      ...event,
+      isJoined: userId ? (event.attendees && (event.attendees as any[]).length > 0) : false,
+      attendees: undefined // Remove the extra field
+    }));
+
+    res.json(eventsWithStatus);
   } catch (error) {
     console.error('Get All Events Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
@@ -46,11 +59,12 @@ export const createEvent = async (req: any, res: Response): Promise<void> => {
       return;
     }
 
-    // URL Validation
-    try {
-      new URL(websiteUrl);
-    } catch (err) {
-      res.status(400).json({ error: 'Invalid Website URL format' });
+    // URL Threat Validation
+    const isSafe = await isUrlSafe(websiteUrl);
+    if (!isSafe) {
+      res.status(403).json({ 
+        error: 'The provided registration URL has been flagged as potentially malicious or unsafe. Please provide a secure link.' 
+      });
       return;
     }
 

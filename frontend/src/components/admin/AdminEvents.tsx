@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { CreateEventDialog } from "@/components/dashboard/CreateEventDialog";
@@ -16,6 +17,7 @@ const AdminEvents = () => {
   const [events, setEvents] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  const [memberSearchTerm, setMemberSearchTerm] = useState("");
   const [selectedEventMembers, setSelectedEventMembers] = useState<any[]>([]);
   const [isMembersDialogOpen, setIsMembersDialogOpen] = useState(false);
   const [isLoadingMembers, setIsLoadingMembers] = useState(false);
@@ -23,6 +25,15 @@ const AdminEvents = () => {
   useEffect(() => {
     fetchEvents();
   }, []);
+
+  const activeEvents = events.filter(e => new Date(e.date) >= new Date(new Date().setHours(0,0,0,0)));
+  const pastEvents = events.filter(e => new Date(e.date) < new Date(new Date().setHours(0,0,0,0)));
+
+  const filteredMembers = selectedEventMembers.filter(member => 
+    member.fullName?.toLowerCase().includes(memberSearchTerm.toLowerCase()) ||
+    member.email?.toLowerCase().includes(memberSearchTerm.toLowerCase()) ||
+    member.department?.toLowerCase().includes(memberSearchTerm.toLowerCase())
+  );
 
   const fetchEvents = async () => {
     try {
@@ -42,6 +53,7 @@ const AdminEvents = () => {
       const response = await api.get(`/admin/events/${eventId}/attendees`);
       // Extract the user object from the EventAttendee record
       setSelectedEventMembers(response.map((m: any) => m.user));
+      setMemberSearchTerm(""); // Reset search when opening new event
       setIsMembersDialogOpen(true);
     } catch (error) {
       console.error("Error fetching event members:", error);
@@ -74,17 +86,17 @@ const AdminEvents = () => {
         <Card className="bg-primary/5 border-primary/20 shadow-sm overflow-hidden relative">
           <div className="absolute top-0 right-0 w-16 h-16 bg-primary/10 blur-2xl -mr-8 -mt-8" />
           <CardHeader className="p-4 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Total Events</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Live Events</CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-0">
-            <div className="text-3xl font-bold text-primary">{events.length}</div>
+            <div className="text-3xl font-bold text-primary">{activeEvents.length}</div>
           </CardContent>
         </Card>
         
         <Card className="bg-emerald-500/5 border-emerald-500/20 shadow-sm overflow-hidden relative">
           <div className="absolute top-0 right-0 w-16 h-16 bg-emerald-500/10 blur-2xl -mr-8 -mt-8" />
           <CardHeader className="p-4 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Global Interest</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Total Students Interested</CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-0">
             <div className="text-3xl font-bold text-emerald-600">
@@ -111,12 +123,12 @@ const AdminEvents = () => {
                   <TableHead>Date</TableHead>
                   <TableHead>Organization</TableHead>
                   <TableHead>Created By</TableHead>
-                  <TableHead className="text-center">Interested</TableHead>
+                  <TableHead className="text-center">Students</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {events.map((event) => (
+                {activeEvents.map((event) => (
                   <TableRow key={event.id}>
                     <TableCell className="font-medium">{event.name}</TableCell>
                     <TableCell>{format(new Date(event.date), "d/MMM/yyyy")}</TableCell>
@@ -184,10 +196,10 @@ const AdminEvents = () => {
                     </TableCell>
                   </TableRow>
                 ))}
-                {events.length === 0 && (
+                {activeEvents.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center py-4 text-muted-foreground">
-                      No events found.
+                    <TableCell colSpan={6} className="text-center py-4 text-muted-foreground">
+                      No live events found.
                     </TableCell>
                   </TableRow>
                 )}
@@ -197,44 +209,113 @@ const AdminEvents = () => {
         </CardContent>
       </Card>
 
+      {/* Past Events Archive */}
+      {pastEvents.length > 0 && (
+        <Card className="opacity-80">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="text-xl">Past Event Records</CardTitle>
+            <Badge variant="outline">Archive</Badge>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Event Name</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Organization</TableHead>
+                  <TableHead className="text-center">Students</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pastEvents.map((event) => (
+                  <TableRow key={event.id} className="bg-muted/30">
+                    <TableCell className="font-medium text-muted-foreground">{event.name}</TableCell>
+                    <TableCell className="text-muted-foreground">{format(new Date(event.date), "d/MMM/yyyy")}</TableCell>
+                    <TableCell className="text-muted-foreground">{event.orgName}</TableCell>
+                    <TableCell className="text-center">
+                      <Badge variant="outline" className="font-bold opacity-60">
+                        {event._count?.attendees || 0}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right space-x-2">
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => fetchEventMembers(event.id)}
+                        disabled={isLoadingMembers}
+                      >
+                        Records
+                      </Button>
+                      <Button 
+                        variant="destructive" 
+                        size="sm"
+                        onClick={() => handleDelete(event.id)}
+                      >
+                        Purge
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Members Dialog */}
       <Dialog open={isMembersDialogOpen} onOpenChange={setIsMembersDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Event Attendees</DialogTitle>
+        <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col p-0 overflow-hidden">
+          <DialogHeader className="p-6 pb-2">
+            <DialogTitle className="text-2xl font-bold flex items-center gap-2">
+              <Users className="h-6 w-6 text-primary" />
+              Interested Students
+            </DialogTitle>
+            <div className="relative mt-4">
+              <Input
+                placeholder="Search students by name, email or dept..."
+                value={memberSearchTerm}
+                onChange={(e) => setMemberSearchTerm(e.target.value)}
+                className="pl-4 bg-muted/50 border-primary/10"
+              />
+            </div>
           </DialogHeader>
-          <div className="mt-4">
-            {selectedEventMembers.length === 0 ? (
-              <p className="text-center text-muted-foreground py-8">No attendees found for this event.</p>
+          <div className="flex-1 overflow-y-auto p-6 pt-2">
+            {filteredMembers.length === 0 ? (
+              <p className="text-center text-muted-foreground py-12">
+                {selectedEventMembers.length === 0 
+                  ? "No students have joined this event yet." 
+                  : "No students match your search criteria."}
+              </p>
             ) : (
-              <div className="space-y-4">
-                {selectedEventMembers.map((member: any) => (
-                  <div key={member.id} className="flex items-center justify-between p-4 rounded-lg border bg-card hover:border-primary/30 transition-colors">
-                    <div className="flex items-center gap-4">
-                      <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden border">
+              <div className="space-y-3">
+                {filteredMembers.map((member: any) => (
+                  <div key={member.id} className="flex items-center justify-between p-3 rounded-xl border bg-card/50 hover:border-primary/30 transition-all hover:bg-card">
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden border border-primary/5">
                         {member.avatar ? (
                           <img src={member.avatar} alt="" className="w-full h-full object-cover" />
                         ) : (
-                          <span className="font-semibold text-primary text-lg">
+                          <span className="font-bold text-primary">
                             {member.fullName?.charAt(0) || '?'}
                           </span>
                         )}
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <p className="font-bold text-foreground">{member.fullName || 'Unknown User'}</p>
+                          <p className="font-bold text-sm text-foreground">{member.fullName || 'Unknown User'}</p>
                           {member.year && (
-                            <Badge variant="outline" className="text-[10px] h-4 px-1 bg-primary/5">
+                            <Badge variant="outline" className="text-[9px] h-3.5 px-1 bg-primary/5 font-bold">
                               Year {member.year}
                             </Badge>
                           )}
                         </div>
-                        <p className="text-xs text-muted-foreground">{member.email}</p>
+                        <p className="text-[10px] text-muted-foreground">{member.email}</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2">
                       {member.department && (
-                        <span className="text-[10px] font-bold px-2 py-1 rounded-md bg-secondary text-secondary-foreground uppercase tracking-wider">
+                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-md bg-secondary text-secondary-foreground uppercase tracking-wider">
                           {member.department}
                         </span>
                       )}
@@ -242,7 +323,7 @@ const AdminEvents = () => {
                         <Button 
                           variant="ghost" 
                           size="sm" 
-                          className="h-8 text-[10px] text-primary hover:text-primary hover:bg-primary/10"
+                          className="h-7 text-[10px] text-primary hover:text-primary hover:bg-primary/10 font-bold"
                           onClick={() => navigate(`/@${member.githubUsername}`)}
                         >
                           Profile

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { matchProjects } from './controllers/match.controller.js';
-import { authMiddleware } from './middleware/auth.middleware.js';
+import { authMiddleware, optionalAuth } from './middleware/auth.middleware.js';
 import { login, registerStudent, registerStaff, registerMentor, verifyGithub, getMe, resetPassword } from './controllers/auth.controller.js';
 import { getStats, getActivity } from './controllers/dashboard.controller.js';
 import { getProjects, getProjectById, updateProject, createProject, deleteProject, updateProjectMilestones, updateProjectTasks, getProjectTeamStats } from './controllers/project.controller.js';
@@ -46,7 +46,7 @@ router.patch('/submilestones/:id/toggle', authMiddleware, toggleSubMilestone);
 router.delete('/milestones/:id', authMiddleware, deleteMilestone);
 
 // Event Routes
-router.get('/events', getAllEvents);
+router.get('/events', optionalAuth, getAllEvents);
 router.post('/events', authMiddleware, createEvent);
 router.post('/events/:id/join', authMiddleware, joinEvent);
 router.delete('/events/:id', authMiddleware, deleteEvent);
