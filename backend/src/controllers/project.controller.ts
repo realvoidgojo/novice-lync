@@ -108,6 +108,7 @@ export const getProjects = async (req: any, res: Response) => {
         team: {
           OR: [
             { leadId: userId },
+            { mentorId: userId },
             { members: { some: { userId: userId, status: 'ACCEPTED' } } }
           ]
         }
@@ -150,7 +151,7 @@ export const getProjectById = async (req: any, res: Response) => {
     
     if (!project) return res.status(404).json({ error: 'Project not found' });
     
-    const isMember = project.team.leadId === userId || project.team.members.some(m => m.userId === userId && m.status === 'ACCEPTED');
+    const isMember = project.team.leadId === userId || project.team.mentorId === userId || project.team.members.some(m => m.userId === userId && m.status === 'ACCEPTED');
     if (!isMember) return res.status(403).json({ error: 'Access denied' });
     
     res.json(project);

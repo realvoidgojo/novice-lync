@@ -107,6 +107,12 @@ const DashboardSidebar = () => {
       tooltip: "Mentor Dashboard",
       essential: true
     },
+    { 
+      icon: FolderKanban, 
+      path: "/dashboard/projects", 
+      tooltip: "My Projects",
+      essential: true
+    },
 
     { 
       icon: BarChart3, 

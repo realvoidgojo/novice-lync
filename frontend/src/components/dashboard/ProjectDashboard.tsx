@@ -680,9 +680,9 @@ const ProjectDashboard = () => {
         <div className="w-full overflow-x-auto no-scrollbar mb-4">
           <TabsList className="inline-flex w-max min-w-full justify-start md:justify-center p-1">
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="milestones">Milestones</TabsTrigger>
+            {!isMentor && <TabsTrigger value="milestones">Milestones</TabsTrigger>}
             <TabsTrigger value="team">Team</TabsTrigger>
-            <TabsTrigger value="tasks">Tasks (Kanban)</TabsTrigger>
+            {!isMentor && <TabsTrigger value="tasks">Tasks (Kanban)</TabsTrigger>}
             <TabsTrigger value="github" className="flex items-center gap-1">
               <Github size={14} />
               <span>GitHub</span>

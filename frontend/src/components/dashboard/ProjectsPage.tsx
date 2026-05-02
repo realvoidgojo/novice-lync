@@ -348,7 +348,9 @@ const ProjectsPage = () => {
           <div className="flex justify-between items-center">
             <h2 className="text-xl font-semibold">Your Academic Projects</h2>
             
-            {isAcceptedAcademicMember ? (
+            {currentUser?.role === 'MENTOR' ? (
+              <p className="text-sm text-muted-foreground bg-muted/20 px-3 py-1 rounded-md font-medium italic">Projects you are mentoring</p>
+            ) : isAcceptedAcademicMember ? (
               <p className="text-sm text-amber-500 bg-amber-500/10 px-3 py-1 rounded-md font-medium">Your Team Lead must create the Academic Project.</p>
             ) : allAcademicTeamsHaveProject ? (
               <p className="text-sm text-green-500 bg-green-500/10 px-3 py-1 rounded-md font-medium">✓ Your academic team already has a project.</p>
@@ -399,34 +401,38 @@ const ProjectsPage = () => {
            <div className="flex justify-between items-center">
             <h2 className="text-xl font-semibold">Your Hackathon Projects</h2>
             
-            <Dialog open={isTempDialogOpen} onOpenChange={setIsTempDialogOpen}>
-              <DialogTrigger asChild>
-                <Button disabled={tempTeamsLed.length === 0} onClick={() => {resetTemp(); setIsTempDialogOpen(true);}}>
-                  Create Hackathon Project
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 backdrop-blur-md border-primary/20 shadow-2xl">
-                <DialogHeader className="p-6 pb-2">
-                  <DialogTitle className="text-2xl font-bold tracking-tight">Create Hackathon Project</DialogTitle>
-                  <DialogDescription className="text-muted-foreground/80">Link your temporary team's project here.</DialogDescription>
-                </DialogHeader>
-                <div className="flex-1 overflow-y-auto px-8 py-4 border-y border-muted/30 min-h-0 bg-background/30">
-                  <form id="hackathon-project-form" onSubmit={handleTempSubmit(onSubmitTemp)}>
-                    <ProjectDataForm control={tempControl} teams={tempTeamsLed} hideDocumentation={true} />
-                  </form>
-                </div>
-                <DialogFooter className="p-6 pt-4 bg-muted/20">
-                  <Button 
-                    type="submit" 
-                    form="hackathon-project-form"
-                    disabled={createProjectMutation.isPending}
-                    className="w-full sm:w-auto px-8 h-11 font-bold"
-                  >
-                    {createProjectMutation.isPending ? "Creating..." : "Submit Project"}
+            {currentUser?.role === 'MENTOR' ? (
+              <p className="text-sm text-muted-foreground bg-muted/20 px-3 py-1 rounded-md font-medium italic">Projects you are mentoring</p>
+            ) : (
+              <Dialog open={isTempDialogOpen} onOpenChange={setIsTempDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button disabled={tempTeamsLed.length === 0} onClick={() => {resetTemp(); setIsTempDialogOpen(true);}}>
+                    Create Hackathon Project
                   </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 backdrop-blur-md border-primary/20 shadow-2xl">
+                  <DialogHeader className="p-6 pb-2">
+                    <DialogTitle className="text-2xl font-bold tracking-tight">Create Hackathon Project</DialogTitle>
+                    <DialogDescription className="text-muted-foreground/80">Link your temporary team's project here.</DialogDescription>
+                  </DialogHeader>
+                  <div className="flex-1 overflow-y-auto px-8 py-4 border-y border-muted/30 min-h-0 bg-background/30">
+                    <form id="hackathon-project-form" onSubmit={handleTempSubmit(onSubmitTemp)}>
+                      <ProjectDataForm control={tempControl} teams={tempTeamsLed} hideDocumentation={true} />
+                    </form>
+                  </div>
+                  <DialogFooter className="p-6 pt-4 bg-muted/20">
+                    <Button 
+                      type="submit" 
+                      form="hackathon-project-form"
+                      disabled={createProjectMutation.isPending}
+                      className="w-full sm:w-auto px-8 h-11 font-bold"
+                    >
+                      {createProjectMutation.isPending ? "Creating..." : "Submit Project"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            )}
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
