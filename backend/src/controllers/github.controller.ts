@@ -49,11 +49,9 @@ const getInstallationIdForRepo = async (userId: string, repoUrl: string, project
     if (isMember) return project.team.lead.githubInstallationId;
   }
   
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (user?.githubInstallationId) {
-    console.log(`[GitHub] Falling back to user's own installation ID: ${user.githubInstallationId}`);
-    return user.githubInstallationId;
-  }
+  // If we found a project but no lead installation, we return null.
+  // We NO LONGER fall back to the requesting user's own installation for project repos
+  // to prevent credential leaks (Phase 2 fix).
   
   return null;
 };

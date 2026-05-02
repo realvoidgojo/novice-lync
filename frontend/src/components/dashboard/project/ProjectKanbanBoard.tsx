@@ -17,6 +17,7 @@ interface ProjectKanbanBoardProps {
   onTaskUpdate: (task: TaskType) => void;
   onTaskDelete: (taskId: string) => void;
   teamMembers: any[];
+  isMentor?: boolean;
 }
 
 const COLUMNS = [
@@ -26,7 +27,7 @@ const COLUMNS = [
   { id: "Done", title: "Done" }
 ];
 
-const ProjectKanbanBoard = ({ tasks, onTaskUpdate, onTaskDelete, teamMembers }: ProjectKanbanBoardProps) => {
+const ProjectKanbanBoard = ({ tasks, onTaskUpdate, onTaskDelete, teamMembers, isMentor }: ProjectKanbanBoardProps) => {
   const onDragEnd = (result: DropResult) => {
     const { destination, source, draggableId } = result;
 
@@ -66,7 +67,7 @@ const ProjectKanbanBoard = ({ tasks, onTaskUpdate, onTaskDelete, teamMembers }: 
   };
 
   return (
-    <DragDropContext onDragEnd={onDragEnd}>
+    <DragDropContext onDragEnd={isMentor ? () => {} : onDragEnd}>
       <div className="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 pb-20 overflow-x-auto snap-x snap-mandatory styled-scrollbar">
         {COLUMNS.map((column) => (
           <div key={column.id} className="flex flex-col min-w-[300px] md:min-w-0 snap-center">
@@ -99,12 +100,12 @@ const ProjectKanbanBoard = ({ tasks, onTaskUpdate, onTaskDelete, teamMembers }: 
                           <div
                             ref={provided.innerRef}
                             {...provided.draggableProps}
-                            {...provided.dragHandleProps}
+                            {...(isMentor ? {} : provided.dragHandleProps)}
                             className={`mb-3 group transform transition-all duration-200 ${
-                              snapshot.isDragging ? "rotate-2 scale-105" : ""
-                            }`}
+                              (snapshot.isDragging && !isMentor) ? "rotate-2 scale-105" : ""
+                            } ${isMentor ? "cursor-default" : ""}`}
                           >
-                            <Card className="shadow-sm border-none bg-card hover:ring-2 hover:ring-primary/20 transition-all cursor-grab active:cursor-grabbing">
+                            <Card className={`shadow-sm border-none bg-card hover:ring-2 hover:ring-primary/20 transition-all ${isMentor ? "" : "cursor-grab active:cursor-grabbing"}`}>
                               <CardContent className="p-4">
                                 <div className="flex flex-col gap-3">
                                   <div className="flex justify-between items-start gap-2">
@@ -112,15 +113,17 @@ const ProjectKanbanBoard = ({ tasks, onTaskUpdate, onTaskDelete, teamMembers }: 
                                       {task.name}
                                     </h4>
                                     <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-                                      <CreateTaskDialog 
-                                        onTaskSave={onTaskUpdate} 
-                                        initialData={task} 
-                                        teamMembers={teamMembers}
-                                      >
-                                        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
-                                          <Edit className="h-3.5 w-3.5" />
-                                        </Button>
-                                      </CreateTaskDialog>
+                                      {!isMentor && (
+                                        <CreateTaskDialog 
+                                          onTaskSave={onTaskUpdate} 
+                                          initialData={task} 
+                                          teamMembers={teamMembers}
+                                        >
+                                          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground">
+                                            <Edit className="h-3.5 w-3.5" />
+                                          </Button>
+                                        </CreateTaskDialog>
+                                      )}
                                       <Button 
                                         variant="ghost" 
                                         size="icon" 
@@ -159,7 +162,7 @@ const ProjectKanbanBoard = ({ tasks, onTaskUpdate, onTaskDelete, teamMembers }: 
                     ))}
                   {provided.placeholder}
                   
-                  {column.id === "To Do" && (
+                  {column.id === "To Do" && !isMentor && (
                     <CreateTaskDialog onTaskSave={onTaskUpdate} teamMembers={teamMembers}>
                       <Button variant="ghost" className="w-full mt-2 border-dashed border-2 h-16 text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5">
                         <Plus className="h-4 w-4 mr-2" />

@@ -185,6 +185,30 @@ export const createProject = async (req: any, res: Response) => {
       }
     }
     
+    // GitHub URL Validation
+    if (githubRepo) {
+      const githubRegex = /^https?:\/\/(www\.)?github\.com\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_.-]+)\/?$/;
+      const match = githubRepo.match(githubRegex);
+      
+      if (!match) {
+        return res.status(400).json({ error: 'Invalid GitHub repository URL format.' });
+      }
+
+      const repoOwner = match[2];
+      const teamWithLead = await prisma.team.findUnique({
+        where: { id: teamId },
+        include: { lead: true }
+      });
+
+      if (!teamWithLead) return res.status(404).json({ error: 'Team not found' });
+
+      if (repoOwner.toLowerCase() !== teamWithLead.lead.githubUsername?.toLowerCase()) {
+        return res.status(400).json({ 
+          error: `Repository owner must match the Team Lead's GitHub username (@${teamWithLead.lead.githubUsername}).` 
+        });
+      }
+    }
+
     const project = await prisma.project.create({
       data: {
         title,
@@ -219,7 +243,7 @@ export const updateProject = async (req: any, res: Response) => {
     
     const project = await prisma.project.findUnique({
       where: { id },
-      include: { team: true }
+      include: { team: { include: { lead: true } } }
     });
     
     if (!project) return res.status(404).json({ error: 'Project not found' });
@@ -236,6 +260,21 @@ export const updateProject = async (req: any, res: Response) => {
     
     // Sync githubRepo
     if (githubRepo !== undefined) {
+      if (githubRepo) {
+        const githubRegex = /^https?:\/\/(www\.)?github\.com\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_.-]+)\/?$/;
+        const match = githubRepo.match(githubRegex);
+        
+        if (!match) {
+          return res.status(400).json({ error: 'Invalid GitHub repository URL format.' });
+        }
+
+        const repoOwner = match[2];
+        if (repoOwner.toLowerCase() !== project.team.lead.githubUsername?.toLowerCase()) {
+          return res.status(400).json({ 
+            error: `Repository owner must match the Team Lead's GitHub username (@${project.team.lead.githubUsername}).` 
+          });
+        }
+      }
       updateData.githubRepo = githubRepo || project.githubRepo;
     }
     
@@ -375,8 +414,11 @@ export const updateProjectTasks = async (req: any, res: Response) => {
     });
 
     if (!project) return res.status(404).json({ error: 'Project not found' });
-    if (project.team.leadId !== userId) {
-      return res.status(403).json({ error: 'Only the Team Lead can update tasks.' });
+    const isLead = project.team.leadId === userId;
+    const isMentor = project.team.mentorId === userId;
+
+    if (!isLead && !isMentor) {
+      return res.status(403).json({ error: 'Only the Team Lead or Mentor can update tasks.' });
     }
 
     const currentAnalytics: any = project.analytics || {};

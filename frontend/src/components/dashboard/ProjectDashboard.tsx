@@ -62,7 +62,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { ProjectDataForm } from "./project/ProjectDataForm";
 
-const projectEditSchema = z.object({
+const createProjectEditSchema = (leadUsername?: string) => z.object({
   title: z.string().min(3, "Title must be at least 3 characters"),
   name: z.string().optional(),
   description: z.string().min(10, "Description is required"),
@@ -72,12 +72,58 @@ const projectEditSchema = z.object({
   targetDeadline: z.string().optional(),
   website: z.string().url("Must be a valid URL").optional().or(z.literal("")),
   documentation: z.string().optional()
+}).superRefine((data, ctx) => {
+  if (data.githubRepo && leadUsername) {
+    const githubRegex = /^https?:\/\/(www\.)?github\.com\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_.-]+)\/?$/;
+    const match = data.githubRepo.match(githubRegex);
+    
+    if (!match) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Invalid GitHub repository URL format",
+        path: ["githubRepo"]
+      });
+      return;
+    }
+
+    const repoOwner = match[2];
+    if (repoOwner.toLowerCase() !== leadUsername.toLowerCase()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Repository owner must match the Team Lead's GitHub username (@${leadUsername}).`,
+        path: ["githubRepo"]
+      });
+    }
+  }
 });
 
-const projectLinksSchema = z.object({
+const createProjectLinksSchema = (leadUsername?: string) => z.object({
   githubRepo: z.string().url("Must be a valid URL").optional().or(z.literal("")),
   website: z.string().url("Must be a valid URL").optional().or(z.literal("")),
   documentation: z.string().optional()
+}).superRefine((data, ctx) => {
+  if (data.githubRepo && leadUsername) {
+    const githubRegex = /^https?:\/\/(www\.)?github\.com\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_.-]+)\/?$/;
+    const match = data.githubRepo.match(githubRegex);
+    
+    if (!match) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Invalid GitHub repository URL format",
+        path: ["githubRepo"]
+      });
+      return;
+    }
+
+    const repoOwner = match[2];
+    if (repoOwner.toLowerCase() !== leadUsername.toLowerCase()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Repository owner must match the Team Lead's GitHub username (@${leadUsername}).`,
+        path: ["githubRepo"]
+      });
+    }
+  }
 });
 
 // Project dashboard component
@@ -101,8 +147,10 @@ const ProjectDashboard = () => {
     }
   });
 
+  const leadUsername = projectData?.team?.lead?.githubUsername;
+
   const { control: projectLinksControl, handleSubmit: handleLinksSubmit, reset: resetLinksForm } = useForm({
-    resolver: zodResolver(projectLinksSchema),
+    resolver: (values, context, options) => zodResolver(createProjectLinksSchema(leadUsername))(values, context, options),
     defaultValues: {
       githubRepo: "",
       website: "",
@@ -111,7 +159,7 @@ const ProjectDashboard = () => {
   });
 
   const { control: editProjectControl, handleSubmit: handleEditProjectSubmit, reset: resetEditForm } = useForm({
-    resolver: zodResolver(projectEditSchema),
+    resolver: (values, context, options) => zodResolver(createProjectEditSchema(leadUsername))(values, context, options),
     defaultValues: {
       title: "",
       name: "",
@@ -209,7 +257,7 @@ const ProjectDashboard = () => {
     status: projectData.status || 'Not Started',
   } : null;
   
-  const isGithubAppConnected = !!user?.githubInstallationId || !!projectData?.team?.lead?.githubInstallationId;
+  const isGithubAppConnected = !!projectData?.team?.lead?.githubInstallationId;
   const projectRepository = project?.githubRepo;
 
   const { data: githubInsights } = useQuery({
@@ -224,13 +272,12 @@ const ProjectDashboard = () => {
   const { data: githubStats, error: githubStatsError } = useQuery({
     queryKey: ['repoContributorStats', projectRepository, projectId],
     queryFn: async () => {
-      try {
-        const response = await api.raw.get(`/github/stats?repoUrl=${projectRepository}&projectId=${projectId}`);
-        if (response.status === 202) return null;
-        return response.data;
-      } catch (err) {
-        throw err;
+      const response = await api.raw.get(`/github/stats?repoUrl=${projectRepository}&projectId=${projectId}`);
+      if (response.status === 202) return null;
+      if (response.status >= 400) {
+        throw new Error(response.data?.message || `GitHub API error (${response.status})`);
       }
+      return response.data;
     },
     enabled: !!projectRepository && isGithubAppConnected,
     refetchInterval: (query) => {
@@ -439,6 +486,8 @@ const ProjectDashboard = () => {
   };
 
   const isLead = user?.id === project.team.leadId;
+  const isMentor = user?.id === project.team.mentorId;
+  const isTempProject = project.type === 'TEMPORARY';
 
   return (
     <div className="space-y-6">
@@ -467,7 +516,7 @@ const ProjectDashboard = () => {
             </p>
           </div>
 
-          {isLead && (
+          {(isLead && !isMentor) && (
             <Dialog>
               <DialogTrigger asChild>
                 <Button variant="outline" size="icon" className="h-10 w-10 shrink-0">
@@ -484,6 +533,7 @@ const ProjectDashboard = () => {
                     control={editProjectControl} 
                     teams={[]} // Not needed for edit
                     isEdit={true}
+                    hideDocumentation={isTempProject}
                   />
                 </div>
                 <DialogFooter className="p-6 pt-4 bg-muted/20">
@@ -684,17 +734,19 @@ const ProjectDashboard = () => {
                     )}
                   </div>
 
-                  <div className="group">
-                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-tighter">Documentation</span>
-                    {project.documentation ? (
-                      <a href={project.documentation} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs text-primary hover:text-primary/80 transition-colors truncate mt-0.5">
-                        <FileText size={12} />
-                        View Docs
-                      </a>
-                    ) : (
-                      <span className="block text-xs text-muted-foreground italic">Not uploaded</span>
-                    )}
-                  </div>
+                  {!isTempProject && (
+                    <div className="group">
+                      <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-tighter">Documentation</span>
+                      {project.documentation ? (
+                        <a href={project.documentation} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs text-primary hover:text-primary/80 transition-colors truncate mt-0.5">
+                          <FileText size={12} />
+                          View Docs
+                        </a>
+                      ) : (
+                        <span className="block text-xs text-muted-foreground italic">Not uploaded</span>
+                      )}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 
@@ -779,7 +831,7 @@ const ProjectDashboard = () => {
                     <CardTitle className="text-lg font-bold">Project Roadmap</CardTitle>
                     <CardDescription>Execute your project strategy</CardDescription>
                   </div>
-                  {isLead && <CreateMilestoneDialog projectId={projectId!} />}
+                  {isLead && !isMentor && <CreateMilestoneDialog projectId={projectId!} />}
                 </div>
               </CardHeader>
               <CardContent className="pt-6">
@@ -812,10 +864,11 @@ const ProjectDashboard = () => {
                           <div className="flex items-center gap-2">
                             <Checkbox 
                               checked={milestone.isCompleted}
-                              onCheckedChange={() => toggleMilestoneMutation.mutate(milestone.id)}
+                              onCheckedChange={() => !isMentor && toggleMilestoneMutation.mutate(milestone.id)}
+                              disabled={isMentor}
                               className="h-5 w-5 border-2"
                             />
-                            {isLead && (
+                            {(isLead && !isMentor) && (
                               <Button 
                                 variant="ghost" 
                                 size="icon" 
@@ -835,7 +888,8 @@ const ProjectDashboard = () => {
                                 <Checkbox 
                                   id={`st-${st.id}`} 
                                   checked={st.isCompleted}
-                                  onCheckedChange={() => toggleSubMilestoneMutation.mutate(st.id)}
+                                  onCheckedChange={() => !isMentor && toggleSubMilestoneMutation.mutate(st.id)}
+                                  disabled={isMentor}
                                   className="h-3.5 w-3.5"
                                 />
                                 <label 
@@ -948,30 +1002,74 @@ const ProjectDashboard = () => {
             onTaskUpdate={handleTaskSave}
             onTaskDelete={handleTaskDelete}
             teamMembers={teamMembersList}
+            isMentor={isMentor}
           />
         </TabsContent>
         
         
         <TabsContent value="github" className="space-y-6">
-          <ProjectGitHubInsights 
-            projectId={project.id as string} 
-            projectRepository={projectRepository} 
-            isGithubAppConnected={isGithubAppConnected} 
-          />
+          {isGithubAppConnected ? (
+            <ProjectGitHubInsights 
+              projectId={project.id as string} 
+              projectRepository={projectRepository} 
+              isGithubAppConnected={isGithubAppConnected} 
+            />
+          ) : (
+            <Card className="border-dashed">
+              <CardContent className="flex flex-col items-center justify-center p-12 text-center">
+                <Github size={48} className="text-muted-foreground mb-4 opacity-20" />
+                <h3 className="text-lg font-bold">GitHub Not Connected</h3>
+                <p className="text-muted-foreground mt-2 max-w-sm">
+                  {isLead 
+                    ? "Please connect your GitHub account in Settings to enable repository insights." 
+                    : "The Team Lead needs to connect their GitHub account to enable repository insights for this project."}
+                </p>
+                {isLead && (
+                  <Button variant="outline" className="mt-6" onClick={() => navigate('/dashboard/settings')}>
+                    Connect GitHub
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
         
         <TabsContent value="commits" className="space-y-6">
-          <ProjectCommitHistory 
-            projectId={project.id as string} 
-            repoUrl={projectRepository} 
-          />
+          {isGithubAppConnected ? (
+            <ProjectCommitHistory 
+              projectId={project.id as string} 
+              repoUrl={projectRepository} 
+            />
+          ) : (
+            <Card className="border-dashed">
+              <CardContent className="flex flex-col items-center justify-center p-12 text-center">
+                <GitCommit size={48} className="text-muted-foreground mb-4 opacity-20" />
+                <h3 className="text-lg font-bold">Commit History Unavailable</h3>
+                <p className="text-muted-foreground mt-2 max-w-sm">
+                  Commit history will be available once the Team Lead connects their GitHub account.
+                </p>
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
         
         <TabsContent value="stats" className="space-y-6">
-          <ProjectContributorStats 
-            projectId={project.id as string} 
-            repoUrl={projectRepository} 
-          />
+          {isGithubAppConnected ? (
+            <ProjectContributorStats 
+              projectId={project.id as string} 
+              repoUrl={projectRepository} 
+            />
+          ) : (
+            <Card className="border-dashed">
+              <CardContent className="flex flex-col items-center justify-center p-12 text-center">
+                <BarChart2 size={48} className="text-muted-foreground mb-4 opacity-20" />
+                <h3 className="text-lg font-bold">Contributor Stats Unavailable</h3>
+                <p className="text-muted-foreground mt-2 max-w-sm">
+                  Detailed contributor statistics will be available once the Team Lead connects their GitHub account.
+                </p>
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
       </Tabs>
     </div>

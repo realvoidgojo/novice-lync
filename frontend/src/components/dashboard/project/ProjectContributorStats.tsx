@@ -41,17 +41,18 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
   const { data: stats, isLoading, isError, refetch, isRefetching, status, error } = useQuery({
     queryKey: ['repoContributorStats', repoUrl, projectId],
     queryFn: async () => {
-      try {
-        const response = await api.raw.get(`/github/stats?repoUrl=${repoUrl}&projectId=${projectId}`);
-        if (response.status === 202) {
-          setIsCompiling(true);
-          return null;
-        }
-        setIsCompiling(false);
-        return response.data;
-      } catch (err) {
-        throw err;
+      const response = await api.raw.get(`/github/stats?repoUrl=${repoUrl}&projectId=${projectId}`);
+      if (response.status === 202) {
+        setIsCompiling(true);
+        return null;
       }
+      
+      if (response.status >= 400) {
+        throw new Error(response.data?.message || `GitHub API error (${response.status})`);
+      }
+      
+      setIsCompiling(false);
+      return response.data;
     },
     enabled: !!repoUrl,
     // Poll every 3 seconds if we're in compiling state
@@ -175,7 +176,7 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
               <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Contributors</p>
               <Users className="text-primary h-5 w-5" />
             </div>
-            <div className="text-3xl font-bold">{stats.length}</div>
+            <div className="text-3xl font-bold">{Array.isArray(stats) ? stats.length : 0}</div>
             <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
               <TrendingUp className="h-3 w-3 text-green-500" /> Active authors
             </p>
@@ -200,7 +201,9 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
               <Plus className="text-green-500 h-5 w-5" />
             </div>
             <div className="text-3xl font-bold text-green-500">
-              {stats.reduce((acc, c) => acc + c.weeks.reduce((wAcc: number, w: any) => wAcc + w.a, 0), 0).toLocaleString()}
+              {Array.isArray(stats) 
+                ? stats.reduce((acc, c) => acc + (c.weeks?.reduce((wAcc: number, w: any) => wAcc + (w.a || 0), 0) || 0), 0).toLocaleString() 
+                : "0"}
             </div>
             <p className="text-xs text-muted-foreground mt-2">Lines of code added</p>
           </CardContent>
@@ -213,7 +216,9 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
               <Minus className="text-red-500 h-5 w-5" />
             </div>
             <div className="text-3xl font-bold text-red-500">
-              {stats.reduce((acc, c) => acc + c.weeks.reduce((wAcc: number, w: any) => wAcc + w.d, 0), 0).toLocaleString()}
+              {Array.isArray(stats) 
+                ? stats.reduce((acc, c) => acc + (c.weeks?.reduce((wAcc: number, w: any) => wAcc + (w.d || 0), 0) || 0), 0).toLocaleString() 
+                : "0"}
             </div>
             <p className="text-xs text-muted-foreground mt-2">Lines of code removed</p>
           </CardContent>

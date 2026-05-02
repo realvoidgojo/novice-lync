@@ -15,9 +15,10 @@ interface ProjectDataFormProps {
   control: any;
   teams: any[];
   isEdit?: boolean;
+  hideDocumentation?: boolean;
 }
 
-export const ProjectDataForm = ({ control, teams, isEdit }: ProjectDataFormProps) => {
+export const ProjectDataForm = ({ control, teams, isEdit, hideDocumentation }: ProjectDataFormProps) => {
   return (
     <div className="space-y-8 py-4">
       {/* Basic Info Section */}
@@ -117,20 +118,22 @@ export const ProjectDataForm = ({ control, teams, isEdit }: ProjectDataFormProps
           </div>
         </div>
 
-        <div className="space-y-2.5">
-          <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground/80">Documentation (Upload)</Label>
-          <Controller
-            name="documentation"
-            control={control}
-            render={({ field }) => (
-              <FileUpload
-                onUploadComplete={(url) => field.onChange(url)}
-                onRemove={() => field.onChange("")}
-                defaultValue={field.value}
-              />
-            )}
-          />
-        </div>
+        {!hideDocumentation && (
+          <div className="space-y-2.5">
+            <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground/80">Documentation (Upload)</Label>
+            <Controller
+              name="documentation"
+              control={control}
+              render={({ field }) => (
+                <FileUpload
+                  onUploadComplete={(url) => field.onChange(url)}
+                  onRemove={() => field.onChange("")}
+                  defaultValue={field.value}
+                />
+              )}
+            />
+          </div>
+        )}
       </div>
 
       {/* Team & Tech Section */}

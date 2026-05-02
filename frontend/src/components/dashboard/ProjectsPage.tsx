@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -45,12 +45,67 @@ const projectSchema = z.object({
   documentation: z.string().optional()
 });
 
+const createProjectSchemaWithValidation = (teams: any[]) => projectSchema.superRefine((data, ctx) => {
+  if (data.githubRepo && data.teamId) {
+    const githubRegex = /^https?:\/\/(www\.)?github\.com\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_.-]+)\/?$/;
+    const match = data.githubRepo.match(githubRegex);
+    
+    if (!match) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Invalid GitHub repository URL format",
+        path: ["githubRepo"]
+      });
+      return;
+    }
+
+    const repoOwner = match[2];
+    const selectedTeam = teams.find(t => t.id === data.teamId);
+    
+    if (selectedTeam && selectedTeam.lead?.githubUsername) {
+      if (repoOwner.toLowerCase() !== selectedTeam.lead.githubUsername.toLowerCase()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Repository owner must match the Team Lead's GitHub username (@${selectedTeam.lead.githubUsername}).`,
+          path: ["githubRepo"]
+        });
+      }
+    }
+  }
+});
+
 const projectEditSchema = projectSchema.omit({ teamId: true });
+
+const createEditProjectSchemaWithValidation = (leadUsername?: string) => projectEditSchema.superRefine((data, ctx) => {
+  if (data.githubRepo && leadUsername) {
+    const githubRegex = /^https?:\/\/(www\.)?github\.com\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_.-]+)\/?$/;
+    const match = data.githubRepo.match(githubRegex);
+    
+    if (!match) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Invalid GitHub repository URL format",
+        path: ["githubRepo"]
+      });
+      return;
+    }
+
+    const repoOwner = match[2];
+    if (repoOwner.toLowerCase() !== leadUsername.toLowerCase()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Repository owner must match the Team Lead's GitHub username (@${leadUsername}).`,
+        path: ["githubRepo"]
+      });
+    }
+  }
+});
 
 const ProjectsPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [isAcademicDialogOpen, setIsAcademicDialogOpen] = useState(false);
   const [isTempDialogOpen, setIsTempDialogOpen] = useState(false);
 
@@ -88,6 +143,16 @@ const ProjectsPage = () => {
     }
   });
 
+  const academicResolver = useMemo(() => zodResolver(createProjectSchemaWithValidation(myTeams)), [myTeams]);
+  const tempResolver = useMemo(() => zodResolver(createProjectSchemaWithValidation(myTeams)), [myTeams]);
+  const editResolver = useMemo(() => {
+    return (values: any, context: any, options: any) => {
+      const project = projects.find((p: any) => p.id === editingProjectId);
+      const leadUsername = project?.team?.lead?.githubUsername;
+      return zodResolver(createEditProjectSchemaWithValidation(leadUsername))(values, context, options);
+    };
+  }, [projects, editingProjectId]);
+
   const updateProjectMutation = useMutation({
     mutationFn: ({ id, data }: { id: string, data: any }) => api.patch(`/dashboard/projects/${id}`, data),
     onSuccess: () => {
@@ -116,21 +181,20 @@ const ProjectsPage = () => {
   const tempTeamsLed = myTeams.filter((t: any) => t.type === 'TEMPORARY' && t.leadId === currentUser?.id);
 
   const { control: academicControl, handleSubmit: handleAcademicSubmit, reset: resetAcademic } = useForm({
-    resolver: zodResolver(projectSchema),
+    resolver: academicResolver,
     defaultValues: { title: "", name: "", description: "", githubRepo: "", teamId: "", techStack: "", startDate: "", targetDeadline: "", website: "", documentation: "" }
   });
 
   const { control: tempControl, handleSubmit: handleTempSubmit, reset: resetTemp } = useForm({
-    resolver: zodResolver(projectSchema),
+    resolver: tempResolver,
     defaultValues: { title: "", name: "", description: "", githubRepo: "", teamId: "", techStack: "", startDate: "", targetDeadline: "", website: "", documentation: "" }
   });
 
   const { control: editControl, handleSubmit: handleEditSubmit, reset: resetEdit } = useForm({
-    resolver: zodResolver(projectEditSchema),
+    resolver: editResolver,
     defaultValues: { title: "", name: "", description: "", githubRepo: "", techStack: "", startDate: "", targetDeadline: "", website: "", documentation: "" }
   });
 
-  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
 
   const onSubmitAcademic = (data: any) => {
     createProjectMutation.mutate({ ...data, type: 'ACADEMIC' });
@@ -348,7 +412,7 @@ const ProjectsPage = () => {
                 </DialogHeader>
                 <div className="flex-1 overflow-y-auto px-8 py-4 border-y border-muted/30 min-h-0 bg-background/30">
                   <form id="hackathon-project-form" onSubmit={handleTempSubmit(onSubmitTemp)}>
-                    <ProjectDataForm control={tempControl} teams={tempTeamsLed} />
+                    <ProjectDataForm control={tempControl} teams={tempTeamsLed} hideDocumentation={true} />
                   </form>
                 </div>
                 <DialogFooter className="p-6 pt-4 bg-muted/20">
