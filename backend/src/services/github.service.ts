@@ -80,6 +80,7 @@ export async function getRepoInsights(installationId: string, owner: string, rep
     let commitCount = 0;
     let latestCommit = null;
     let activityData: { date: string, count: number }[] = [];
+    let dateGroups: Record<string, number> = {};
     
     try {
       // Use per_page: 1 to get the total count from headers efficiently
@@ -107,7 +108,7 @@ export async function getRepoInsights(installationId: string, owner: string, rep
           per_page: 30,
         });
 
-        const dateGroups: Record<string, number> = {};
+        dateGroups = {};
         recentCommits.data.forEach((c: any) => {
           const date = c.commit.author?.date?.split('T')[0];
           if (date) {
@@ -162,16 +163,56 @@ export async function getRepoInsights(installationId: string, owner: string, rep
       if (err.status !== 409) throw err;
     }
 
-    // Simple integrity score heuristic
-    let integrityScore = 40; 
-    if (commitCount > 20) integrityScore += 20;
-    else if (commitCount > 5) integrityScore += 10;
-    if (pullRequestsCount > 0) integrityScore += 30;
-    if (Object.keys(languages).length > 2) integrityScore += 10;
+    // Robust integrity scoring mechanism
+    let integrityScore = 30; // Base score for having a repo
+    const integrityChecks = [
+      { label: "Repository Initialized", status: "PASS", value: "+30%" }
+    ];
+
+    // 1. Commit Volume & Consistency
+    if (commitCount > 50) {
+      integrityScore += 20;
+      integrityChecks.push({ label: "High Commit Volume", status: "PASS", value: "+20%" });
+    } else if (commitCount > 10) {
+      integrityScore += 10;
+      integrityChecks.push({ label: "Steady Commit Activity", status: "PASS", value: "+10%" });
+    } else {
+      integrityChecks.push({ label: "Low Commit Volume", status: "WARN", value: "+0%" });
+    }
+
+    // 2. Activity Spread (Anti-Code-Dump)
+    const activeDays = Object.keys(dateGroups).length;
+    if (activeDays >= 5) {
+      integrityScore += 15;
+      integrityChecks.push({ label: "Multi-day Development", status: "PASS", value: "+15%" });
+    } else if (activeDays >= 2) {
+      integrityScore += 5;
+      integrityChecks.push({ label: "Short-term Activity", status: "PASS", value: "+5%" });
+    } else {
+      integrityChecks.push({ label: "Single-day Dump Detected", status: "FAIL", value: "+0%" });
+    }
+
+    // 3. Workflow Quality (Pull Requests)
+    if (pullRequestsCount > 5) {
+      integrityScore += 20;
+      integrityChecks.push({ label: "Excellent PR Workflow", status: "PASS", value: "+20%" });
+    } else if (pullRequestsCount > 0) {
+      integrityScore += 10;
+      integrityChecks.push({ label: "Basic PR Usage", status: "PASS", value: "+10%" });
+    } else {
+      integrityChecks.push({ label: "No Pull Requests", status: "WARN", value: "+0%" });
+    }
+
+    // 4. Code Diversity
+    if (Object.keys(languages).length >= 3) {
+      integrityScore += 15;
+      integrityChecks.push({ label: "Tech Stack Diversity", status: "PASS", value: "+15%" });
+    }
 
     const commitsUrl = `https://github.com/${owner}/${repo}/commits`;
     return {
       integrityScore: Math.min(100, integrityScore),
+      integrityDetails: integrityChecks,
       totalCommits: commitCount,
       totalPullRequests: pullRequestsCount,
       latestCommit: latestCommit || "Repository initialized",

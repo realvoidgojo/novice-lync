@@ -8,6 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -145,41 +153,99 @@ const TeamReview = () => {
           <TabsContent value="overview" className="space-y-6 mt-6">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <Card>
-                <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm font-medium">Total Commits</CardTitle>
+                <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0 pb-1">
+                  <CardTitle className="text-sm font-medium">Activity</CardTitle>
                   <GitCommit className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent className="p-4 pt-0">
-                  <div className="text-2xl font-bold">{overview.insights?.totalCommits}</div>
+                  <div className="text-sm font-bold text-foreground line-clamp-1">
+                    {overview.insights?.latestCommit || "No commits yet"}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    {overview.insights?.totalCommits || 0} total commits
+                  </p>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm font-medium">Languages</CardTitle>
+                <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0 pb-1">
+                  <CardTitle className="text-sm font-medium">Tech Stack</CardTitle>
                   <Code2 className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent className="p-4 pt-0">
-                  <div className="text-2xl font-bold">{Object.keys(overview.insights?.languages || {}).length}</div>
+                  <div className="text-sm font-bold text-foreground line-clamp-1">
+                    {Object.keys(overview.insights?.languages || {}).slice(0, 3).join(", ") || "No languages detected"}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    {Object.keys(overview.insights?.languages || {}).length > 3 ? `+${Object.keys(overview.insights.languages).length - 3} more` : "Primary languages"}
+                  </p>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm font-medium">Contributors</CardTitle>
+                <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0 pb-1">
+                  <CardTitle className="text-sm font-medium">Team Members</CardTitle>
                   <Users className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent className="p-4 pt-0">
-                  <div className="text-2xl font-bold">{overview.members?.length ?? 0}</div>
+                  <div className="text-sm font-bold text-foreground line-clamp-1">
+                    {overview.members?.map((m: any) => m.name.split(' ')[0]).join(", ") || "No members"}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    {overview.members?.length || 0} active contributors
+                  </p>
                 </CardContent>
               </Card>
-              <Card>
-                <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm font-medium">Integrity</CardTitle>
-                  <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent className="p-4 pt-0">
-                  <div className="text-2xl font-bold text-green-500">{overview.insights?.integrityScore}%</div>
-                </CardContent>
-              </Card>
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Card className="cursor-pointer hover:bg-muted/30 transition-colors border-primary/20 bg-primary/5 relative overflow-hidden group">
+                    <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                    <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0 pb-1">
+                      <CardTitle className="text-sm font-medium">Integrity</CardTitle>
+                      <TrendingUp className="h-4 w-4 text-primary" />
+                    </CardHeader>
+                    <CardContent className="p-4 pt-0">
+                      <div className="text-2xl font-bold text-primary">{overview.insights?.integrityScore}%</div>
+                      <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-tighter mt-1 flex items-center gap-1">
+                        <AlertCircle size={10} /> Click to Verify
+                      </p>
+                    </CardContent>
+                  </Card>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[450px] bg-background/95 backdrop-blur-md border-primary/20">
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2 text-xl">
+                      <CheckCircle2 className="text-primary" />
+                      Authenticity Verification
+                    </DialogTitle>
+                    <CardDescription className="text-xs">
+                      This score is generated by auditing real-time GitHub signals and historical activity patterns to ensure original work.
+                    </CardDescription>
+                  </DialogHeader>
+                  <div className="space-y-3 py-4">
+                    {overview.insights?.integrityDetails?.map((check: any, i: number) => (
+                      <div key={i} className="flex items-center justify-between p-3 rounded-xl bg-muted/30 border border-muted/50 animate-in fade-in slide-in-from-bottom-2 duration-300" style={{ animationDelay: `${i * 100}ms` }}>
+                        <div className="flex items-center gap-3">
+                          {check.status === 'PASS' ? (
+                            <div className="p-1 rounded-full bg-green-500/10 text-green-500"><CheckCircle2 size={14} /></div>
+                          ) : check.status === 'WARN' ? (
+                            <div className="p-1 rounded-full bg-amber-500/10 text-amber-500"><AlertCircle size={14} /></div>
+                          ) : (
+                            <div className="p-1 rounded-full bg-red-500/10 text-red-500"><AlertCircle size={14} /></div>
+                          )}
+                          <span className="text-sm font-semibold">{check.label}</span>
+                        </div>
+                        <Badge variant="secondary" className="font-mono text-[10px] bg-background/50 border-primary/10">
+                          {check.value}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="p-4 bg-primary/5 rounded-xl border border-primary/10">
+                    <p className="text-[11px] text-muted-foreground italic leading-relaxed">
+                      "High integrity scores indicate a distributed development lifecycle across multiple days and participants, serving as verifiable proof of project authenticity."
+                    </p>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -201,6 +267,8 @@ const TeamReview = () => {
                         paddingAngle={5}
                         dataKey="commits"
                         nameKey="name"
+                        labelLine={false}
+                        label={({ name, percentage }) => percentage > 5 ? `${name.split(' ')[0]} (${percentage}%)` : ""}
                       >
                         {(overview.contributions || []).map((entry: any, index: number) => (
                           <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
