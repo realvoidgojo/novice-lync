@@ -1,12 +1,12 @@
-import React, { useMemo } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import React from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { 
-  Github, Linkedin, Twitter, Globe, MapPin, Building2, 
+  Github, Linkedin, Globe, Building2, 
   GraduationCap, Calendar, Users, FolderKanban, Shield, 
-  MessageSquare, Edit, ArrowLeft, TerminalSquare, Award, Trophy, ChevronLeft, ExternalLink
+  TerminalSquare, Award, Trophy, ChevronLeft, ExternalLink, ArrowLeft
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -15,28 +15,44 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import GithubHeatmap from '@/components/shared/GithubHeatmap';
 
-
 const ProfileSkeleton = () => (
-  <div className="max-w-6xl mx-auto p-4 md:p-8 space-y-6">
-    <Skeleton className="h-8 w-24 mb-6" />
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+  <div className="container mx-auto p-6 max-w-7xl">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {/* LEFT SIDEBAR SKELETON */}
       <div className="lg:col-span-4 space-y-6">
-        <Card>
-          <CardContent className="p-6 flex flex-col items-center">
-            <Skeleton className="h-32 w-32 rounded-full mb-4" />
-            <Skeleton className="h-6 w-48 mb-2" />
-            <Skeleton className="h-4 w-32 mb-6" />
-            <Skeleton className="h-10 w-full rounded-md" />
+        <Card className="overflow-hidden border-slate-800 bg-slate-900">
+          <Skeleton className="h-32 w-full bg-slate-800/50" />
+          <CardContent className="p-6 relative -mt-12">
+            <Skeleton className="h-24 w-24 rounded-full border-4 border-slate-900 bg-slate-800 mb-4" />
+            <Skeleton className="h-8 w-48 bg-slate-800 mb-2" />
+            <Skeleton className="h-4 w-32 bg-slate-800 mb-6" />
+            <div className="flex gap-4 mb-6">
+              <Skeleton className="h-6 w-20 bg-slate-800" />
+              <Skeleton className="h-6 w-20 bg-slate-800" />
+            </div>
+            <div className="space-y-6">
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-24 bg-slate-800" />
+                <Skeleton className="h-12 w-full bg-slate-800" />
+              </div>
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-24 bg-slate-800" />
+                <div className="flex flex-wrap gap-2">
+                  {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-6 w-16 rounded-full bg-slate-800" />)}
+                </div>
+              </div>
+            </div>
           </CardContent>
         </Card>
       </div>
+
+      {/* RIGHT CONTENT SKELETON */}
       <div className="lg:col-span-8 space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-[200px] w-full rounded-xl bg-slate-800/50" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <Skeleton className="h-[400px] w-full rounded-xl bg-slate-800/50" />
+          <Skeleton className="h-[400px] w-full rounded-xl bg-slate-800/50" />
         </div>
-        <Skeleton className="h-64 w-full" />
       </div>
     </div>
   </div>
@@ -46,8 +62,6 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
   
-  const isOwnProfile = currentUser?.githubUsername === githubUsername;
-
   const { data: profile, isLoading, isError } = useQuery({
     queryKey: ['publicProfile', githubUsername],
     queryFn: async () => await api.get(`/users/profile/${githubUsername}`),
@@ -58,15 +72,15 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
 
   if (isError || !profile) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
-        <div className="bg-muted p-6 rounded-full mb-6">
-          <TerminalSquare className="w-16 h-16 text-muted-foreground opacity-50" />
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6 text-center text-slate-50">
+        <div className="bg-slate-900 p-6 rounded-full mb-6 border border-slate-800">
+          <TerminalSquare className="w-16 h-16 text-slate-400 opacity-50" />
         </div>
         <h1 className="text-3xl font-bold mb-2 tracking-tight">404 - Profile Not Found</h1>
-        <p className="text-muted-foreground max-w-md mx-auto mb-8">
-          We couldn't find a user registered with the GitHub username <span className="font-mono bg-muted px-1 py-0.5 rounded text-foreground">@{githubUsername}</span>.
+        <p className="text-slate-400 max-w-md mx-auto mb-8">
+          We couldn't find a user registered with the GitHub username <span className="font-mono bg-slate-900 px-1 py-0.5 rounded text-slate-50">@{githubUsername}</span>.
         </p>
-        <Button onClick={() => navigate('/dashboard/connect')} variant="default" className="gap-2">
+        <Button onClick={() => navigate('/dashboard/connect')} variant="default" className="gap-2 bg-primary hover:bg-primary/90">
           <ArrowLeft className="w-4 h-4" /> Go back to Connect
         </Button>
       </div>
@@ -74,228 +88,245 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-12">
-      {/* Top Banner Area (Optional context for navigation) */}
-      <div className="border-b bg-card py-4 px-4 md:px-8 flex items-center justify-between sticky top-0 z-10 shadow-sm">
+    <div className="min-h-screen bg-slate-950 pb-12 text-slate-50">
+      {/* Top Navigation Bar */}
+      <div className="border-b border-slate-800 bg-slate-900/50 backdrop-blur-md py-4 px-4 md:px-8 flex items-center justify-between sticky top-0 z-50">
          <div className="flex items-center gap-4">
-            {currentUser && (
-              <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="flex gap-2 text-muted-foreground hover:text-foreground -ml-2">
-                <ChevronLeft className="w-5 h-5" /> Back
-              </Button>
-            )}
-           <span className="font-mono font-semibold text-sm">
-             novice lync/<span className="text-primary">@{profile.githubUsername}</span>
+            <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="flex gap-2 text-slate-400 hover:text-slate-50 hover:bg-slate-800 -ml-2">
+              <ChevronLeft className="w-5 h-5" /> Back
+            </Button>
+           <span className="font-mono font-semibold text-sm text-slate-400">
+             novice lync / <span className="text-primary">@{profile.githubUsername}</span>
            </span>
          </div>
       </div>
 
-      <div className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8 mt-4 space-y-6">
-        
-        {/* Top Section: Profile Summary & Stats */}
+      <div className="container mx-auto p-6 max-w-7xl mt-4">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Main Profile Info */}
-          <Card className="lg:col-span-4 border-border/50 shadow-sm overflow-hidden flex flex-col">
-            <div className="h-16 bg-gradient-to-r from-primary/20 to-primary/5 border-b" />
-            <CardContent className="p-5 flex flex-col relative -mt-8">
-              <div className="flex items-end gap-4 mb-4">
-                <Avatar className="h-20 w-20 border-4 border-card shadow-sm bg-muted shrink-0">
-                  <AvatarImage src={profile.avatar || `https://github.com/${profile.githubUsername}.png`} />
-                  <AvatarFallback>{profile.fullName?.substring(0, 2).toUpperCase()}</AvatarFallback>
-                </Avatar>
-                <div className="pb-1">
-                  <h1 className="text-xl font-bold tracking-tight leading-tight">{profile.fullName}</h1>
-                  <p className="text-muted-foreground flex items-center gap-1.5 font-mono text-[10px]">
-                     <Github className="w-3 h-3" /> {profile.githubUsername}
-                  </p>
-                </div>
-              </div>
+          
+          {/* LEFT SIDEBAR */}
+          <div className="lg:col-span-4 space-y-6">
+            <div className="sticky top-24">
+               <Card className="overflow-hidden border-slate-800 bg-slate-900 shadow-xl">
+                 {/* Cover Image Block */}
+                 <div className="h-32 bg-gradient-to-br from-primary/30 via-secondary/20 to-slate-900 border-b border-slate-800" />
+                 
+                 <CardContent className="p-6 relative -mt-12">
+                   {/* Avatar */}
+                   <Avatar className="h-24 w-24 border-4 border-slate-900 shadow-2xl bg-slate-800 mb-4 transition-transform hover:scale-105 duration-300">
+                     <AvatarImage src={profile.avatar || `https://github.com/${profile.githubUsername}.png`} />
+                     <AvatarFallback className="bg-slate-800 text-slate-400 font-bold">{profile.fullName?.substring(0, 2).toUpperCase()}</AvatarFallback>
+                   </Avatar>
 
-              {profile.bio && (
-                <p className="text-[11px] border-l-2 border-primary/50 pl-3 py-0.5 mb-4 text-foreground/80 italic line-clamp-2">
-                  "{profile.bio}"
-                </p>
-              )}
+                   {/* Identity */}
+                   <div className="space-y-1 mb-4">
+                     <h1 className="text-2xl font-bold text-slate-50 tracking-tight leading-none">{profile.fullName}</h1>
+                     <p className="text-slate-400 font-mono text-sm flex items-center gap-1.5 mt-2">
+                        <Github className="w-4 h-4" /> @{profile.githubUsername}
+                     </p>
+                   </div>
 
-              <div className="flex flex-wrap gap-2 pt-2 border-t mt-auto">
-                 {profile.githubUsername && (
-                   <a href={`https://github.com/${profile.githubUsername}`} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground transition-colors p-1.5 bg-muted/50 rounded-md hover:bg-primary/10">
-                     <Github className="w-3.5 h-3.5" />
-                   </a>
-                 )}
-                 {profile.linkedinUrl && (
-                   <a href={profile.linkedinUrl} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground transition-colors p-1.5 bg-muted/50 rounded-md hover:bg-blue-500/10 hover:text-blue-500">
-                     <Linkedin className="w-3.5 h-3.5" />
-                   </a>
-                 )}
-                 {profile.portfolioUrl && (
-                   <a href={profile.portfolioUrl} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground transition-colors p-1.5 bg-muted/50 rounded-md hover:bg-primary/10">
-                     <Globe className="w-3.5 h-3.5" />
-                   </a>
-                 )}
-              </div>
-            </CardContent>
-          </Card>
+                   {/* Bio */}
+                   {profile.bio && (
+                     <p className="text-sm text-slate-300 leading-relaxed mb-6 italic border-l-2 border-primary/40 pl-3 py-1 bg-primary/5 rounded-r-lg">
+                       "{profile.bio}"
+                     </p>
+                   )}
 
-          {/* Stats & Skills Summary */}
-          <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="md:col-span-1 space-y-4">
-              <Card className="border-border/50 shadow-sm bg-card/50 h-[calc(50%-8px)]">
-                <CardContent className="p-4 flex flex-col justify-center h-full">
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1">Connections</span>
-                  <div className="text-2xl font-black text-primary flex items-baseline gap-1">
-                    {(profile._count?.sentRequests || 0) + (profile._count?.receivedRequests || 0)}
-                    <Users className="w-3.5 h-3.5 opacity-50" />
-                  </div>
-                </CardContent>
-              </Card>
-              <Card className="border-border/50 shadow-sm bg-card/50 h-[calc(50%-8px)]">
-                <CardContent className="p-4 flex flex-col justify-center h-full">
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1">Teams Joined</span>
-                  <div className="text-2xl font-black text-green-500 flex items-baseline gap-1">
-                    {profile._count?.teams || 0}
-                    <FolderKanban className="w-3.5 h-3.5 opacity-50" />
-                  </div>
-                </CardContent>
-              </Card>
+                   {/* Unified Stats Row */}
+                   <div className="flex flex-wrap items-center gap-3 py-4 border-y border-slate-800/50 mb-6">
+                     <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-950/50 rounded-lg border border-slate-800/50">
+                       <Users className="w-4 h-4 text-primary" />
+                       <span className="text-xs font-bold text-slate-200">
+                         {(profile._count?.sentRequests || 0) + (profile._count?.receivedRequests || 0)} 
+                         <span className="text-slate-500 font-medium ml-1">Connections</span>
+                       </span>
+                     </div>
+                     <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-950/50 rounded-lg border border-slate-800/50">
+                       <FolderKanban className="w-4 h-4 text-secondary" />
+                       <span className="text-xs font-bold text-slate-200">
+                         {profile._count?.teams || 0} 
+                         <span className="text-slate-500 font-medium ml-1">Teams</span>
+                       </span>
+                     </div>
+                   </div>
+
+                   {/* Education & Skills */}
+                   <div className="space-y-6 mb-8">
+                     {profile.department && (
+                       <div className="space-y-3">
+                         <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] flex items-center gap-2">
+                           <GraduationCap className="w-3.5 h-3.5 text-primary" /> Education
+                         </h3>
+                         <div className="pl-0.5">
+                           <p className="text-sm font-bold text-slate-200">{profile.department}</p>
+                           <p className="text-xs text-slate-500 mt-0.5">{profile.year} Year</p>
+                           {profile.primaryRole && (
+                              <div className="flex items-center gap-2 text-xs text-slate-400 mt-2 bg-slate-950/30 w-fit px-2 py-1 rounded border border-slate-800/50">
+                                <Building2 className="w-3 h-3 text-secondary" />
+                                <span>{profile.primaryRole}</span>
+                              </div>
+                           )}
+                         </div>
+                       </div>
+                     )}
+
+                     <div className="space-y-3">
+                       <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Top Skills</h3>
+                       <div className="flex flex-wrap gap-1.5">
+                         {profile.primarySkill && (
+                           <Badge className="bg-primary/20 text-primary border-primary/30 hover:bg-primary/30 text-[10px] px-2 py-0.5 transition-colors">
+                             {profile.primarySkill}
+                           </Badge>
+                         )}
+                         {profile.secondarySkills?.map((skill: string, index: number) => (
+                           <Badge key={index} variant="secondary" className="bg-slate-800/50 text-slate-400 border-slate-800 hover:bg-slate-800 text-[10px] px-2 py-0.5 transition-colors">
+                             {skill}
+                           </Badge>
+                         ))}
+                       </div>
+                     </div>
+                   </div>
+
+                   {/* Social/Links */}
+                   <div className="flex gap-3 pt-6 border-t border-slate-800/50">
+                     <Button variant="outline" size="icon" className="w-9 h-9 border-slate-800 bg-slate-950/50 hover:bg-slate-800 text-slate-400 hover:text-slate-50" asChild title="GitHub Profile">
+                       <a href={`https://github.com/${profile.githubUsername}`} target="_blank" rel="noreferrer">
+                         <Github className="w-4 h-4" />
+                       </a>
+                     </Button>
+                     {profile.linkedinUrl && (
+                       <Button variant="outline" size="icon" className="w-9 h-9 border-slate-800 bg-slate-950/50 hover:bg-slate-800 text-slate-400 hover:text-blue-400" asChild title="LinkedIn Profile">
+                         <a href={profile.linkedinUrl} target="_blank" rel="noreferrer">
+                           <Linkedin className="w-4 h-4" />
+                         </a>
+                       </Button>
+                     )}
+                     {profile.portfolioUrl && (
+                       <Button variant="outline" size="icon" className="w-9 h-9 border-slate-800 bg-slate-950/50 hover:bg-slate-800 text-slate-400 hover:text-primary" asChild title="Portfolio Website">
+                         <a href={profile.portfolioUrl} target="_blank" rel="noreferrer">
+                           <Globe className="w-4 h-4" />
+                         </a>
+                       </Button>
+                     )}
+                   </div>
+                 </CardContent>
+               </Card>
             </div>
-
-            <Card className="md:col-span-2 border-border/50 shadow-sm bg-card">
-              <CardHeader className="p-4 pb-2">
-                <CardTitle className="text-xs uppercase tracking-widest font-bold text-muted-foreground">Education & Skills</CardTitle>
-              </CardHeader>
-              <CardContent className="p-4 pt-0 space-y-4">
-                <div className="flex flex-wrap gap-x-6 gap-y-2">
-                  {profile.department && (
-                    <div className="flex items-center gap-2 text-xs font-semibold">
-                      <GraduationCap className="w-3.5 h-3.5 text-primary" />
-                      <span>{profile.department} <span className="opacity-60 text-[10px]">({profile.year})</span></span>
-                    </div>
-                  )}
-                  {profile.primaryRole && (
-                    <div className="flex items-center gap-2 text-xs font-semibold">
-                      <Building2 className="w-3.5 h-3.5 text-primary" />
-                      <span>{profile.primaryRole}</span>
-                    </div>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {profile.primarySkill && (
-                    <Badge className="text-[9px] h-5 bg-primary/90">{profile.primarySkill}</Badge>
-                  )}
-                  {profile.secondarySkills?.map((skill: string, index: number) => (
-                    <Badge key={index} variant="secondary" className="text-[9px] h-5 bg-secondary/50 border-none">{skill}</Badge>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
           </div>
-        </div>
 
-        {/* Bottom Section: Achievements & Certifications - Compact Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 h-[450px]">
-          {/* Achievements Scroll Area */}
-          <Card className="border-border/50 shadow-sm overflow-hidden flex flex-col">
-            <CardHeader className="border-b py-3 px-5 bg-muted/10 flex flex-row items-center justify-between shrink-0">
-              <CardTitle className="text-sm font-bold flex items-center gap-2 uppercase tracking-tight">
-                <Award className="w-4 h-4 text-amber-500" />
-                Achievements
-              </CardTitle>
-              <Badge variant="outline" className="text-[9px] h-4 px-1.5 opacity-70">
-                {profile.achievements?.length || 0} Total
-              </Badge>
-            </CardHeader>
-            <CardContent className="p-0 overflow-y-auto scrollbar-thin">
-                <div className="divide-y divide-border/50">
-                  {profile.achievements && profile.achievements.filter((a: any) => a.status !== 'REJECTED').length > 0 ? (
-                    profile.achievements
-                      .filter((a: any) => a.status !== 'REJECTED')
-                      .map((achievement: any) => (
-                    <div key={achievement.id} className="p-3.5 flex items-start gap-3 hover:bg-muted/30 transition-colors">
-                      <div className="bg-amber-500/5 p-1.5 rounded-lg text-amber-500 shrink-0 border border-amber-500/10">
-                        <Trophy className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold leading-tight truncate">{achievement.eventName}</p>
-                        <p className="text-[10px] text-muted-foreground mt-0.5 truncate">{achievement.organizationName}</p>
-                        {achievement.tags && achievement.tags.length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-2">
-                            {achievement.tags.map((tag: string, i: number) => (
-                              <Badge key={i} variant="outline" className="text-[8px] px-1 py-0 h-3.5 bg-muted/20 border-none">{tag}</Badge>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                   ))
-                 ) : (
-                   <div className="p-12 text-center flex flex-col items-center justify-center">
-                     <Award className="w-8 h-8 text-muted-foreground/20 mb-2" />
-                     <p className="text-xs text-muted-foreground italic">No achievements listed.</p>
+          {/* RIGHT CONTENT */}
+          <div className="lg:col-span-8 space-y-6">
+            {/* GitHub Contributions Card */}
+            <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl transition-all hover:border-slate-700">
+              <GithubHeatmap username={profile.githubUsername} className="border-none bg-transparent shadow-none" />
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+               {/* Achievements Card */}
+               <Card className="flex flex-col border-slate-800 bg-slate-900 shadow-xl overflow-hidden group">
+                 <CardHeader className="flex flex-row items-center justify-between border-b border-slate-800/50 py-4 px-5 bg-slate-900/50">
+                   <CardTitle className="text-[11px] font-black flex items-center gap-2 uppercase tracking-[0.2em] text-slate-500">
+                     <Award className="w-4 h-4 text-amber-500" /> Achievements
+                   </CardTitle>
+                   <Badge variant="outline" className="bg-slate-950 border-slate-800 text-slate-500 text-[10px] px-2 font-mono">
+                     {profile.achievements?.filter((a: any) => a.status !== 'REJECTED').length || 0}
+                   </Badge>
+                 </CardHeader>
+                 <CardContent className="flex-1 overflow-y-auto p-0 max-h-[400px] scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
+                   <div className="divide-y divide-slate-800/30">
+                     {profile.achievements && profile.achievements.filter((a: any) => a.status !== 'REJECTED').length > 0 ? (
+                       profile.achievements
+                         .filter((a: any) => a.status !== 'REJECTED')
+                         .map((achievement: any) => (
+                           <div key={achievement.id} className="p-4 flex items-center gap-4 hover:bg-slate-800/40 transition-colors group/item">
+                             <div className="bg-amber-500/10 p-2.5 rounded-xl text-amber-500 shrink-0 border border-amber-500/20 group-hover/item:scale-110 transition-transform">
+                               <Trophy className="w-4 h-4" />
+                             </div>
+                             <div className="min-w-0 flex-1">
+                               <h4 className="text-sm font-bold text-slate-100 truncate group-hover/item:text-primary transition-colors">{achievement.eventName}</h4>
+                               <p className="text-[11px] text-slate-500 mt-0.5 truncate">{achievement.organizationName}</p>
+                               <div className="flex flex-wrap gap-1 mt-2.5">
+                                 {achievement.tags?.slice(0, 3).map((tag: string, i: number) => (
+                                   <span key={i} className="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-500 border border-slate-700/50">
+                                     {tag}
+                                   </span>
+                                 ))}
+                               </div>
+                             </div>
+                           </div>
+                         ))
+                     ) : (
+                       <div className="h-[200px] flex flex-col items-center justify-center p-8 text-center opacity-40">
+                         <Award className="w-10 h-10 text-slate-700 mb-3" />
+                         <p className="text-xs text-slate-500 italic">No achievements recorded.</p>
+                       </div>
+                     )}
                    </div>
-                 )}
-               </div>
-            </CardContent>
-          </Card>
-
-          {/* Certifications Scroll Area */}
-          <Card className="border-border/50 shadow-sm overflow-hidden flex flex-col">
-            <CardHeader className="border-b py-3 px-5 bg-muted/10 flex flex-row items-center justify-between shrink-0">
-              <CardTitle className="text-sm font-bold flex items-center gap-2 uppercase tracking-tight">
-                <GraduationCap className="w-4 h-4 text-blue-500" />
-                Certifications
-              </CardTitle>
-              <Badge variant="outline" className="text-[9px] h-4 px-1.5 opacity-70">
-                {profile.certifications?.length || 0} Total
-              </Badge>
-            </CardHeader>
-            <CardContent className="p-0 overflow-y-auto scrollbar-thin">
-                <div className="divide-y divide-border/50">
-                  {profile.certifications && profile.certifications.filter((c: any) => c.status !== 'REJECTED').length > 0 ? (
-                    profile.certifications
-                      .filter((c: any) => c.status !== 'REJECTED')
-                      .map((cert: any) => (
-                    <div key={cert.id} className="p-3.5 flex items-start gap-3 hover:bg-muted/30 transition-colors">
-                      <div className="bg-blue-500/5 p-1.5 rounded-lg text-blue-500 shrink-0 border border-blue-500/10">
-                        <Shield className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-bold leading-tight truncate">{cert.name}</p>
-                        <p className="text-[10px] text-muted-foreground mt-0.5 truncate">{cert.issuer}</p>
-                        <div className="flex items-center justify-between gap-2 mt-2">
-                          <div className="flex items-center gap-1.5 text-[9px] font-mono text-muted-foreground">
-                            <Calendar className="w-3 h-3" /> {new Date(cert.date).toLocaleDateString()}
-                          </div>
-                          {cert.verificationUrl && (
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              className="h-5 text-[8px] gap-1 px-1.5 text-primary hover:text-primary hover:bg-primary/10 font-black uppercase tracking-widest"
-                              asChild
-                            >
-                              <a href={cert.verificationUrl} target="_blank" rel="noreferrer">
-                                <ExternalLink className="w-2.5 h-2.5" />
-                                Credential
-                              </a>
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                   ))
-                 ) : (
-                   <div className="p-12 text-center flex flex-col items-center justify-center">
-                     <GraduationCap className="w-8 h-8 text-muted-foreground/20 mb-2" />
-                     <p className="text-xs text-muted-foreground italic">No certifications listed.</p>
+                 </CardContent>
+               </Card>
+               
+               {/* Certifications Card */}
+               <Card className="flex flex-col border-slate-800 bg-slate-900 shadow-xl overflow-hidden group">
+                 <CardHeader className="flex flex-row items-center justify-between border-b border-slate-800/50 py-4 px-5 bg-slate-900/50">
+                   <CardTitle className="text-[11px] font-black flex items-center gap-2 uppercase tracking-[0.2em] text-slate-500">
+                     <Shield className="w-4 h-4 text-blue-500" /> Certifications
+                   </CardTitle>
+                   <Badge variant="outline" className="bg-slate-950 border-slate-800 text-slate-500 text-[10px] px-2 font-mono">
+                     {profile.certifications?.filter((c: any) => c.status !== 'REJECTED').length || 0}
+                   </Badge>
+                 </CardHeader>
+                 <CardContent className="flex-1 overflow-y-auto p-0 max-h-[400px] scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
+                   <div className="divide-y divide-slate-800/30">
+                     {profile.certifications && profile.certifications.filter((c: any) => c.status !== 'REJECTED').length > 0 ? (
+                       profile.certifications
+                         .filter((c: any) => c.status !== 'REJECTED')
+                         .map((cert: any) => (
+                           <div key={cert.id} className="p-4 flex items-center gap-4 hover:bg-slate-800/40 transition-colors group/item">
+                             <div className="bg-blue-500/10 p-2.5 rounded-xl text-blue-500 shrink-0 border border-blue-500/20 group-hover/item:scale-110 transition-transform">
+                               <Shield className="w-4 h-4" />
+                             </div>
+                             <div className="min-w-0 flex-1">
+                               <div className="flex flex-col gap-2">
+                                 <h4 className="text-sm font-bold text-slate-100 group-hover/item:text-primary transition-colors leading-tight">{cert.name}</h4>
+                                 <div className="flex items-center justify-between gap-2">
+                                   <div className="min-w-0">
+                                     <p className="text-[11px] text-slate-500 truncate">{cert.issuer}</p>
+                                     <div className="flex items-center gap-1.5 text-[9px] text-slate-600 mt-1 font-mono">
+                                       <Calendar className="w-3 h-3" />
+                                       {new Date(cert.date).toLocaleDateString(undefined, { year: 'numeric', month: 'short' })}
+                                     </div>
+                                   </div>
+                                   {cert.verificationUrl && (
+                                     <Button 
+                                       variant="outline" 
+                                       size="sm" 
+                                       className="h-7 text-[10px] px-3 bg-slate-950/50 border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-blue-400 gap-1.5"
+                                       asChild
+                                     >
+                                       <a href={cert.verificationUrl} target="_blank" rel="noreferrer">
+                                         <ExternalLink className="w-3 h-3" />
+                                         Credential
+                                       </a>
+                                     </Button>
+                                   )}
+                                 </div>
+                               </div>
+                             </div>
+                           </div>
+                         ))
+                     ) : (
+                       <div className="h-[200px] flex flex-col items-center justify-center p-8 text-center opacity-40">
+                         <Shield className="w-10 h-10 text-slate-700 mb-3" />
+                         <p className="text-xs text-slate-500 italic">No certifications listed.</p>
+                       </div>
+                     )}
                    </div>
-                 )}
-               </div>
-            </CardContent>
-          </Card>
-        </div>
+                 </CardContent>
+               </Card>
+            </div>
+          </div>
 
-        {/* GitHub Contributions Section */}
-        <div className="mt-2">
-          <GithubHeatmap username={profile.githubUsername} />
         </div>
       </div>
     </div>
@@ -306,17 +337,17 @@ const PublicProfile = () => {
   const { username } = useParams<{ username: string }>();
   
   if (!username) {
-    return <div className="p-8 text-center">Invalid Profile URL</div>;
+    return <div className="p-8 text-center text-slate-400">Invalid Profile URL</div>;
   }
 
-  // The route is exactly /@username. We parse the githubUsername assuming username literally is `@something`
   if (!username.startsWith('@')) {
-    // If it doesn't start with @, it might be a different top-level route mistakenly matched
-    // Or just an invalid profile page. We can render a 404 block or redirect.
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center text-muted-foreground">
-        <h2>Invalid Profile Route</h2>
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-8 text-center text-slate-400">
+        <h2 className="text-2xl font-bold text-slate-50 mb-2">Invalid Profile Route</h2>
         <p>User profiles must start with an @ symbol.</p>
+        <Button onClick={() => window.history.back()} variant="outline" className="mt-6 border-slate-800 text-slate-400 hover:text-slate-50 hover:bg-slate-800">
+          Go Back
+        </Button>
       </div>
     );
   }

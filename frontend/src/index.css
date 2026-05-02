@@ -177,6 +177,29 @@
     @apply bg-muted-foreground/20 rounded-full hover:bg-muted-foreground/30 transition-colors;
   }
 
+  /* Custom scrollbar utilities for the profile redesign */
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  .scrollbar-thumb-slate-700::-webkit-scrollbar-thumb {
+    @apply bg-slate-700 rounded-full;
+  }
+  .scrollbar-track-transparent::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+
+  .styled-scrollbar::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  .styled-scrollbar::-webkit-scrollbar-track {
+    @apply bg-slate-950/50 rounded-full;
+  }
+  .styled-scrollbar::-webkit-scrollbar-thumb {
+    @apply bg-slate-700 rounded-full hover:bg-slate-600 transition-colors;
+  }
+
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
