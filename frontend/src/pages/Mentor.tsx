@@ -15,6 +15,9 @@ const PageLoader = () => (
   </div>
 );
 
+const ProjectsPage = lazy(() => import("@/components/dashboard/ProjectsPage"));
+const ProjectDashboard = lazy(() => import("@/components/dashboard/ProjectDashboard"));
+
 const Mentor = () => {
   const { user } = useAuth();
 
@@ -30,9 +33,9 @@ const Mentor = () => {
           <Route path="/" element={<Navigate to="/mentor/dashboard" replace />} />
           <Route path="/dashboard" element={<MentorDashboard />} />
           <Route path="/team/:teamId" element={<TeamReview />} />
-          <Route path="/profile" element={<MentorProfile />} />
+          <Route path="/projects" element={<ProjectsPage />} />
+          <Route path="/projects/:projectId" element={<ProjectDashboard />} />
           <Route path="/analytics" element={<MentorAnalytics />} />
-
         </Routes>
       </Suspense>
     </DashboardLayout>

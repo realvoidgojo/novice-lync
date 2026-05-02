@@ -1,4 +1,3 @@
-
 import { useNavigate } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 import {
@@ -21,15 +20,17 @@ import {
   BarChart3,
   Shield,
   Calendar,
-  Globe
+  Globe,
+  FolderKanban
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const AdminSidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   
   const handleLogout = () => {
     logout();
@@ -59,6 +60,11 @@ const AdminSidebar = () => {
       tooltip: "Events" 
     },
     { 
+      icon: FolderKanban, 
+      path: "/admin/projects", 
+      tooltip: "Explore Projects" 
+    },
+    { 
       icon: BarChart3, 
       path: "/admin/analytics", 
       tooltip: "Analytics" 
@@ -75,10 +81,34 @@ const AdminSidebar = () => {
   return (
     <Sidebar collapsible="icon" variant="floating">
       <SidebarHeader>
-        <div className="flex justify-center items-center p-2 mb-4">
-          <div className="flex items-center gap-2">
-            <Shield size={24} className="text-primary" />
-            <GraduationCap size={24} className="text-primary" />
+        <div className="flex flex-col gap-4 p-2">
+          {/* Brand Logo */}
+          <div className="flex items-center gap-2 px-2 py-1">
+            <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-lg shadow-primary/20">
+              <Shield className="size-5" />
+            </div>
+            <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden animate-in fade-in duration-500">
+              <span className="truncate font-bold text-foreground">Novice Lync</span>
+              <span className="truncate text-[10px] text-muted-foreground uppercase tracking-widest font-bold opacity-70">Admin Portal</span>
+            </div>
+          </div>
+          
+          {/* User Profile Section */}
+          <div className="flex items-center gap-3 w-full px-2 py-2.5 rounded-xl bg-primary/5 border border-primary/10 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:border-none transition-all duration-300">
+             <Avatar className="h-9 w-9 border border-primary/20 shadow-md shadow-primary/10 shrink-0 transition-transform hover:scale-105 active:scale-95 cursor-pointer">
+                <AvatarImage src={user?.githubUsername ? `https://github.com/${user.githubUsername}.png` : undefined} />
+                <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
+                  {user?.fullName?.split(' ').map((n: string) => n[0]).join('').toUpperCase() || 'A'}
+                </AvatarFallback>
+             </Avatar>
+             <div className="flex flex-col overflow-hidden group-data-[collapsible=icon]:hidden animate-in slide-in-from-left-2 duration-300">
+                <span className="text-sm font-bold truncate leading-none mb-1 text-foreground">
+                  {user?.fullName || "Admin User"}
+                </span>
+                <span className="text-[10px] text-muted-foreground truncate uppercase tracking-widest font-bold opacity-80">
+                  {user?.role || "ADMIN"}
+                </span>
+             </div>
           </div>
         </div>
       </SidebarHeader>

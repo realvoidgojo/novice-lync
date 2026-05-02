@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Users, Award, TrendingUp, Clock, Search, Eye } from "lucide-react";
+import { Users, Award, TrendingUp, Clock, Search, Eye, FolderKanban } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useQuery } from "@tanstack/react-query";
@@ -132,8 +132,9 @@ const AdminDashboard = () => {
       </div>
 
       {/* Main Content */}
-      <div className="space-y-4">
-        <Card>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Student Management */}
+        <Card className="lg:col-span-2">
           <CardHeader>
             <div className="flex justify-between items-center">
               <div>
@@ -156,7 +157,6 @@ const AdminDashboard = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead>Student</TableHead>
-                  <TableHead>ID</TableHead>
                   <TableHead>Achievements</TableHead>
                   <TableHead>Certifications</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -165,7 +165,7 @@ const AdminDashboard = () => {
               <TableBody>
                 {filteredStudents.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
                       No students found.
                     </TableCell>
                   </TableRow>
@@ -182,27 +182,37 @@ const AdminDashboard = () => {
                           </Avatar>
                           <div>
                             <div className="font-medium">{student.fullName || 'Unknown Student'}</div>
-                            <div className="text-sm text-muted-foreground">{student.department || 'No Department'}</div>
+                            <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">{student.id.substring(0, 8)}</div>
                           </div>
                         </div>
-                      </TableCell>
-                      <TableCell className="font-mono text-sm max-w-[150px] truncate" title={student.id}>
-                        {student.id.substring(0, 8)}...
                       </TableCell>
                       <TableCell>
                         <Badge variant="secondary">{student._count.achievements}</Badge>
                       </TableCell>
-                      <TableCell>{student._count.certifications}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{student._count.certifications}</Badge>
+                      </TableCell>
                       <TableCell className="text-right">
-                        <Button 
-                          variant="ghost" 
-                          size="sm"
-                          onClick={() => handleViewProfile(student.githubUsername)}
-                          disabled={!student.githubUsername}
-                          title={student.githubUsername ? "View Profile" : "No GitHub linked"}
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Button>
+                        <div className="flex justify-end gap-2">
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => handleViewProfile(student.githubUsername)}
+                            disabled={!student.githubUsername}
+                            className="h-8 w-8 p-0"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="text-xs text-primary font-bold hover:bg-primary/5 gap-1.5"
+                            onClick={() => navigate(`/admin/projects?studentId=${student.id}`)}
+                          >
+                            <FolderKanban size={14} />
+                            PROJECTS
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))
@@ -211,6 +221,7 @@ const AdminDashboard = () => {
             </Table>
           </CardContent>
         </Card>
+
       </div>
     </div>
   );

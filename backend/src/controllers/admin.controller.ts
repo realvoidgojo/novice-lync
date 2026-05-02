@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { Role, CertStatus, CommunityStatus } from '@prisma/client';
+import { Role, CertStatus, CommunityStatus, TeamType, ProjectType } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 
 // POST /api/admin/users/:userId/role
@@ -157,10 +157,10 @@ export const getDashboardAnalytics = async (req: any, res: Response) => {
 
     const department = adminUser?.department;
 
-    // Base filters for department-specific data
+    // Base filters for department-specific data - ONLY count ACADEMIC teams/projects
     const userFilter = department ? { department } : {};
-    const teamFilter = department ? { lead: { department } } : {};
-    const projectFilter = department ? { team: { lead: { department } } } : {};
+    const teamFilter = department ? { lead: { department }, type: TeamType.ACADEMIC } : { type: TeamType.ACADEMIC };
+    const projectFilter = department ? { team: { lead: { department } }, type: ProjectType.ACADEMIC } : { type: ProjectType.ACADEMIC };
     const eventFilter = department ? { creator: { department } } : {};
     
     // For communities, we'll need to check the creator's department. 

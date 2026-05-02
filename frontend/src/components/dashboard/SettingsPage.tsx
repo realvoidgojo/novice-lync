@@ -257,14 +257,16 @@ const SettingsPage = () => {
             <Palette size={16} />
             <span className="hidden sm:inline">Appearance</span>
           </TabsTrigger>
-          <TabsTrigger value="integrations" className="flex items-center gap-2">
-            <Github size={16} />
-            <span className="hidden sm:inline">Integrations</span>
-          </TabsTrigger>
+          {user?.role !== 'MENTOR' && (
+            <TabsTrigger value="integrations" className="flex items-center gap-2">
+              <Github size={16} />
+              <span className="hidden sm:inline">Integrations</span>
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="account" className="space-y-4">
-          {!githubUsername && new URLSearchParams(location.search).get("setup") === "true" && (
+          {user?.role !== 'MENTOR' && !githubUsername && new URLSearchParams(location.search).get("setup") === "true" && (
             <Card className="border-primary/50 shadow-md bg-primary/5 mb-6 animate-in slide-in-from-top-4 fade-in duration-500">
               <CardContent className="flex flex-col items-center justify-center p-10 text-center space-y-4">
                 <div className="bg-background shadow-inner shadow-primary/20 p-4 rounded-full border border-primary/20">
@@ -298,37 +300,50 @@ const SettingsPage = () => {
                   <Label htmlFor="email">Email</Label>
                   <Input id="email" type="email" value={email} disabled />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="github-username">GitHub Username</Label>
-                  <div className="flex flex-col gap-2">
-                    <div className="flex gap-2">
-                      <Input id="github-username" value={githubUsername} readOnly className="bg-muted flex-1" placeholder="Not linked" />
-                      {!githubUsername && (
-                        <Button type="button" variant="outline" size="sm" onClick={handleInitiateGithubVerify} className="shrink-0 gap-2">
-                          <RefreshCw className="w-3.5 h-3.5" />
-                          Link Account
-                        </Button>
+                
+                {user?.role !== 'MENTOR' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="github-username">GitHub Username</Label>
+                    <div className="flex flex-col gap-2">
+                      <div className="flex gap-2">
+                        <Input id="github-username" value={githubUsername} readOnly className="bg-muted flex-1" placeholder="Not linked" />
+                        {!githubUsername && (
+                          <Button type="button" variant="outline" size="sm" onClick={handleInitiateGithubVerify} className="shrink-0 gap-2">
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            Link Account
+                          </Button>
+                        )}
+                      </div>
+                      {githubUsername && (
+                        <p className="text-[10px] text-muted-foreground italic flex items-center gap-1">
+                          <Github size={10} /> GitHub identity is locked once linked. Contact support to change.
+                        </p>
                       )}
                     </div>
-                    {githubUsername && (
-                      <p className="text-[10px] text-muted-foreground italic flex items-center gap-1">
-                        <Github size={10} /> GitHub identity is locked once linked. Contact support to change.
-                      </p>
-                    )}
                   </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="major">Primary Skill</Label>
-                  <Input id="major" value={major} onChange={(e) => setMajor(e.target.value)} />
-                </div>
+                )}
+
+                {user?.role !== 'MENTOR' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="major">Primary Skill</Label>
+                    <Input id="major" value={major} onChange={(e) => setMajor(e.target.value)} />
+                  </div>
+                )}
+
                 <div className="space-y-2">
                   <Label htmlFor="university">Department</Label>
                   <Input id="university" value={university} onChange={(e) => setUniversity(e.target.value)} />
                 </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="role">Primary Role</Label>
-                  <Input id="role" value={role} onChange={(e) => setRole(e.target.value)} placeholder="e.g. Student, Mentor" />
+                  <div className="h-10 flex items-center">
+                    <Badge variant="secondary" className="px-3 py-1 font-bold uppercase tracking-wider text-[10px]">
+                      {user?.role === 'MENTOR' ? 'Mentor' : (user?.role === 'STUDENT' ? 'Student' : 'Staff')}
+                    </Badge>
+                  </div>
                 </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="domain">Interested Domain</Label>
                   <Select value={domain} onValueChange={(v) => setDomain(v)}>
@@ -344,10 +359,13 @@ const SettingsPage = () => {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="secondary-skills">Secondary Skills</Label>
-                  <Input id="secondary-skills" value={secondarySkills} onChange={(e) => setSecondarySkills(e.target.value)} placeholder="Comma separated, e.g. React, Node.js" />
-                </div>
+
+                {user?.role !== 'MENTOR' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="secondary-skills">Secondary Skills</Label>
+                    <Input id="secondary-skills" value={secondarySkills} onChange={(e) => setSecondarySkills(e.target.value)} placeholder="Comma separated, e.g. React, Node.js" />
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -359,13 +377,15 @@ const SettingsPage = () => {
                   id="bio" 
                   value={bio} 
                   onChange={(e) => setBio(e.target.value.slice(0, 500))} 
-                  placeholder="Tell us about yourself, your goals, and what you're passionate about..."
+                  placeholder={user?.role === 'MENTOR' ? "Describe your professional journey and mentoring style..." : "Tell us about yourself, your goals, and what you're passionate about..."}
                   className="min-h-[120px] resize-none focus-visible:ring-primary/30"
                 />
               </div>
             </CardContent>
             <CardFooter className="flex justify-end">
-              <Button onClick={handleSaveProfile}>Save Changes</Button>
+              <Button onClick={handleSaveProfile} disabled={updateProfileMutation.isPending}>
+                {updateProfileMutation.isPending ? "Saving..." : "Save Changes"}
+              </Button>
             </CardFooter>
           </Card>
 
@@ -393,7 +413,9 @@ const SettingsPage = () => {
               </div>
             </CardContent>
             <CardFooter className="flex justify-end">
-              <Button onClick={handleUpdatePassword}>Update Password</Button>
+              <Button onClick={handleUpdatePassword} disabled={updatePasswordMutation.isPending}>
+                {updatePasswordMutation.isPending ? "Updating..." : "Update Password"}
+              </Button>
             </CardFooter>
           </Card>
         </TabsContent>

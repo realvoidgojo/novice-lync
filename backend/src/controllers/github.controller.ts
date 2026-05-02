@@ -3,7 +3,9 @@ import { prisma } from '../lib/prisma.js';
 import { getRepoInsights, getRepoCommits, getRepoBranches, getRepoCollaborators, getRepoContributorStats } from '../services/github.service.js';
 import { App } from 'octokit';
 
-const getInstallationIdForRepo = async (userId: string, repoUrl: string, projectId?: string): Promise<string | null> => {
+const getInstallationIdForRepo = async (user: any, repoUrl: string, projectId?: string): Promise<string | null> => {
+  const userId = user.id;
+  const role = user.role;
   let project = null;
 
   // Primary lookup: by Project ID (most accurate)
@@ -12,9 +14,6 @@ const getInstallationIdForRepo = async (userId: string, repoUrl: string, project
       where: { id: projectId },
       include: { team: { include: { lead: true, members: true } } }
     });
-    if (project) {
-      // Resolved via Project ID
-    }
   }
 
   // Secondary lookup: by Repo URL (if Project ID is missing or not found)
@@ -36,22 +35,20 @@ const getInstallationIdForRepo = async (userId: string, repoUrl: string, project
         orderBy: { createdAt: 'desc' },
         include: { team: { include: { lead: true, members: true } } }
       });
-      
-      if (project) {
-        // Resolved via Repo URL fallback
-      }
     }
   }
 
   if (project?.team?.lead?.githubInstallationId) {
-    // Only allow if the user is an accepted member of the team
-    const isMember = project.team.leadId === userId || project.team.members.some((m: any) => m.userId === userId && m.status === 'ACCEPTED');
-    if (isMember) return project.team.lead.githubInstallationId;
+    // Authorized if: Lead, Mentor, Accepted Member, or Admin
+    const isAuthorized = 
+      role === 'ADMIN' || 
+      role === 'INSTITUTION' ||
+      project.team.leadId === userId || 
+      project.team.mentorId === userId || 
+      project.team.members.some((m: any) => m.userId === userId && m.status === 'ACCEPTED');
+
+    if (isAuthorized) return project.team.lead.githubInstallationId;
   }
-  
-  // If we found a project but no lead installation, we return null.
-  // We NO LONGER fall back to the requesting user's own installation for project repos
-  // to prevent credential leaks (Phase 2 fix).
   
   return null;
 };
@@ -143,7 +140,7 @@ export const getStudentInsights = async (req: Request, res: Response): Promise<v
   }
 
   try {
-    const installationId = await getInstallationIdForRepo(userId, repoUrl as string, projectId as string);
+    const installationId = await getInstallationIdForRepo((req as any).user, repoUrl as string, projectId as string);
 
     if (!installationId) {
       res.status(400).json({ message: "No GitHub App installation found for this repository." });
@@ -378,7 +375,7 @@ export const getProjectCommits = async (req: Request, res: Response): Promise<vo
   }
 
   try {
-    const installationId = await getInstallationIdForRepo(userId, repoUrl as string, projectId as string);
+    const installationId = await getInstallationIdForRepo((req as any).user, repoUrl as string, projectId as string);
     if (!installationId) {
       res.status(400).json({ message: "No GitHub App installation found for this repository." });
       return;
@@ -420,7 +417,7 @@ export const getProjectBranches = async (req: Request, res: Response): Promise<v
   }
 
   try {
-    const installationId = await getInstallationIdForRepo(userId, repoUrl as string, projectId as string);
+    const installationId = await getInstallationIdForRepo((req as any).user, repoUrl as string, projectId as string);
     if (!installationId) {
       res.status(400).json({ message: "No GitHub App installation found for this repository." });
       return;
@@ -452,7 +449,7 @@ export const getProjectCollaborators = async (req: Request, res: Response): Prom
   }
 
   try {
-    const installationId = await getInstallationIdForRepo(userId, repoUrl as string, projectId as string);
+    const installationId = await getInstallationIdForRepo((req as any).user, repoUrl as string, projectId as string);
     if (!installationId) {
       res.status(400).json({ message: "No GitHub App installation found for this repository." });
       return;
@@ -483,7 +480,7 @@ export const getProjectContributorStats = async (req: Request, res: Response): P
   }
 
   try {
-    const installationId = await getInstallationIdForRepo(userId, repoUrl as string, projectId as string);
+    const installationId = await getInstallationIdForRepo((req as any).user, repoUrl as string, projectId as string);
     if (!installationId) {
       res.status(400).json({ message: "No GitHub App installation found for this repository." });
       return;

@@ -23,8 +23,14 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
     if (!project) return res.status(404).json({ error: 'Project not found' });
     
     // Auth check
-    const isMember = project.team.leadId === userId || project.team.members.some(m => m.userId === userId && m.status === 'ACCEPTED');
-    if (!isMember) return res.status(403).json({ error: 'Access denied' });
+    const isAuthorized = 
+      req.user.role === 'ADMIN' || 
+      req.user.role === 'INSTITUTION' ||
+      project.team.leadId === userId || 
+      project.team.mentorId === userId || 
+      project.team.members.some(m => m.userId === userId && m.status === 'ACCEPTED');
+    
+    if (!isAuthorized) return res.status(403).json({ error: 'Access denied' });
 
     // Combine lead and members into a single list for stats (avoiding duplicates)
     const membersOnly = project.team.members.filter(m => m.status === 'ACCEPTED' && m.userId !== project.team.leadId);
@@ -102,9 +108,31 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
 export const getProjects = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
-    // Projects where user is lead or an accepted member of the team
-    const projects = await prisma.project.findMany({
-      where: {
+    const role = req.user.role;
+    const targetUserId = req.query.userId as string;
+
+    let where: any = {};
+    
+    if (role === 'MENTOR') {
+      where = {
+        type: 'ACADEMIC',
+        team: { mentorId: userId }
+      };
+    } else if (role === 'ADMIN' || role === 'INSTITUTION') {
+      if (targetUserId) {
+        where = {
+          team: {
+            OR: [
+              { leadId: targetUserId },
+              { members: { some: { userId: targetUserId, status: 'ACCEPTED' } } }
+            ]
+          }
+        };
+      } else {
+        where = {}; // All projects
+      }
+    } else {
+      where = {
         team: {
           OR: [
             { leadId: userId },
@@ -112,7 +140,11 @@ export const getProjects = async (req: any, res: Response) => {
             { members: { some: { userId: userId, status: 'ACCEPTED' } } }
           ]
         }
-      },
+      };
+    }
+
+    const projects = await prisma.project.findMany({
+      where,
       include: {
         team: {
           include: {
@@ -151,7 +183,13 @@ export const getProjectById = async (req: any, res: Response) => {
     
     if (!project) return res.status(404).json({ error: 'Project not found' });
     
-    const isMember = project.team.leadId === userId || project.team.mentorId === userId || project.team.members.some(m => m.userId === userId && m.status === 'ACCEPTED');
+    const isMember = 
+      req.user.role === 'ADMIN' || 
+      req.user.role === 'INSTITUTION' ||
+      project.team.leadId === userId || 
+      project.team.mentorId === userId || 
+      project.team.members.some(m => m.userId === userId && m.status === 'ACCEPTED');
+    
     if (!isMember) return res.status(403).json({ error: 'Access denied' });
     
     res.json(project);

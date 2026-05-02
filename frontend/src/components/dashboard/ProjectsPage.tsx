@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
-import { Github, Clock, Settings, Trash2 } from "lucide-react";
+import { Github, Clock, Settings, Trash2, FolderKanban } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -105,13 +105,19 @@ const ProjectsPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
+  const location = useLocation();
+  const queryParams = new URLSearchParams(location.search);
+  const studentId = queryParams.get('studentId');
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [isAcademicDialogOpen, setIsAcademicDialogOpen] = useState(false);
   const [isTempDialogOpen, setIsTempDialogOpen] = useState(false);
 
   const { data: projects = [], isLoading: loadingProjects } = useQuery({
-    queryKey: ['projects'],
-    queryFn: async () => await api.get('/dashboard/projects')
+    queryKey: ['projects', studentId],
+    queryFn: async () => {
+      const url = studentId ? `/dashboard/projects?userId=${studentId}` : '/dashboard/projects';
+      return await api.get(url);
+    }
   });
 
   const { data: myTeams = [] } = useQuery({
@@ -206,14 +212,19 @@ const ProjectsPage = () => {
 
   const renderProjectCard = (project: any) => {
     const isLead = currentUser?.id === project.team.leadId;
+    const isAdmin = currentUser?.role === 'ADMIN' || currentUser?.role === 'INSTITUTION';
+    let basePath = "/dashboard/projects";
+    if (location.pathname.startsWith('/admin')) basePath = "/admin/projects";
+    if (location.pathname.startsWith('/mentor')) basePath = "/mentor/projects";
+    
     return (
-      <Card key={project.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`/dashboard/projects/${project.id}`)}>
+      <Card key={project.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`${basePath}/${project.id}`)}>
         <CardHeader className="pb-2">
           <div className="flex justify-between items-start">
             <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
               {project.team.name}
             </Badge>
-            {isLead && (
+            {(isLead || isAdmin) && (
               <div className="flex gap-1">
                 <Dialog open={editingProjectId === project.id} onOpenChange={(open) => !open && setEditingProjectId(null)}>
                   <DialogTrigger asChild>
@@ -266,7 +277,7 @@ const ProjectsPage = () => {
                   </DialogContent>
                 </Dialog>
 
-                {project.type === 'TEMPORARY' && (
+                {(project.type === 'TEMPORARY' || isAdmin) && (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={(e) => e.stopPropagation()}>
@@ -327,6 +338,7 @@ const ProjectsPage = () => {
   };
 
   // The ProjectDataForm component is now used instead of this function
+  const isAdmin = currentUser?.role === 'ADMIN' || currentUser?.role === 'INSTITUTION';
 
   return (
     <div className="space-y-6">
@@ -337,73 +349,103 @@ const ProjectsPage = () => {
         </div>
       </div>
 
-      <Tabs defaultValue="academic" className="w-full">
-        <TabsList className="grid w-full sm:w-[400px] grid-cols-2">
-          <TabsTrigger value="academic">Academic Projects</TabsTrigger>
-          <TabsTrigger value="temporary">Hackathon / Temp Projects</TabsTrigger>
-        </TabsList>
-        
-        {/* Academic Projects */}
-        <TabsContent value="academic" className="mt-6 space-y-6">
+      {currentUser?.role === 'MENTOR' || isAdmin ? (
+        <div className="mt-6 space-y-6">
           <div className="flex justify-between items-center">
-            <h2 className="text-xl font-semibold">Your Academic Projects</h2>
-            
-            {currentUser?.role === 'MENTOR' ? (
-              <p className="text-sm text-muted-foreground bg-muted/20 px-3 py-1 rounded-md font-medium italic">Projects you are mentoring</p>
-            ) : isAcceptedAcademicMember ? (
-              <p className="text-sm text-amber-500 bg-amber-500/10 px-3 py-1 rounded-md font-medium">Your Team Lead must create the Academic Project.</p>
-            ) : allAcademicTeamsHaveProject ? (
-              <p className="text-sm text-green-500 bg-green-500/10 px-3 py-1 rounded-md font-medium">✓ Your academic team already has a project.</p>
-            ) : (
-              <Dialog open={isAcademicDialogOpen} onOpenChange={setIsAcademicDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button
-                    disabled={academicTeamsWithoutProject.length === 0}
-                    onClick={() => { resetAcademic(); setIsAcademicDialogOpen(true); }}
-                  >
-                    Create Academic Project
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 backdrop-blur-md border-primary/20 shadow-2xl">
-                  <DialogHeader className="p-6 pb-2">
-                    <DialogTitle className="text-2xl font-bold tracking-tight">Create Academic Project</DialogTitle>
-                    <DialogDescription className="text-muted-foreground/80">Link your academic project repository here.</DialogDescription>
-                  </DialogHeader>
-                  <div className="flex-1 overflow-y-auto px-8 py-4 border-y border-muted/30 min-h-0 bg-background/30">
-                    <form id="academic-project-form" onSubmit={handleAcademicSubmit(onSubmitAcademic)}>
-                      <ProjectDataForm control={academicControl} teams={academicTeamsWithoutProject} />
-                    </form>
-                  </div>
-                  <DialogFooter className="p-6 pt-4 bg-muted/20">
-                    <Button 
-                      type="submit" 
-                      form="academic-project-form"
-                      disabled={createProjectMutation.isPending}
-                      className="w-full sm:w-auto px-8 h-11 font-bold"
-                    >
-                      {createProjectMutation.isPending ? "Creating..." : "Submit Project"}
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            )}
+            <div className="space-y-1">
+              <h2 className="text-xl font-bold tracking-tight">
+                {isAdmin ? "Institutional Projects Overview" : "Assigned Academic Projects"}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {isAdmin ? "Global view of all department academic projects." : "Monitor progress and activity for teams you mentor."}
+              </p>
+            </div>
+            <Badge variant="outline" className="px-3 py-1 bg-primary/5 text-primary border-primary/20 font-bold uppercase tracking-widest text-[10px]">
+              {isAdmin ? "Admin Access" : "Mentor Access"}
+            </Badge>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {academicProjects.length > 0 ? academicProjects.map(renderProjectCard) : (
-              <p className="text-muted-foreground col-span-full py-8 text-center border-2 border-dashed rounded-lg">No academic projects found.</p>
+            {academicProjects.map(project => renderProjectCard(project))}
+            {academicProjects.length === 0 && (
+              <div className="col-span-full py-20 text-center bg-muted/10 rounded-2xl border-2 border-dashed border-muted/30">
+                <div className="bg-background shadow-inner p-4 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4 border border-muted/20">
+                  <FolderKanban className="text-muted-foreground" size={24} />
+                </div>
+                <h3 className="text-lg font-bold">No Projects Yet</h3>
+                <p className="text-muted-foreground max-w-xs mx-auto mt-2">
+                  {isAdmin ? "No academic projects have been created in this department yet." : "Once teams assign you as their mentor, their academic projects will appear here."}
+                </p>
+              </div>
             )}
           </div>
-        </TabsContent>
-
-        {/* Temporary Projects */}
-        <TabsContent value="temporary" className="mt-6 space-y-6">
-           <div className="flex justify-between items-center">
-            <h2 className="text-xl font-semibold">Your Hackathon Projects</h2>
+        </div>
+      ) : (
+        <Tabs defaultValue="academic" className="w-full">
+          <TabsList className="grid w-full sm:w-[400px] grid-cols-2">
+            <TabsTrigger value="academic">Academic Projects</TabsTrigger>
+            <TabsTrigger value="temporary">Hackathon / Temp Projects</TabsTrigger>
+          </TabsList>
+          
+          {/* Academic Projects */}
+          <TabsContent value="academic" className="mt-6 space-y-6">
+            <div className="flex justify-between items-center">
+              <h2 className="text-xl font-semibold">Your Academic Projects</h2>
+              
+              {isAcceptedAcademicMember ? (
+                <p className="text-sm text-amber-500 bg-amber-500/10 px-3 py-1 rounded-md font-medium">Your Team Lead must create the Academic Project.</p>
+              ) : allAcademicTeamsHaveProject ? (
+                <p className="text-sm text-green-500 bg-green-500/10 px-3 py-1 rounded-md font-medium">✓ Your academic team already has a project.</p>
+              ) : (
+                <Dialog open={isAcademicDialogOpen} onOpenChange={setIsAcademicDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button
+                      disabled={academicTeamsWithoutProject.length === 0}
+                      onClick={() => { resetAcademic(); setIsAcademicDialogOpen(true); }}
+                    >
+                      Create Academic Project
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 backdrop-blur-md border-primary/20 shadow-2xl">
+                    <DialogHeader className="p-6 pb-2">
+                      <DialogTitle className="text-2xl font-bold tracking-tight">Create Academic Project</DialogTitle>
+                      <DialogDescription className="text-muted-foreground/80">Link your academic project repository here.</DialogDescription>
+                    </DialogHeader>
+                    <div className="flex-1 overflow-y-auto px-8 py-4 border-y border-muted/30 min-h-0 bg-background/30">
+                      <form id="academic-project-form" onSubmit={handleAcademicSubmit(onSubmitAcademic)}>
+                        <ProjectDataForm control={academicControl} teams={academicTeamsWithoutProject} />
+                      </form>
+                    </div>
+                    <DialogFooter className="p-6 pt-4 bg-muted/20">
+                      <Button 
+                        type="submit" 
+                        form="academic-project-form"
+                        disabled={createProjectMutation.isPending}
+                        className="w-full sm:w-auto px-8 h-11 font-bold"
+                      >
+                        {createProjectMutation.isPending ? "Creating..." : "Submit Project"}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              )}
+            </div>
             
-            {currentUser?.role === 'MENTOR' ? (
-              <p className="text-sm text-muted-foreground bg-muted/20 px-3 py-1 rounded-md font-medium italic">Projects you are mentoring</p>
-            ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {academicProjects.map(project => renderProjectCard(project))}
+              {academicProjects.length === 0 && (
+                <div className="col-span-full py-12 text-center bg-muted/20 rounded-xl border-2 border-dashed border-muted/50">
+                  <p className="text-muted-foreground">No academic projects found.</p>
+                </div>
+              )}
+            </div>
+          </TabsContent>
+
+          {/* Temporary Projects */}
+          <TabsContent value="temporary" className="mt-6 space-y-6">
+             <div className="flex justify-between items-center">
+              <h2 className="text-xl font-semibold">Your Hackathon Projects</h2>
+              
               <Dialog open={isTempDialogOpen} onOpenChange={setIsTempDialogOpen}>
                 <DialogTrigger asChild>
                   <Button disabled={tempTeamsLed.length === 0} onClick={() => {resetTemp(); setIsTempDialogOpen(true);}}>
@@ -432,16 +474,20 @@ const ProjectsPage = () => {
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
-            )}
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {tempProjects.length > 0 ? tempProjects.map(renderProjectCard) : (
-              <p className="text-muted-foreground col-span-full py-8 text-center border-2 border-dashed rounded-lg">No hackathon projects found.</p>
-            )}
-          </div>
-        </TabsContent>
-      </Tabs>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {tempProjects.map(project => renderProjectCard(project))}
+              {tempProjects.length === 0 && (
+                <div className="col-span-full py-12 text-center bg-muted/20 rounded-xl border-2 border-dashed border-muted/50">
+                  <p className="text-muted-foreground">No hackathon projects found.</p>
+                </div>
+              )}
+            </div>
+          </TabsContent>
+        </Tabs>
+      )}
+
     </div>
   );
 };

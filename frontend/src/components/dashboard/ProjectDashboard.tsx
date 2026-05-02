@@ -487,6 +487,9 @@ const ProjectDashboard = () => {
 
   const isLead = user?.id === project.team.leadId;
   const isMentor = user?.id === project.team.mentorId;
+  const isAdmin = user?.role === 'ADMIN' || user?.role === 'INSTITUTION';
+  const isReadOnly = isMentor || isAdmin;
+  
   const isTempProject = project.type === 'TEMPORARY';
 
   return (
@@ -495,7 +498,12 @@ const ProjectDashboard = () => {
         <Button 
           variant="ghost" 
           className="w-fit flex items-center gap-1"
-          onClick={() => navigate("/dashboard/projects")}
+          onClick={() => {
+            let backPath = "/dashboard/projects";
+            if (location.pathname.startsWith('/admin')) backPath = "/admin/projects";
+            if (location.pathname.startsWith('/mentor')) backPath = "/mentor/projects";
+            navigate(backPath);
+          }}
         >
           <ArrowLeft size={16} />
           Back to Projects
@@ -516,7 +524,7 @@ const ProjectDashboard = () => {
             </p>
           </div>
 
-          {(isLead && !isMentor) && (
+          {(isLead && !isReadOnly) && (
             <Dialog>
               <DialogTrigger asChild>
                 <Button variant="outline" size="icon" className="h-10 w-10 shrink-0">
@@ -680,9 +688,9 @@ const ProjectDashboard = () => {
         <div className="w-full overflow-x-auto no-scrollbar mb-4">
           <TabsList className="inline-flex w-max min-w-full justify-start md:justify-center p-1">
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            {!isMentor && <TabsTrigger value="milestones">Milestones</TabsTrigger>}
+            {!isReadOnly && <TabsTrigger value="milestones">Milestones</TabsTrigger>}
             <TabsTrigger value="team">Team</TabsTrigger>
-            {!isMentor && <TabsTrigger value="tasks">Tasks (Kanban)</TabsTrigger>}
+            {!isReadOnly && <TabsTrigger value="tasks">Tasks (Kanban)</TabsTrigger>}
             <TabsTrigger value="github" className="flex items-center gap-1">
               <Github size={14} />
               <span>GitHub</span>
