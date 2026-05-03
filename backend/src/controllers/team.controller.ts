@@ -28,15 +28,34 @@ export const getMyTeams = async (req: any, res: Response) => {
 
 export const getAllTeams = async (req: any, res: Response) => {
   try {
-    const teams = await prisma.team.findMany({
-      include: {
-        lead: true,
-        mentor: true,
-        members: { include: { user: true } },
-        projects: true
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = parseInt(req.query.limit as string) || 12;
+    const skip = (page - 1) * limit;
+
+    const [teams, total] = await Promise.all([
+      prisma.team.findMany({
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          lead: true,
+          mentor: true,
+          members: { include: { user: true } },
+          projects: true
+        }
+      }),
+      prisma.team.count()
+    ]);
+
+    res.json({
+      teams,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
       }
     });
-    res.json(teams);
   } catch (error) {
     console.error('Teams Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });

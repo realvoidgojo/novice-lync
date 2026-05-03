@@ -2,8 +2,12 @@ import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { getRepoInsights, getRepoContributorStats, getRepoCommits } from '../services/github.service.js';
 
-const statsCache = new Map<string, { data: any, timestamp: number }>();
-const CACHE_TTL = 5 * 60 * 1000; // 5 minutes cache
+import { LRUCache } from 'lru-cache';
+
+const statsCache = new LRUCache<string, any>({
+  max: 100, // Maximum 100 users in cache
+  ttl: 5 * 60 * 1000, // 5 minutes TTL
+});
 
 export const clearDashboardCache = (userId?: string) => {
   if (userId) {
@@ -18,8 +22,8 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
     const userId = req.user.id;
 
     const cached = statsCache.get(userId);
-    if (cached && (Date.now() - cached.timestamp < CACHE_TTL)) {
-      res.json(cached.data);
+    if (cached) {
+      res.json(cached);
       return;
     }
 
@@ -69,11 +73,8 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
     // 3. Filter for Active count based on user's projects
     const activeProjectsCount = (userProjects as any[]).filter((p: any) => p.status !== 'Completed').length;
 
-    let pendingTasks = 0;
-    let githubCommits = 0;
-    const projectProgress = [];
-
-    for (const project of (userProjects as any[])) {
+    // 4. Parallelize GitHub API calls and Milestone Calculations
+    const projectDataResults = await Promise.allSettled((userProjects as any[]).map(async (project) => {
       // Calculate Project Progress from Milestones/SubMilestones
       const milestones = project.milestones || [];
       const totalSubTasks = milestones.reduce((sum: number, m: any) => sum + (m.subTasks?.length || 0), 0);
@@ -87,19 +88,9 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
         progressValue = Math.round((completedMilestones / milestones.length) * 100);
       }
       
-      // Calculate Pending SubMilestones as "Pending Tasks"
       const incompleteSubTasks = milestones.reduce((sum: number, m: any) => sum + (m.subTasks?.filter((s: any) => !s.isCompleted).length || 0), 0);
-      pendingTasks += incompleteSubTasks;
 
-      projectProgress.push({
-        name: project.name || project.title,
-        completed: progressValue,
-        remaining: 100 - progressValue,
-        total: 100,
-        percentage: progressValue
-      });
-
-      // Calculate GitHub Commits (aggregated from linked projects)
+      let projectCommits = 0;
       if (project.githubRepo) {
         try {
           const match = project.githubRepo.match(/github\.com\/([^/]+)\/([^/.]+)/);
@@ -108,23 +99,19 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
           if (match && installationId) {
             const [, owner, repo] = match;
             if (owner && repo) {
-              // Prioritize Contributor Stats to match GitHub's "Contribution" graph (excludes merges)
               const stats = await getRepoContributorStats(installationId, owner, repo);
               
               if (stats.status === 200 && Array.isArray(stats.data)) {
                 const userStats = stats.data.find((c: any) => 
                   c.author.login.toLowerCase() === user.githubUsername?.toLowerCase()
                 );
-                githubCommits += (userStats?.total || 0);
+                projectCommits = (userStats?.total || 0);
               } else {
-                // If stats are still compiling, we fetch the commit list but 
-                // we'll try to get the most accurate count possible.
-                // For now, we use the total count but note that it might include merges.
                 const userCommits = await getRepoCommits(installationId, owner, repo, { 
                   author: user.githubUsername || undefined
                 }, 1);
                 if (userCommits) {
-                  githubCommits += userCommits.total;
+                  projectCommits = userCommits.total;
                 }
               }
             }
@@ -133,7 +120,32 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
           if (err.status !== 404) console.error(`Failed to fetch commits for project ${project.id}:`, err.message);
         }
       }
-    }
+
+      return {
+        progress: {
+          name: project.name || project.title,
+          completed: progressValue,
+          remaining: 100 - progressValue,
+          total: 100,
+          percentage: progressValue
+        },
+        pendingTasks: incompleteSubTasks,
+        commits: projectCommits
+      };
+    }));
+
+    // Aggregate results
+    let pendingTasks = 0;
+    let githubCommits = 0;
+    const projectProgress: any[] = [];
+
+    projectDataResults.forEach(result => {
+      if (result.status === 'fulfilled') {
+        pendingTasks += result.value.pendingTasks;
+        githubCommits += result.value.commits;
+        projectProgress.push(result.value.progress);
+      }
+    });
 
     const responseData = {
       connectedStudents,
@@ -143,8 +155,8 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
       projectProgress
     };
 
-    // Store in Cache
-    statsCache.set(userId, { data: responseData, timestamp: Date.now() });
+    // Store in LRU Cache
+    statsCache.set(userId, responseData);
 
     res.json(responseData);
   } catch (error) {

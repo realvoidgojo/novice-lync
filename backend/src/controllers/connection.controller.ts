@@ -4,37 +4,40 @@ import { io, userSocketMap } from '../index.js';
 export const getRecommendedConnections = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = parseInt(req.query.limit as string) || 10;
+    const skip = (page - 1) * limit;
     
-    // Fetch all students and their team history
-    const allStudents = await prisma.user.findMany({
-      where: { role: "STUDENT" },
-      include: { 
-        teams: true,
-        sentRequests: true,
-        receivedRequests: true
-      }
+    // Fetch current user details for comparison
+    const currentUser = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { teams: true }
     });
 
-    if (allStudents.length <= 1) {
-      res.json([]);
-      return;
-    }
-
-    const currentUser = allStudents.find(u => u.id === userId);
     if (!currentUser) {
       res.json([]);
       return;
     }
 
-    // Exclude users who already have a connection or pending request
-    const existingConnections = allStudents.filter(u => {
-      const hasSent = u.receivedRequests.some(r => r.senderId === userId);
-      const hasReceived = u.sentRequests.some(r => r.receiverId === userId);
-      return hasSent || hasReceived;
-    }).map(u => u.id);
+    // Fetch potential students directly with filtering at DB level
+    const potentialUsers = await prisma.user.findMany({
+      where: { 
+        role: "STUDENT",
+        id: { not: userId },
+        // Exclude those with existing requests (either direction)
+        sentRequests: { none: { receiverId: userId } },
+        receivedRequests: { none: { senderId: userId } }
+      },
+      include: { 
+        teams: true
+      },
+      take: 100 // Fetch a bounded pool for scoring
+    });
 
-    // Filter out existing connections and the current user
-    const potentialUsers = allStudents.filter(u => u.id !== userId && !existingConnections.includes(u.id));
+    if (potentialUsers.length === 0) {
+      res.json([]);
+      return;
+    }
 
     // Calculate Compatibility Score
     const scoredUsers = potentialUsers.map(user => {
@@ -58,9 +61,6 @@ export const getRecommendedConnections = async (req: any, res: Response) => {
         score += sharedTeams.length * 4;
       }
 
-      // Random Factor (+0 to 2 points)
-      score += Math.random() * 2;
-
       return {
         id: user.id,
         name: user.fullName || "Unknown",
@@ -77,10 +77,10 @@ export const getRecommendedConnections = async (req: any, res: Response) => {
     // Sort descending by score
     scoredUsers.sort((a, b) => b.score - a.score);
     
-    // Slice top 10
-    const topRecommendations = scoredUsers.slice(0, 10);
+    // Pagination from the scored pool
+    const paginatedRecommendations = scoredUsers.slice(skip, skip + limit);
 
-    res.json(topRecommendations);
+    res.json(paginatedRecommendations);
 
   } catch (error) {
     console.error('Connection Error:', error);

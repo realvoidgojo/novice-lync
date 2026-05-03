@@ -425,11 +425,12 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
     const owner = match[1]!;
     const repo = match[2]!;
 
-    // Process last 4 weeks
-    const logs = [];
+    // Process last 4 weeks in parallel
     console.log(`Fetching logs for team ${teamId}, current date: ${new Date().toISOString()}`);
 
-    for (let i = 0; i < 4; i++) {
+    // Process last 4 weeks in parallel
+    const weekOffsets = [0, 1, 2, 3];
+    const logPromises = weekOffsets.map(async (i) => {
       const weekDate = subWeeks(new Date(), i);
       const tempStart = startOfWeek(weekDate, { weekStartsOn: 1 });
       const weekStart = new Date(Date.UTC(tempStart.getFullYear(), tempStart.getMonth(), tempStart.getDate()));
@@ -464,13 +465,13 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
               commitsByMember[author] = (commitsByMember[author] || 0) + 1;
             });
 
-            log = await prisma.weeklyLog.upsert({
+            return await prisma.weeklyLog.upsert({
               where: { teamId_weekStart: { teamId, weekStart } },
               update: { summary, commits: commitsByMember as any },
               create: { teamId, weekStart, summary, commits: commitsByMember as any }
             });
           } else {
-            log = {
+            return {
               id: `empty-${i}-${teamId}`,
               weekStart,
               summary: "No activity recorded this week.",
@@ -479,7 +480,7 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
             } as any;
           }
         } catch (githubError: any) {
-          log = {
+          return {
             id: `error-${i}-${teamId}`,
             weekStart,
             summary: "Failed to fetch activity from GitHub.",
@@ -488,8 +489,11 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
           } as any;
         }
       }
-      logs.push(log);
-    }
+      return log;
+    });
+
+    const results = await Promise.allSettled(logPromises);
+    const logs = results.map(r => r.status === 'fulfilled' ? r.value : null).filter(Boolean);
 
     res.json({
       githubConnected: true,
