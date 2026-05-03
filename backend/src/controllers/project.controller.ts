@@ -376,7 +376,7 @@ export const updateProject = async (req: any, res: Response) => {
     res.json(updated);
   } catch (error: any) {
     console.error('Update Project Error (Detailed):', {
-      message: error.message,
+      error: error.message,
       code: error.code,
       meta: error.meta,
       stack: error.stack

@@ -187,7 +187,7 @@ export const declineConnection = async (req: any, res: Response) => {
       where: { id: requestId },
       data: { status: "REJECTED" }
     });
-    res.json({ message: "Request declined" });
+    res.json({ error: "Request declined" });
   } catch (error) {
     console.error('Decline Connection Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });

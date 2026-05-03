@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma.js';
 import { getRepoInsights, getRepoCommits, getRepoContributorStats } from '../services/github.service.js';
 import { generateWeeklySummary } from '../services/ai.service.js';
 import { startOfWeek, endOfWeek, subWeeks, format, subMonths, startOfMonth } from 'date-fns';
+import { calculateProjectProgress } from '../utils/progress.js';
 
 export const getMentees = async (req: any, res: Response): Promise<void> => {
   try {
@@ -36,24 +37,11 @@ export const getMentees = async (req: any, res: Response): Promise<void> => {
       }
     });
 
-    // Recalculate progress for each project to ensure it's accurate
     const teamsWithAccurateProgress = teams.map(team => {
       if (!team.projects) return team;
 
       const project = team.projects;
-      const milestones = project.milestones || [];
-      const totalSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.length || 0), 0);
-      const completedSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.filter(s => s.isCompleted).length || 0), 0);
-
-      let progress = 0;
-      if (totalSubTasks > 0) {
-        progress = Math.round((completedSubTasks / totalSubTasks) * 100);
-      } else if (milestones.length > 0) {
-        const completedMilestones = milestones.filter(m => m.isCompleted).length;
-        progress = Math.round((completedMilestones / milestones.length) * 100);
-      } else {
-        progress = project.progress; // Fallback to DB value if no milestones
-      }
+      const progress = calculateProjectProgress(project.milestones);
 
       let status = project.status;
       if (progress === 100) {
@@ -129,24 +117,9 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
 
     const totalTeams = teams.length;
 
-    // Calculate accurate progress for analytics
     const teamsWithProgress = teams.map(t => {
       if (!t.projects) return { ...t, calculatedProgress: 0 };
-      
-      const milestones = t.projects.milestones || [];
-      const totalSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.length || 0), 0);
-      const completedSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.filter(s => s.isCompleted).length || 0), 0);
-
-      let progress = 0;
-      if (totalSubTasks > 0) {
-        progress = Math.round((completedSubTasks / totalSubTasks) * 100);
-      } else if (milestones.length > 0) {
-        const completedMilestones = milestones.filter(m => m.isCompleted).length;
-        progress = Math.round((completedMilestones / milestones.length) * 100);
-      } else {
-        progress = t.projects.progress;
-      }
-      
+      const progress = calculateProjectProgress(t.projects.milestones);
       return { ...t, calculatedProgress: progress };
     });
 
@@ -170,20 +143,17 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
       }
     });
 
-    // 1. Calculate Student Satisfaction (Average rating from MentorReviews)
     const allRatings = teams.flatMap(t => t.mentorReviews.map(r => r.rating).filter(r => r !== null) as number[]);
     const studentSatisfaction = allRatings.length > 0 
       ? Number((allRatings.reduce((acc, curr) => acc + curr, 0) / allRatings.length).toFixed(1))
-      : 5.0; // Default if no reviews
+      : 5.0;
 
-    // 2. Calculate Retention Rate (% of members in ACCEPTED status)
     const allMembers = teams.flatMap(t => t.members);
     const acceptedMembers = allMembers.filter(m => m.status === 'ACCEPTED').length;
     const retentionRate = allMembers.length > 0 
       ? Math.round((acceptedMembers / allMembers.length) * 100) 
       : 100;
 
-    // 3. Team Performance (Current progress per team)
     const teamPerformance = teamsWithProgress.map(t => ({
       name: t.name,
       score: t.calculatedProgress
@@ -191,7 +161,6 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
 
     const averageProgress = teamsWithProgress.reduce((acc, t) => acc + t.calculatedProgress, 0) / (totalTeams || 1);
 
-    // 4. Monthly Progress (Real historical data from ProgressSnapshots)
     const now = new Date();
     const sixMonthsAgo = subMonths(now, 6);
     
@@ -214,7 +183,6 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
       const monthEnd = new Date(d.getFullYear(), d.getMonth() + 1, 0);
       const monthName = months[d.getMonth()];
       
-      // Get snapshots for this month
       const monthSnapshots = snapshots.filter((s: any) => 
         s.recordedAt >= monthStart && s.recordedAt <= monthEnd
       );
@@ -223,10 +191,8 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
       if (monthSnapshots.length > 0) {
         avgProg = Math.round(monthSnapshots.reduce((acc: number, s: any) => acc + s.progress, 0) / monthSnapshots.length);
       } else if (i === 0) {
-        // If current month has no snapshots, use current average progress
         avgProg = Math.round(averageProgress);
       } else {
-        // Fallback for previous months if no snapshots exist (show trend based on current)
         avgProg = Math.max(0, Math.round(averageProgress - (i * 10)));
       }
 
@@ -266,7 +232,6 @@ export const getMentorRecommendations = async (req: any, res: Response): Promise
       return;
     }
 
-    // Recommendation logic: find students whose interested domain matches mentor's expertise
     const students = await prisma.user.findMany({
       where: {
         role: 'STUDENT',
@@ -330,9 +295,7 @@ export const getTeamProjectOverview = async (req: any, res: Response): Promise<v
     
     const installationId = team.lead.githubInstallationId;
 
-    // Graceful degradation if GitHub is not connected or URL is invalid
     if (!installationId || !match) {
-      // Return existing logs or empty logs if no GitHub
       res.json({
         githubConnected: false,
         insights: null,
@@ -361,7 +324,6 @@ export const getTeamProjectOverview = async (req: any, res: Response): Promise<v
       getRepoContributorStats(installationId, owner, repo)
     ]);
 
-    // Calculate contribution %
     const statsData = Array.isArray(contributorStats.data) ? contributorStats.data as any[] : [];
     const totalCommits = statsData.reduce((acc, curr) => acc + (curr.total || 0), 0);
     
@@ -414,7 +376,6 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
     const installationId = team.lead.githubInstallationId;
 
     if (!installationId || !match) {
-      // Return existing logs or empty logs if no GitHub
       res.json({
         githubConnected: false,
         logs: team.weeklyLogs
@@ -425,10 +386,8 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
     const owner = match[1]!;
     const repo = match[2]!;
 
-    // Process last 4 weeks in parallel
     console.log(`Fetching logs for team ${teamId}, current date: ${new Date().toISOString()}`);
 
-    // Process last 4 weeks in parallel
     const weekOffsets = [0, 1, 2, 3];
     const logPromises = weekOffsets.map(async (i) => {
       const weekDate = subWeeks(new Date(), i);

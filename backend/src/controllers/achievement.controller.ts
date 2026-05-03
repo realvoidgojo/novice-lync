@@ -5,30 +5,19 @@ import { isUrlSafe } from '../utils/urlValidator.js';
 export const getAchievements = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
-    console.log(`[Backend DEBUG] Fetching achievements for userId: "${userId}"`);
-
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, fullName: true, githubUsername: true, email: true }
     });
 
     if (!user) {
-      console.error(`[Backend DEBUG] CRITICAL: User with id "${userId}" NOT FOUND in database!`);
       return res.status(404).json({ error: 'User not found' });
     }
-
-    console.log(`[Backend DEBUG] User found: Name="${user.fullName}", Email="${user.email}", GitHub="${user.githubUsername}"`);
 
     const [certifications, achievements] = await Promise.all([
       prisma.certification.findMany({ where: { userId: user.id }, orderBy: { date: 'desc' } }),
       prisma.achievement.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' } })
     ]);
-
-    console.log(`[Backend DEBUG] Query complete. Found ${certifications.length} certifications and ${achievements.length} achievements for userId "${user.id}"`);
-
-    if (certifications.length > 0 && certifications[0]) {
-      console.log(`[Backend DEBUG] Sample Cert Name: "${certifications[0].name}", Status: "${certifications[0].status}"`);
-    }
 
     const response = {
       name: user.fullName || "User",
@@ -56,7 +45,7 @@ export const getAchievements = async (req: any, res: Response) => {
 
     res.json(response);
   } catch (error) {
-    console.error('[Backend DEBUG] Get Achievement Error:', error);
+    console.error('Get Achievement Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
@@ -66,7 +55,6 @@ export const createCertification = async (req: any, res: Response) => {
     const userId = req.user.id;
     const { name, issuer, date, credentialId, domain, verificationUrl } = req.body;
 
-    // Safety check for verification URL
     if (verificationUrl) {
       const isSafe = await isUrlSafe(verificationUrl);
       if (!isSafe) {
@@ -74,40 +62,9 @@ export const createCertification = async (req: any, res: Response) => {
       }
     }
 
-    // Automated Verification Logic (Trust-but-Verify)
-    let status: 'PENDING' | 'APPROVED' = 'PENDING';
-    let points = 0;
-
-    if (verificationUrl) {
-      const url = verificationUrl.toLowerCase();
-
-      // 1. Udemy Validation
-      if (issuer === 'Udemy' && (url.includes('udemy.com/certificate/') || url.includes('ude.my/'))) {
-        status = 'APPROVED';
-        points = 50; // Standard points for verified course
-      }
-
-      // 2. NPTEL Validation
-      else if (issuer === 'NPTEL' && (url.includes('nptel.ac.in') || url.includes('swayam.gov.in'))) {
-        status = 'APPROVED';
-        points = 100; // Higher points for NPTEL/Swayam
-      }
-
-      // 3. Credly / Acclaim Validation
-      else if (issuer === 'Credly' && (url.includes('credly.com/badges/') || url.includes('youracclaim.com'))) {
-        status = 'APPROVED';
-        points = 75;
-      }
-
-      // 4. Tech Giants (Google/Microsoft)
-      else if ((issuer === 'Google' || issuer === 'Microsoft') && verificationUrl) {
-        // Basic check for these as well if they provide standard links
-        if (url.includes('google.com') || url.includes('microsoft.com') || url.includes('certiport.com')) {
-          status = 'APPROVED';
-          points = 100;
-        }
-      }
-    }
+    // Auto-approve everything, no points
+    const status = 'APPROVED';
+    const points = 0; 
 
     const certification = await prisma.certification.create({
       data: {
@@ -123,14 +80,6 @@ export const createCertification = async (req: any, res: Response) => {
       } as any
     });
 
-    // If auto-approved, update user points
-    if (status === 'APPROVED' && points > 0) {
-      await prisma.user.update({
-        where: { id: userId },
-        data: { points: { increment: points } }
-      });
-    }
-
     res.status(201).json(certification);
   } catch (error) {
     console.error('Create Certification Error:', error);
@@ -143,6 +92,8 @@ export const createAchievement = async (req: any, res: Response) => {
     const userId = req.user.id;
     const { eventName, organizationName, tags } = req.body;
 
+    const points = 0; 
+
     const achievement = await prisma.achievement.create({
       data: {
         eventName,
@@ -150,7 +101,7 @@ export const createAchievement = async (req: any, res: Response) => {
         tags,
         userId,
         status: 'APPROVED',
-        points: 0 // User requested zero validation, so points can be handled manually or kept at 0
+        points
       }
     });
 
@@ -160,6 +111,7 @@ export const createAchievement = async (req: any, res: Response) => {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
+
 export const deleteCertification = async (req: any, res: Response) => {
   try {
     const { id } = req.params;
@@ -173,7 +125,7 @@ export const deleteCertification = async (req: any, res: Response) => {
       where: { id }
     });
 
-    res.status(200).json({ message: 'Certification deleted successfully' });
+    res.status(200).json({ error: 'Certification deleted successfully' });
   } catch (error) {
     console.error('Delete Certification Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
@@ -193,7 +145,7 @@ export const deleteAchievement = async (req: any, res: Response) => {
       where: { id }
     });
 
-    res.status(200).json({ message: 'Achievement deleted successfully' });
+    res.status(200).json({ error: 'Achievement deleted successfully' });
   } catch (error) {
     console.error('Delete Achievement Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });

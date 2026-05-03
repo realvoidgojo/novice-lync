@@ -63,7 +63,7 @@ export const changePassword = async (req: any, res: Response): Promise<void> => 
       data: { password: hashedPassword }
     });
 
-    res.json({ success: true, message: 'Password updated successfully' });
+    res.json({ success: true, error: 'Password updated successfully' });
   } catch (error) {
     console.error('Change Password Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
@@ -151,7 +151,7 @@ export const verifyAndUpdateGithub = async (req: any, res: Response): Promise<vo
       success: true,
       githubUsername,
       avatar: avatarUrl,
-      message: `GitHub account @${githubUsername} verified and linked successfully.`
+      error: `GitHub account @${githubUsername} verified and linked successfully.`
     });
 
   } catch (error) {

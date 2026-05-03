@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { io } from '../index.js';
 import { clearDashboardCache } from './dashboard.controller.js';
+import { calculateProjectProgress } from '../utils/progress.js';
 
 const emitProjectUpdate = async (projectId: string) => {
   // 1. Calculate new progress
@@ -10,16 +11,7 @@ const emitProjectUpdate = async (projectId: string) => {
     include: { subTasks: true }
   });
 
-  const totalSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.length || 0), 0);
-  const completedSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.filter(s => s.isCompleted).length || 0), 0);
-
-  let progress = 0;
-  if (totalSubTasks > 0) {
-    progress = Math.round((completedSubTasks / totalSubTasks) * 100);
-  } else if (milestones.length > 0) {
-    const completedMilestones = milestones.filter(m => m.isCompleted).length;
-    progress = Math.round((completedMilestones / milestones.length) * 100);
-  }
+  const progress = calculateProjectProgress(milestones);
 
   // 2. Determine status
   let status = "Not Started";

@@ -1,8 +1,8 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { getRepoInsights, getRepoContributorStats, getRepoCommits } from '../services/github.service.js';
-
 import { LRUCache } from 'lru-cache';
+import { calculateProjectProgress } from '../utils/progress.js';
 
 const statsCache = new LRUCache<string, any>({
   max: 100, // Maximum 100 users in cache
@@ -75,20 +75,8 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
 
     // 4. Parallelize GitHub API calls and Milestone Calculations
     const projectDataResults = await Promise.allSettled((userProjects as any[]).map(async (project) => {
-      // Calculate Project Progress from Milestones/SubMilestones
-      const milestones = project.milestones || [];
-      const totalSubTasks = milestones.reduce((sum: number, m: any) => sum + (m.subTasks?.length || 0), 0);
-      const completedSubTasks = milestones.reduce((sum: number, m: any) => sum + (m.subTasks?.filter((s: any) => s.isCompleted).length || 0), 0);
-
-      let progressValue = 0;
-      if (totalSubTasks > 0) {
-        progressValue = Math.round((completedSubTasks / totalSubTasks) * 100);
-      } else if (milestones.length > 0) {
-        const completedMilestones = milestones.filter((m: any) => m.isCompleted).length;
-        progressValue = Math.round((completedMilestones / milestones.length) * 100);
-      }
-      
-      const incompleteSubTasks = milestones.reduce((sum: number, m: any) => sum + (m.subTasks?.filter((s: any) => !s.isCompleted).length || 0), 0);
+      const progressValue = calculateProjectProgress(project.milestones);
+      const incompleteSubTasks = (project.milestones || []).reduce((sum: number, m: any) => sum + (m.subTasks?.filter((s: any) => !s.isCompleted).length || 0), 0);
 
       let projectCommits = 0;
       if (project.githubRepo) {
@@ -173,11 +161,6 @@ export const getActivity = async (req: any, res: Response): Promise<void> => {
     const sixtyDaysAgo = new Date();
     sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
 
-    // We'll count completed milestones/submilestones as "activity" for now
-    // plus any GitHub activity we can find in the project logs if they existed.
-    // However, since we don't have a centralized 'Activity' table yet, 
-    // we'll aggregate from project updates.
-    
     const milestones = await prisma.milestone.findMany({
       where: {
         project: {

@@ -3,6 +3,7 @@ import { Role, CertStatus, CommunityStatus, TeamType, ProjectType } from '@prism
 import { prisma } from '../lib/prisma.js';
 import { isUrlSafe } from '../utils/urlValidator.js';
 import bcrypt from 'bcryptjs';
+import { calculateProjectProgress } from '../utils/progress.js';
 
 // POST /api/admin/users/:userId/role
 export const changeUserRole = async (req: Request, res: Response) => {
@@ -11,7 +12,7 @@ export const changeUserRole = async (req: Request, res: Response) => {
     const { role } = req.body;
 
     if (!Object.values(Role).includes(role)) {
-      return res.status(400).json({ message: 'Invalid role' });
+      return res.status(400).json({ error: 'Invalid role' });
     }
 
     const updatedUser = await prisma.user.update({
@@ -22,40 +23,11 @@ export const changeUserRole = async (req: Request, res: Response) => {
     res.json(updatedUser);
   } catch (error: any) {
     console.error('Error changing user role:', error);
-    res.status(500).json({ message: 'Failed to change user role', error: error.message });
+    res.status(500).json({ error: 'Failed to change user role' });
   }
 };
 
-// PATCH /api/admin/certifications/:certId/approve
-// Approve = keep permanently (APPROVED). Reject = delete the record entirely.
-export const approveCertification = async (req: Request, res: Response) => {
-  try {
-    const { certId } = req.params;
-    const { status } = req.body; // 'APPROVED' or 'REJECTED'
 
-    if (!status || !['APPROVED', 'REJECTED'].includes(status)) {
-      return res.status(400).json({ message: 'Invalid status. Must be APPROVED or REJECTED' });
-    }
-
-    if (status === 'REJECTED') {
-      const certification = await prisma.certification.update({
-        where: { id: certId as string },
-        data: { status: 'REJECTED' },
-      });
-      return res.json({ message: 'Certification rejected', certification });
-    }
-
-    const certification = await prisma.certification.update({
-      where: { id: certId as string },
-      data: { status: 'APPROVED' },
-    });
-
-    res.json(certification);
-  } catch (error: any) {
-    console.error('Error approving certification:', error);
-    res.status(500).json({ message: 'Failed to update certification status', error: error.message });
-  }
-};
 
 // PATCH /api/admin/communities/:communityId/approve
 // Approve = keep (APPROVED). Reject = delete record.
@@ -65,7 +37,7 @@ export const approveCommunity = async (req: Request, res: Response) => {
     const { status } = req.body;
 
     if (!status || !Object.values(CommunityStatus).includes(status)) {
-      return res.status(400).json({ message: 'Invalid status. Must be APPROVED or REJECTED' });
+      return res.status(400).json({ error: 'Invalid status. Must be APPROVED or REJECTED' });
     }
 
     const community = await prisma.community.update({
@@ -76,7 +48,7 @@ export const approveCommunity = async (req: Request, res: Response) => {
     res.json(community);
   } catch (error: any) {
     console.error('Error approving community:', error);
-    res.status(500).json({ message: 'Failed to update community status', error: error.message });
+    res.status(500).json({ error: `Failed to update community status: ${error.message}` });
   }
 };
 
@@ -90,40 +62,11 @@ export const getAchievements = async (req: Request, res: Response) => {
     res.json(achievements);
   } catch (error: any) {
     console.error('Error fetching achievements:', error);
-    res.status(500).json({ message: 'Failed to fetch achievements', error: error.message });
+    res.status(500).json({ error: `Failed to fetch achievements: ${error.message}` });
   }
 };
 
-// PATCH /api/admin/achievements/:achievementId/approve
-// Approve = APPROVED permanently. Reject = delete record.
-export const approveAchievement = async (req: Request, res: Response) => {
-  try {
-    const { achievementId } = req.params;
-    const { status } = req.body;
 
-    if (!status || !['APPROVED', 'REJECTED'].includes(status)) {
-      return res.status(400).json({ message: 'Invalid status. Must be APPROVED or REJECTED' });
-    }
-
-    if (status === 'REJECTED') {
-      const achievement = await prisma.achievement.update({
-        where: { id: achievementId as string },
-        data: { status: 'REJECTED' },
-      });
-      return res.json({ message: 'Achievement rejected', achievement });
-    }
-
-    const achievement = await prisma.achievement.update({
-      where: { id: achievementId as string },
-      data: { status: 'APPROVED' },
-    });
-
-    res.json(achievement);
-  } catch (error: any) {
-    console.error('Error approving achievement:', error);
-    res.status(500).json({ message: 'Failed to update achievement status', error: error.message });
-  }
-};
 
 // POST /api/admin/users/bulk-import
 export const bulkImportUsers = async (req: Request, res: Response) => {
@@ -131,7 +74,7 @@ export const bulkImportUsers = async (req: Request, res: Response) => {
     const { users } = req.body;
 
     if (!Array.isArray(users) || users.length === 0) {
-      return res.status(400).json({ message: 'Invalid payload: expected non-empty array of users' });
+      return res.status(400).json({ error: 'Invalid payload: expected non-empty array of users' });
     }
 
     // Hash passwords before importing
@@ -149,10 +92,10 @@ export const bulkImportUsers = async (req: Request, res: Response) => {
       skipDuplicates: true,
     });
 
-    res.json({ message: 'Bulk import successful', count: result.count });
+    res.json({ error: 'Bulk import successful', count: result.count });
   } catch (error: any) {
     console.error('Error in bulk import:', error);
-    res.status(500).json({ message: 'Failed to bulk import users', error: error.message });
+    res.status(500).json({ error: `Failed to bulk import users: ${error.message}` });
   }
 };
 
@@ -347,7 +290,7 @@ export const getDashboardAnalytics = async (req: any, res: Response) => {
     });
   } catch (error: any) {
     console.error('Error fetching dashboard analytics:', error);
-    res.status(500).json({ message: 'Failed to fetch dashboard analytics', error: error.message });
+    res.status(500).json({ error: `Failed to fetch dashboard analytics: ${error.message}` });
   }
 };
 
@@ -381,7 +324,7 @@ export const getUserStatistics = async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     console.error('Error fetching user statistics:', error);
-    res.status(500).json({ message: 'Failed to fetch user statistics', error: error.message });
+    res.status(500).json({ error: `Failed to fetch user statistics: ${error.message}` });
   }
 };
 
@@ -391,7 +334,7 @@ export const manageDomains = async (req: Request, res: Response) => {
     const { name, description, category } = req.body;
 
     if (!name) {
-      return res.status(400).json({ message: 'Domain name is required' });
+      return res.status(400).json({ error: 'Domain name is required' });
     }
 
     const newDomain = await prisma.domain.create({
@@ -405,7 +348,7 @@ export const manageDomains = async (req: Request, res: Response) => {
     res.json(newDomain);
   } catch (error: any) {
     console.error('Error managing domains:', error);
-    res.status(500).json({ message: 'Failed to create domain', error: error.message });
+    res.status(500).json({ error: `Failed to create domain: ${error.message}` });
   }
 };
 
@@ -416,7 +359,7 @@ export const getDomains = async (req: Request, res: Response) => {
       res.json(domains);
     } catch (error: any) {
       console.error('Error fetching domains:', error);
-      res.status(500).json({ message: 'Failed to fetch domains', error: error.message });
+      res.status(500).json({ error: `Failed to fetch domains: ${error.message}` });
     }
 };
 
@@ -430,7 +373,7 @@ export const getCertifications = async (req: Request, res: Response) => {
     res.json(certifications);
   } catch (error: any) {
     console.error('Error fetching certifications:', error);
-    res.status(500).json({ message: 'Failed to fetch certifications', error: error.message });
+    res.status(500).json({ error: `Failed to fetch certifications: ${error.message}` });
   }
 };
 
@@ -444,7 +387,7 @@ export const getCommunities = async (req: Request, res: Response) => {
     res.json(communities);
   } catch (error: any) {
     console.error('Error fetching communities:', error);
-    res.status(500).json({ message: 'Failed to fetch communities', error: error.message });
+    res.status(500).json({ error: `Failed to fetch communities: ${error.message}` });
   }
 };
 
@@ -462,7 +405,7 @@ export const verifyUser = async (req: Request, res: Response) => {
       res.json(updatedUser);
     } catch (error: any) {
       console.error('Error verifying user:', error);
-      res.status(500).json({ message: 'Failed to verify user', error: error.message });
+      res.status(500).json({ error: `Failed to verify user: ${error.message}` });
     }
 };
 
@@ -472,7 +415,7 @@ export const getDepartmentDashboard = async (req: any, res: Response) => {
     const adminUser = await prisma.user.findUnique({ where: { id: req.user.id } });
     
     if (!adminUser) {
-      return res.status(404).json({ message: 'Admin not found' });
+      return res.status(404).json({ error: 'Admin not found' });
     }
 
     const whereClause: any = { role: 'STUDENT' };
@@ -507,24 +450,16 @@ export const getDepartmentDashboard = async (req: any, res: Response) => {
       totalAchievements += s._count.achievements;
     });
 
-    const pendingApprovals = await prisma.certification.count({
-      where: {
-        status: 'PENDING',
-        user: whereClause
-      }
-    });
-
     res.json({
       totalStudents,
       totalCertifications,
       totalAchievements,
-      pendingApprovals,
       students
     });
 
   } catch (error: any) {
     console.error('Error fetching department dashboard:', error);
-    res.status(500).json({ message: 'Failed to fetch dashboard data', error: error.message });
+    res.status(500).json({ error: `Failed to fetch dashboard data: ${error.message}` });
   }
 };
 
@@ -534,14 +469,14 @@ export const createCommunity = async (req: any, res: Response) => {
     const { name, description, domain, type, websiteUrl, location, socialLinks } = req.body;
     
     if (!name || !description || !domain || !type) {
-      return res.status(400).json({ message: "Missing required fields" });
+      return res.status(400).json({ error: "Missing required fields" });
     }
 
     // Safety check for website
     if (websiteUrl) {
       const isSafe = await isUrlSafe(websiteUrl);
       if (!isSafe) {
-        return res.status(400).json({ message: "Malicious website URL detected." });
+        return res.status(400).json({ error: "Malicious website URL detected." });
       }
     }
 
@@ -552,7 +487,7 @@ export const createCommunity = async (req: any, res: Response) => {
         if (typeof link === 'string' && link.startsWith('http')) {
           const isSafe = await isUrlSafe(link);
           if (!isSafe) {
-            return res.status(400).json({ message: `Malicious social link detected: ${link}` });
+            return res.status(400).json({ error: `Malicious social link detected: ${link}` });
           }
         }
       }
@@ -575,7 +510,7 @@ export const createCommunity = async (req: any, res: Response) => {
     res.status(201).json(newCommunity);
   } catch (error: any) {
     console.error('Error creating community:', error);
-    res.status(500).json({ message: 'Failed to create community', error: error.message });
+    res.status(500).json({ error: `Failed to create community: ${error.message}` });
   }
 };
 
@@ -588,7 +523,7 @@ export const updateCommunity = async (req: any, res: Response) => {
     if (websiteUrl) {
       const isSafe = await isUrlSafe(websiteUrl);
       if (!isSafe) {
-        return res.status(400).json({ message: "Malicious website URL detected." });
+        return res.status(400).json({ error: "Malicious website URL detected." });
       }
     }
 
@@ -599,7 +534,7 @@ export const updateCommunity = async (req: any, res: Response) => {
         if (typeof link === 'string' && link.startsWith('http')) {
           const isSafe = await isUrlSafe(link);
           if (!isSafe) {
-            return res.status(400).json({ message: `Malicious social link detected: ${link}` });
+            return res.status(400).json({ error: `Malicious social link detected: ${link}` });
           }
         }
       }
@@ -622,7 +557,7 @@ export const updateCommunity = async (req: any, res: Response) => {
     res.json(updatedCommunity);
   } catch (error: any) {
     console.error('Error updating community:', error);
-    res.status(500).json({ message: 'Failed to update community', error: error.message });
+    res.status(500).json({ error: `Failed to update community: ${error.message}` });
   }
 };
 
@@ -640,10 +575,10 @@ export const deleteCommunity = async (req: any, res: Response) => {
       where: { id }
     });
 
-    res.json({ message: 'Community deleted successfully' });
+    res.json({ error: 'Community deleted successfully' });
   } catch (error: any) {
     console.error('Error deleting community:', error);
-    res.status(500).json({ message: 'Failed to delete community', error: error.message });
+    res.status(500).json({ error: `Failed to delete community: ${error.message}` });
   }
 };
 
@@ -669,7 +604,7 @@ export const getCommunityMembers = async (req: any, res: Response) => {
     res.json(members);
   } catch (error: any) {
     console.error('Error fetching community members:', error);
-    res.status(500).json({ message: 'Failed to fetch members', error: error.message });
+    res.status(500).json({ error: `Failed to fetch members: ${error.message}` });
   }
 };
 
@@ -697,6 +632,6 @@ export const getEventAttendees = async (req: any, res: Response) => {
     res.json(attendees);
   } catch (error: any) {
     console.error('Error fetching event attendees:', error);
-    res.status(500).json({ message: 'Failed to fetch attendees', error: error.message });
+    res.status(500).json({ error: `Failed to fetch attendees: ${error.message}` });
   }
 };

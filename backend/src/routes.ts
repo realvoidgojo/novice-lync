@@ -13,7 +13,7 @@ import { requestConnection, acceptConnection, declineConnection } from './contro
 import { updateProfile, changePassword, verifyAndUpdateGithub, getPublicProfile } from './controllers/user.controller.js';
 import { handleGithubCallback, saveGithubInstallation, deleteGithubInstallation, getStudentInsights, handleGithubWebhook, syncGithubInstallation, getProjectCommits, getProjectBranches, getProjectCollaborators, getProjectContributorStats } from './controllers/github.controller.js';
 import { getMentees, submitReview, getMentorAnalytics, getMentorRecommendations, getTeamProjectOverview, getWeeklyLogs, updateWeeklyLogNote } from './controllers/mentor.controller.js';
-import { changeUserRole, approveCertification, approveCommunity, bulkImportUsers, getDashboardAnalytics, getUserStatistics, getDepartmentDashboard, manageDomains, getDomains, verifyUser, getCertifications, getCommunities, getAchievements as adminGetAchievements, approveAchievement, createCommunity, updateCommunity, deleteCommunity, getCommunityMembers, getEventAttendees } from './controllers/admin.controller.js';
+import { changeUserRole, approveCommunity, bulkImportUsers, getDashboardAnalytics, getUserStatistics, getDepartmentDashboard, manageDomains, getDomains, verifyUser, getCertifications, getCommunities, getAchievements as adminGetAchievements, createCommunity, updateCommunity, deleteCommunity, getCommunityMembers, getEventAttendees } from './controllers/admin.controller.js';
 import { getMilestones, createMilestone, toggleMilestone, toggleSubMilestone, deleteMilestone } from './controllers/milestone.controller.js';
 import { roleMiddleware } from './middleware/role.middleware.js';
 
@@ -114,9 +114,7 @@ router.patch('/mentor/weekly-logs/:logId/notes', authMiddleware, roleMiddleware(
 router.post('/admin/users/:userId/role', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), changeUserRole);
 router.patch('/admin/users/:userId/verify', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), verifyUser);
 router.get('/admin/certifications', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), getCertifications);
-router.patch('/admin/certifications/:certId/approve', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), approveCertification);
 router.get('/admin/achievements', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), adminGetAchievements);
-router.patch('/admin/achievements/:achievementId/approve', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), approveAchievement);
 router.delete('/admin/certifications/:id', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), deleteCertification);
 router.delete('/admin/achievements/:id', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), deleteAchievement);
 router.get('/admin/communities', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), getCommunities);

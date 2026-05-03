@@ -93,7 +93,7 @@ export const saveGithubInstallation = async (req: Request, res: Response): Promi
   const userId = (req as any).user?.id;
 
   if (!userId) {
-    res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ error: "Unauthorized" });
     return;
   }
 
@@ -103,10 +103,10 @@ export const saveGithubInstallation = async (req: Request, res: Response): Promi
       data: { githubInstallationId: installationId.toString() },
     });
 
-    res.status(200).json({ message: "GitHub installation saved.", user: updatedUser });
+    res.status(200).json({ error: "GitHub installation saved.", user: updatedUser });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ message: "Failed to save installation." });
+    res.status(500).json({ error: "Failed to save installation." });
   }
 };
 
@@ -114,7 +114,7 @@ export const deleteGithubInstallation = async (req: Request, res: Response): Pro
   const userId = (req as any).user?.id;
 
   if (!userId) {
-    res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ error: "Unauthorized" });
     return;
   }
 
@@ -124,10 +124,10 @@ export const deleteGithubInstallation = async (req: Request, res: Response): Pro
       data: { githubInstallationId: null },
     });
 
-    res.status(200).json({ message: "GitHub installation removed.", user: updatedUser });
+    res.status(200).json({ error: "GitHub installation removed.", user: updatedUser });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ message: "Failed to remove installation." });
+    res.status(500).json({ error: "Failed to remove installation." });
   }
 };
 
@@ -136,7 +136,7 @@ export const getStudentInsights = async (req: Request, res: Response): Promise<v
   const userId = (req as any).user?.id;
 
   if (!userId) {
-    res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ error: "Unauthorized" });
     return;
   }
 
@@ -144,19 +144,19 @@ export const getStudentInsights = async (req: Request, res: Response): Promise<v
     const installationId = await getInstallationIdForRepo((req as any).user, repoUrl as string, projectId as string);
 
     if (!installationId) {
-      res.status(400).json({ message: "No GitHub App installation found for this repository." });
+      res.status(400).json({ error: "No GitHub App installation found for this repository." });
       return;
     }
 
     if (!repoUrl || typeof repoUrl !== 'string') {
-      res.status(400).json({ message: "Missing repository URL." });
+      res.status(400).json({ error: "Missing repository URL." });
       return;
     }
 
     // Extract owner and repo from URL
     const match = repoUrl.match(/github\.com\/([^/]+)\/([^/.]+)/);
     if (!match) {
-      res.status(400).json({ message: "Invalid GitHub URL." });
+      res.status(400).json({ error: "Invalid GitHub URL." });
       return;
     }
 
@@ -166,7 +166,7 @@ export const getStudentInsights = async (req: Request, res: Response): Promise<v
     res.status(200).json(insights);
   } catch (error: any) {
     if (error.status !== 404) console.error(error.message);
-    res.status(500).json({ message: error.message || "Failed to fetch insights." });
+    res.status(500).json({ error: error.message || "Failed to fetch insights." });
   }
 };
 
@@ -221,7 +221,7 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
   const { username: manualUsername } = req.query;
 
   if (!userId) {
-    res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ error: "Unauthorized" });
     return;
   }
 
@@ -244,7 +244,7 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
     });
 
     if (!user) {
-      res.status(404).json({ message: "User not found" });
+      res.status(404).json({ error: "User not found" });
       return;
     }
 
@@ -285,7 +285,7 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
 
         res.status(200).json({ 
           success: true,
-          message: "GitHub App connection verified and synced successfully.", 
+          error: "GitHub App connection verified and synced successfully.", 
           user: { ...user, githubInstallationId: installationId },
           installation: installationResponse.data
         });
@@ -354,7 +354,7 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
         
         res.status(200).json({ 
           success: true,
-          message: `Linked your GitHub installation (${found.account.login}) and updated your profile!`, 
+          error: `Linked your GitHub installation (${found.account.login}) and updated your profile!`, 
           user: updatedUser,
           installation: found
         });
@@ -374,7 +374,7 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
     // Return 200 with success: false to avoid console 404 errors
     res.status(200).json({ 
       success: false,
-      message: manualUsername 
+      error: manualUsername 
         ? `We still couldn't find an installation for "${manualUsername}". Please verify the username or install the app first.`
         : "We couldn't find a GitHub installation for your account automatically. Please enter your GitHub username manually or click 'Connect GitHub'." 
     });
@@ -383,7 +383,7 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
     console.error(`[GitHub Sync] FATAL ERROR:`, error);
     res.status(500).json({ 
       success: false,
-      message: "An internal error occurred during sync: " + error.message 
+      error: "An internal error occurred during sync: " + error.message 
     });
   }
 };
@@ -393,25 +393,25 @@ export const getProjectCommits = async (req: Request, res: Response): Promise<vo
   const userId = (req as any).user?.id;
 
   if (!userId) {
-    res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ error: "Unauthorized" });
     return;
   }
 
   try {
     const installationId = await getInstallationIdForRepo((req as any).user, repoUrl as string, projectId as string);
     if (!installationId) {
-      res.status(400).json({ message: "No GitHub App installation found for this repository." });
+      res.status(400).json({ error: "No GitHub App installation found for this repository." });
       return;
     }
 
     if (!repoUrl || typeof repoUrl !== 'string') {
-      res.status(400).json({ message: "Missing repository URL." });
+      res.status(400).json({ error: "Missing repository URL." });
       return;
     }
 
     const match = repoUrl.match(/github\.com\/([^/]+)\/([^/.]+)/);
     if (!match) {
-      res.status(400).json({ message: "Invalid GitHub URL." });
+      res.status(400).json({ error: "Invalid GitHub URL." });
       return;
     }
 
@@ -426,7 +426,7 @@ export const getProjectCommits = async (req: Request, res: Response): Promise<vo
     res.status(200).json(commits);
   } catch (error: any) {
     if (error.status !== 404) console.error(error.message);
-    res.status(500).json({ message: error.message || "Failed to fetch commit history." });
+    res.status(500).json({ error: error.message || "Failed to fetch commit history." });
   }
 };
 
@@ -435,20 +435,20 @@ export const getProjectBranches = async (req: Request, res: Response): Promise<v
   const userId = (req as any).user?.id;
 
   if (!userId) {
-    res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ error: "Unauthorized" });
     return;
   }
 
   try {
     const installationId = await getInstallationIdForRepo((req as any).user, repoUrl as string, projectId as string);
     if (!installationId) {
-      res.status(400).json({ message: "No GitHub App installation found for this repository." });
+      res.status(400).json({ error: "No GitHub App installation found for this repository." });
       return;
     }
 
     const match = repoUrl?.toString().match(/github\.com\/([^/]+)\/([^/.]+)/);
     if (!match) {
-      res.status(400).json({ message: "Invalid GitHub URL." });
+      res.status(400).json({ error: "Invalid GitHub URL." });
       return;
     }
 
@@ -458,7 +458,7 @@ export const getProjectBranches = async (req: Request, res: Response): Promise<v
     res.status(200).json(branches);
   } catch (error: any) {
     if (error.status !== 404) console.error(error.message);
-    res.status(500).json({ message: error.message || "Failed to fetch branches." });
+    res.status(500).json({ error: error.message || "Failed to fetch branches." });
   }
 };
 
@@ -467,20 +467,20 @@ export const getProjectCollaborators = async (req: Request, res: Response): Prom
   const userId = (req as any).user?.id;
 
   if (!userId) {
-    res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ error: "Unauthorized" });
     return;
   }
 
   try {
     const installationId = await getInstallationIdForRepo((req as any).user, repoUrl as string, projectId as string);
     if (!installationId) {
-      res.status(400).json({ message: "No GitHub App installation found for this repository." });
+      res.status(400).json({ error: "No GitHub App installation found for this repository." });
       return;
     }
 
     const match = repoUrl?.toString().match(/github\.com\/([^/]+)\/([^/.]+)/);
     if (!match) {
-      res.status(400).json({ message: "Invalid GitHub URL." });
+      res.status(400).json({ error: "Invalid GitHub URL." });
       return;
     }
 
@@ -490,7 +490,7 @@ export const getProjectCollaborators = async (req: Request, res: Response): Prom
     res.status(200).json(contributors);
   } catch (error: any) {
     if (error.status !== 404) console.error(error.message);
-    res.status(500).json({ message: error.message || "Failed to fetch collaborators." });
+    res.status(500).json({ error: error.message || "Failed to fetch collaborators." });
   }
 };
 export const getProjectContributorStats = async (req: Request, res: Response): Promise<void> => {
@@ -498,20 +498,20 @@ export const getProjectContributorStats = async (req: Request, res: Response): P
   const userId = (req as any).user?.id;
 
   if (!userId) {
-    res.status(401).json({ message: "Unauthorized" });
+    res.status(401).json({ error: "Unauthorized" });
     return;
   }
 
   try {
     const installationId = await getInstallationIdForRepo((req as any).user, repoUrl as string, projectId as string);
     if (!installationId) {
-      res.status(400).json({ message: "No GitHub App installation found for this repository." });
+      res.status(400).json({ error: "No GitHub App installation found for this repository." });
       return;
     }
 
     const match = repoUrl?.toString().match(/github\.com\/([^/]+)\/([^/.]+)/);
     if (!match) {
-      res.status(400).json({ message: "Invalid GitHub URL." });
+      res.status(400).json({ error: "Invalid GitHub URL." });
       return;
     }
 
@@ -522,6 +522,6 @@ export const getProjectContributorStats = async (req: Request, res: Response): P
     res.status(stats.status).json(stats.data);
   } catch (error: any) {
     console.error(error);
-    res.status(500).json({ message: error.message || "Failed to fetch contributor stats." });
+    res.status(500).json({ error: error.message || "Failed to fetch contributor stats." });
   }
 };

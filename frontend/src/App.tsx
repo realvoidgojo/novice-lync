@@ -50,53 +50,57 @@ const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode,
   return <>{children}</>;
 };
 
+import ErrorBoundary from "./components/ErrorBoundary";
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <ThemeProvider>
       <AuthProvider>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-          <Suspense fallback={<LoadingScreen />}>
-            <Routes>
-              <Route path="/" element={<Index />} />
-              <Route path="/auth" element={<Auth />} />
-              <Route path="/get-started" element={<GetStarted />} />
-              
-              <Route 
-                path="/dashboard/*" 
-                element={
-                  <ProtectedRoute>
-                    <Dashboard />
-                  </ProtectedRoute>
-                } 
-              />
-              
-              <Route 
-                path="/mentor/*" 
-                element={
-                  <ProtectedRoute allowedRoles={['MENTOR', 'ADMIN']}>
-                    <MentorPage />
-                  </ProtectedRoute>
-                } 
-              />
-              
-              <Route 
-                path="/admin/*" 
-                element={
-                  <ProtectedRoute allowedRoles={['ADMIN', 'INSTITUTION']}>
-                    <Admin />
-                  </ProtectedRoute>
-                } 
-              />
-              
-              <Route path="/certifications" element={<Certifications />} />
-              <Route path="/u/:username" element={<PublicProfile />} />
-              {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </Suspense>
-        </BrowserRouter>
+        <ErrorBoundary>
+          <Toaster />
+          <Sonner />
+          <BrowserRouter>
+            <Suspense fallback={<LoadingScreen />}>
+              <Routes>
+                <Route path="/" element={<Index />} />
+                <Route path="/auth" element={<Auth />} />
+                <Route path="/get-started" element={<GetStarted />} />
+                
+                <Route 
+                  path="/dashboard/*" 
+                  element={
+                    <ProtectedRoute>
+                      <Dashboard />
+                    </ProtectedRoute>
+                  } 
+                />
+                
+                <Route 
+                  path="/mentor/*" 
+                  element={
+                    <ProtectedRoute allowedRoles={['MENTOR', 'ADMIN']}>
+                      <MentorPage />
+                    </ProtectedRoute>
+                  } 
+                />
+                
+                <Route 
+                  path="/admin/*" 
+                  element={
+                    <ProtectedRoute allowedRoles={['ADMIN', 'INSTITUTION']}>
+                      <Admin />
+                    </ProtectedRoute>
+                  } 
+                />
+                
+                <Route path="/certifications" element={<Certifications />} />
+                <Route path="/u/:username" element={<PublicProfile />} />
+                {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
+        </ErrorBoundary>
       </AuthProvider>
     </ThemeProvider>
   </QueryClientProvider>
