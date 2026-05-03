@@ -73,17 +73,17 @@ const AchievementsPage = () => {
   ];
 
   const filteredCertifications = achievementData?.certifications.filter(
-    (c) => certFilter === 'all' || c.status === certFilter
+    (c) => certFilter === 'all' || c.status?.toUpperCase() === certFilter.toUpperCase()
   ) ?? [];
   
   const filteredAchievements = achievementData?.achievements.filter(
-    (a) => achieveFilter === 'all' || a.status === achieveFilter
+    (a) => achieveFilter === 'all' || a.status?.toUpperCase() === achieveFilter.toUpperCase()
   ) ?? [];
 
   const getCountByStatus = (status: string) => 
-    achievementData?.certifications.filter(c => c.status === status).length ?? 0;
+    achievementData?.certifications.filter(c => c.status?.toUpperCase() === status.toUpperCase()).length ?? 0;
   const getAchieveCountByStatus = (status: string) => 
-    achievementData?.achievements.filter(a => a.status === status).length ?? 0;
+    achievementData?.achievements.filter(a => a.status?.toUpperCase() === status.toUpperCase()).length ?? 0;
 
   return (
     <div className="space-y-6">
