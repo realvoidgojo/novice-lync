@@ -25,7 +25,8 @@ import {
   UserCircle,
   Menu,
   Zap,
-  BarChart3
+  BarChart3,
+  Shield
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -48,6 +49,8 @@ const DashboardSidebar = () => {
     navigate("/auth");
   };
 
+  const isAdmin = user && (user.role === 'ADMIN' || user.role === 'INSTITUTION' || user.role === 'STAFF');
+
   const navItems = [
     { 
       icon: LayoutDashboard, 
@@ -55,6 +58,12 @@ const DashboardSidebar = () => {
       tooltip: "Dashboard",
       essential: true
     },
+    ...(isAdmin ? [{
+      icon: Shield,
+      path: "/admin",
+      tooltip: "Admin Portal",
+      essential: true
+    }] : []),
     { 
       icon: UserCircle, 
       path: user?.githubUsername ? `/@${user.githubUsername}` : "/dashboard/settings?setup=true", 
@@ -164,7 +173,7 @@ const DashboardSidebar = () => {
                       {user?.fullName || "User Name"}
                     </span>
                     <span className="text-[10px] text-muted-foreground truncate uppercase tracking-widest font-bold opacity-80">
-                      {user?.primaryRole || "Member"}
+                      {isAdmin ? user?.role : (user?.primaryRole || "Member")}
                     </span>
                  </div>
               </div>

@@ -55,11 +55,19 @@ export const getMentees = async (req: any, res: Response): Promise<void> => {
         progress = project.progress; // Fallback to DB value if no milestones
       }
 
+      let status = project.status;
+      if (progress === 100) {
+        status = "Completed";
+      } else if (progress > 0) {
+        status = "In Progress";
+      }
+
       return {
         ...team,
         projects: {
           ...project,
-          progress
+          progress,
+          status
         }
       };
     });
@@ -148,8 +156,16 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
 
     const pendingReviews = await prisma.weeklyLog.count({
       where: {
-        team: { mentorId },
-        isStarred: false,
+        team: {
+          mentorId,
+          projects: {
+            status: { not: 'Completed' }
+          }
+        },
+        OR: [
+          { notes: null },
+          { notes: "" }
+        ],
         summary: { not: null }
       }
     });
@@ -415,11 +431,12 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
 
     for (let i = 0; i < 4; i++) {
       const weekDate = subWeeks(new Date(), i);
-      const weekStart = startOfWeek(weekDate, { weekStartsOn: 1 }); // Monday
+      const tempStart = startOfWeek(weekDate, { weekStartsOn: 1 });
+      const weekStart = new Date(Date.UTC(tempStart.getFullYear(), tempStart.getMonth(), tempStart.getDate()));
       const weekEnd = endOfWeek(weekDate, { weekStartsOn: 1 });
 
       let log = (team.weeklyLogs as any[]).find(l => 
-        format(new Date(l.weekStart), 'yyyy-MM-dd') === format(weekStart, 'yyyy-MM-dd')
+        new Date(l.weekStart).toISOString().split('T')[0] === weekStart.toISOString().split('T')[0]
       );
 
       const FAILED_SUMMARY_MARKERS = [

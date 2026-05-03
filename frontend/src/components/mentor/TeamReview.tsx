@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -72,10 +72,27 @@ const TeamReview = () => {
       toast({ title: "Note saved successfully" });
       // Invalidate query to refetch
       queryClient.invalidateQueries({ queryKey: ['mentor', 'team', teamId, 'weekly-logs'] });
+      queryClient.invalidateQueries({ queryKey: ['mentor', 'analytics'] });
     } catch (error: any) {
       toast({
         title: "Error saving note",
-        description: error.message,
+        description: error.response?.data?.error || "Failed to update review",
+        variant: "destructive"
+      });
+      throw error;
+    }
+  };
+
+  const handleClearNote = async (logId: string) => {
+    try {
+      await api.patch(`/mentor/weekly-logs/${logId}/notes`, { notes: "" });
+      toast({ title: "Review cleared" });
+      queryClient.invalidateQueries({ queryKey: ['mentor', 'team', teamId, 'weekly-logs'] });
+      queryClient.invalidateQueries({ queryKey: ['mentor', 'analytics'] });
+    } catch (error: any) {
+      toast({
+        title: "Error clearing note",
+        description: "Failed to clear the review",
         variant: "destructive"
       });
     }
@@ -85,7 +102,7 @@ const TeamReview = () => {
     try {
       await api.patch(`/mentor/weekly-logs/${logId}/notes`, { isStarred: !currentStarred });
       queryClient.invalidateQueries({ queryKey: ['mentor', 'team', teamId, 'weekly-logs'] });
-      queryClient.invalidateQueries({ queryKey: ['mentor-analytics'] });
+      queryClient.invalidateQueries({ queryKey: ['mentor', 'analytics'] });
     } catch (error: any) {
       toast({
         title: "Error updating star",
@@ -244,49 +261,69 @@ const TeamReview = () => {
               </Dialog>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* Contribution Pie Chart */}
-              <Card>
+              <Card className="md:col-span-1">
                 <CardHeader>
                   <CardTitle>Individual Contributions</CardTitle>
                   <CardDescription>Percentage of total commits per member</CardDescription>
                 </CardHeader>
-                <CardContent className="h-[300px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={overview.contributions || []}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={80}
-                        paddingAngle={5}
-                        dataKey="commits"
-                        nameKey="name"
-                        labelLine={false}
-                        label={({ name, percentage }) => percentage > 5 ? `${name.split(' ')[0]} (${percentage}%)` : ""}
-                      >
-                        {(overview.contributions || []).map((entry: any, index: number) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <RechartsTooltip 
-                        contentStyle={{ 
-                          backgroundColor: '#111827', 
-                          border: '1px solid #374151', 
-                          borderRadius: '8px',
-                          padding: '8px 12px'
-                        }}
-                        itemStyle={{ color: '#f3f4f6', fontSize: '12px', fontWeight: 'bold' }}
-                        labelStyle={{ color: '#9ca3af', fontSize: '10px', marginBottom: '4px' }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="flex flex-wrap justify-center gap-4 mt-2">
+                <CardContent className="h-[300px] flex flex-col items-center justify-center pt-0">
+                  <div className="w-full h-full max-h-[220px] relative">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={overview.contributions || []}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={60}
+                          outerRadius={85}
+                          paddingAngle={8}
+                          dataKey="commits"
+                          nameKey="name"
+                          labelLine={false}
+                          stroke="none"
+                        >
+                          {(overview.contributions || []).map((entry: any, index: number) => (
+                            <Cell 
+                              key={`cell-${index}`} 
+                              fill={COLORS[index % COLORS.length]} 
+                              className="outline-none hover:opacity-80 transition-opacity"
+                            />
+                          ))}
+                        </Pie>
+                        <RechartsTooltip 
+                          contentStyle={{ 
+                            backgroundColor: 'rgba(17, 24, 39, 0.9)', 
+                            backdropFilter: 'blur(8px)',
+                            border: '1px solid rgba(55, 65, 81, 0.5)', 
+                            borderRadius: '12px',
+                            padding: '10px 14px',
+                            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.5)'
+                          }}
+                          itemStyle={{ color: '#f3f4f6', fontSize: '12px', fontWeight: 'bold' }}
+                          labelStyle={{ display: 'none' }}
+                          cursor={{ fill: 'transparent' }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    
+                    {/* Center Text */}
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                      <span className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Total</span>
+                      <span className="text-2xl font-black text-foreground">{overview.insights?.totalCommits || 0}</span>
+                      <span className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Commits</span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 mt-4 px-4 w-full">
                     {(overview.contributions || []).map((c: any, i: number) => (
-                      <div key={c.name} className="flex items-center gap-1">
-                        <div className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
-                        <span className="text-xs">{c.name} ({c.percentage}%)</span>
+                      <div key={c.name} className="flex items-center gap-2 group cursor-default">
+                        <div className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                        <div className="flex flex-col">
+                          <span className="text-[10px] font-bold text-foreground leading-tight group-hover:text-primary transition-colors">{c.name.split(' ')[0]}</span>
+                          <span className="text-[9px] text-muted-foreground font-medium">{c.percentage}%</span>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -294,7 +331,7 @@ const TeamReview = () => {
               </Card>
 
               {/* Members Status */}
-              <Card>
+              <Card className="md:col-span-2">
                 <CardHeader>
                   <CardTitle>Member Activity</CardTitle>
                   <CardDescription>Active vs Inactive members this period</CardDescription>
@@ -398,24 +435,14 @@ const TeamReview = () => {
                         <div className="space-y-3">
                           <div className="flex justify-between items-center">
                             <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Mentor Notes</Label>
-                            {log.id && !log.id.startsWith('empty-') && !log.id.startsWith('error-') && (
-                              <Button 
-                                variant="ghost" 
-                                size="sm" 
-                                className={`h-6 w-6 p-0 rounded-full transition-colors ${log.isStarred ? 'text-yellow-500 hover:text-yellow-600' : 'text-muted-foreground hover:text-yellow-500'}`}
-                                onClick={() => handleToggleStar(log.id, log.isStarred)}
-                                title={log.isStarred ? "Mark as unreviewed" : "Mark as reviewed"}
-                              >
-                                <Star className="h-4 w-4" fill={log.isStarred ? "currentColor" : "none"} />
-                              </Button>
-                            )}
                           </div>
-                          <Textarea 
-                            placeholder="Add your guidance or observations for this week..."
-                            defaultValue={log.notes || ""}
-                            className="text-sm min-h-[100px]"
-                            onBlur={(e) => handleSaveNote(log.id, e.target.value)}
-                          />
+                          <div className="space-y-2">
+                            <NoteInput 
+                              log={log} 
+                              onSave={handleSaveNote} 
+                              onClear={handleClearNote}
+                            />
+                          </div>
                         </div>
                       </div>
                     </CardContent>
@@ -455,6 +482,85 @@ const TeamReview = () => {
             </Card>
           </TabsContent>
         </Tabs>
+      </div>
+    </div>
+  );
+};
+
+// Sub-component to manage note state
+const NoteInput = ({ log, onSave, onClear }: { log: any, onSave: (id: string, note: string) => Promise<void>, onClear: (id: string) => Promise<void> }) => {
+  const [value, setValue] = useState(log.notes || "");
+  const [isSaved, setIsSaved] = useState(!!(log.notes && log.notes.trim() !== ""));
+  const [isSaving, setIsSaving] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
+
+  // Sync with log.notes if it changes externally
+  useEffect(() => {
+    const hasNotes = !!(log.notes && log.notes.trim() !== "");
+    if (log.notes !== value && hasNotes) {
+      setValue(log.notes || "");
+      setIsSaved(true);
+    } else if (!hasNotes) {
+      setValue("");
+      setIsSaved(false);
+    }
+  }, [log.notes]);
+
+  const handleSave = async () => {
+    if (!value.trim()) return;
+    setIsSaving(true);
+    try {
+      await onSave(log.id, value.trim());
+      setIsSaved(true);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleClear = async () => {
+    setIsClearing(true);
+    try {
+      await onClear(log.id);
+      setValue("");
+      setIsSaved(false);
+    } finally {
+      setIsClearing(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <Textarea 
+        placeholder="Add your guidance or observations for this week..."
+        value={value}
+        onChange={(e) => {
+          setValue(e.target.value);
+          setIsSaved(false);
+        }}
+        className="text-sm min-h-[100px] bg-background/50"
+      />
+      <div className="flex gap-2">
+        <Button 
+          size="sm" 
+          variant={isSaved ? "secondary" : "default"}
+          disabled={isSaving || isClearing || (isSaved && value === log.notes)}
+          className={`flex-1 h-8 text-xs gap-2 transition-all ${isSaved ? 'bg-teal-500/10 text-teal-500 border-teal-500/20 hover:bg-teal-500/20' : ''}`}
+          onClick={handleSave}
+        >
+          {isSaving ? "Saving..." : (isSaved ? "Review Saved" : "Save Review")}
+        </Button>
+        
+        {isSaved && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={isClearing || isSaving}
+            onClick={handleClear}
+            className="h-8 px-3 text-[10px] uppercase tracking-wider font-bold text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all"
+          >
+            {isClearing ? "..." : "Clear"}
+          </Button>
+        )}
       </div>
     </div>
   );

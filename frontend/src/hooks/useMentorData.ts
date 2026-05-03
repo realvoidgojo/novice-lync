@@ -12,6 +12,7 @@ export const useMentorAnalytics = () => {
   return useQuery({
     queryKey: ['mentor', 'analytics'],
     queryFn: () => api.get('/mentor/analytics'),
+    refetchInterval: 30000, // Background refresh every 30s
   });
 };
 

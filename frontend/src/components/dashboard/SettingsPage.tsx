@@ -254,7 +254,7 @@ const SettingsPage = () => {
       <Separator className="my-6" />
 
       <Tabs defaultValue="account" className="w-full">
-        <TabsList className={`grid ${user?.role === 'MENTOR' || user?.role === 'ADMIN' ? 'grid-cols-2' : 'grid-cols-3'} w-full max-w-md mb-8`}>
+        <TabsList className={`grid ${user?.role === 'MENTOR' ? 'grid-cols-2' : 'grid-cols-3'} w-full max-w-md mb-8`}>
           <TabsTrigger value="account" className="flex items-center gap-2">
             <UserRoundCog size={16} />
             <span className="hidden sm:inline">Account</span>
@@ -263,7 +263,7 @@ const SettingsPage = () => {
             <Palette size={16} />
             <span className="hidden sm:inline">Appearance</span>
           </TabsTrigger>
-          {user?.role !== 'MENTOR' && user?.role !== 'ADMIN' && (
+          {user?.role !== 'MENTOR' && (
             <TabsTrigger value="integrations" className="flex items-center gap-2">
               <Github size={16} />
               <span className="hidden sm:inline">Integrations</span>

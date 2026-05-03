@@ -42,6 +42,8 @@ const AdminDashboard = () => {
   const { data, isLoading } = useQuery<DashboardData>({
     queryKey: ['admin', 'department-dashboard'],
     queryFn: () => api.get('/admin/department-dashboard'),
+    staleTime: 0,
+    refetchInterval: 30000, // Refresh every 30s
   });
 
   const students = data?.students || [];

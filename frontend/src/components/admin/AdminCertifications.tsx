@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -9,92 +10,72 @@ import { api } from "@/lib/api";
 import { Award, Trophy, Trash2 } from "lucide-react";
 
 const AdminCertifications = () => {
-  const [certifications, setCertifications] = useState<any[]>([]);
-  const [achievements, setAchievements] = useState<any[]>([]);
-  const [isLoadingCerts, setIsLoadingCerts] = useState(true);
-  const [isLoadingAchievements, setIsLoadingAchievements] = useState(true);
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    fetchCertifications();
-    fetchAchievements();
-  }, []);
+  const { data: certifications = [], isLoading: isLoadingCerts } = useQuery<any[]>({
+    queryKey: ['admin', 'certifications'],
+    queryFn: () => api.get("/admin/certifications"),
+    staleTime: 0,
+    refetchInterval: 30000,
+  });
 
-  const fetchCertifications = async () => {
-    setIsLoadingCerts(true);
-    try {
-      const response = await api.get("/admin/certifications");
-      setCertifications(Array.isArray(response) ? response : []);
-    } catch (error) {
-      console.error("Error fetching certifications", error);
-      toast.error("Failed to load certifications");
-      setCertifications([]);
-    } finally {
-      setIsLoadingCerts(false);
+  const { data: achievements = [], isLoading: isLoadingAchievements } = useQuery<any[]>({
+    queryKey: ['admin', 'achievements'],
+    queryFn: () => api.get("/admin/achievements"),
+    staleTime: 0,
+    refetchInterval: 30000,
+  });
+
+  const certMutation = useMutation({
+    mutationFn: ({ id, action }: { id: string, action: string }) => 
+      api.patch(`/admin/certifications/${id}/approve`, { status: action }),
+    onSuccess: (_, variables) => {
+      toast.success(variables.action === "APPROVED" ? "Certification approved" : "Certification rejected");
+      queryClient.invalidateQueries({ queryKey: ['admin', 'certifications'] });
     }
+  });
+
+  const achMutation = useMutation({
+    mutationFn: ({ id, action }: { id: string, action: string }) => 
+      api.patch(`/admin/achievements/${id}/approve`, { status: action }),
+    onSuccess: (_, variables) => {
+      toast.success(variables.action === "APPROVED" ? "Achievement approved" : "Achievement rejected");
+      queryClient.invalidateQueries({ queryKey: ['admin', 'achievements'] });
+    }
+  });
+
+  const deleteCertMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/admin/certifications/${id}`),
+    onSuccess: () => {
+      toast.success("Certification deleted");
+      queryClient.invalidateQueries({ queryKey: ['admin', 'certifications'] });
+    }
+  });
+
+  const deleteAchMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/admin/achievements/${id}`),
+    onSuccess: () => {
+      toast.success("Achievement deleted");
+      queryClient.invalidateQueries({ queryKey: ['admin', 'achievements'] });
+    }
+  });
+
+  const handleCertAction = (certId: string, action: "APPROVED" | "REJECTED") => {
+    certMutation.mutate({ id: certId, action });
   };
 
-  const fetchAchievements = async () => {
-    setIsLoadingAchievements(true);
-    try {
-      const response = await api.get("/admin/achievements");
-      setAchievements(Array.isArray(response) ? response : []);
-    } catch (error) {
-      console.error("Error fetching achievements", error);
-      toast.error("Failed to load achievements");
-      setAchievements([]);
-    } finally {
-      setIsLoadingAchievements(false);
-    }
+  const handleAchievementAction = (achievementId: string, action: "APPROVED" | "REJECTED") => {
+    achMutation.mutate({ id: achievementId, action });
   };
 
-  const handleCertAction = async (certId: string, action: "APPROVED" | "REJECTED") => {
-    try {
-      await api.patch(`/admin/certifications/${certId}/approve`, { status: action });
-      if (action === "APPROVED") {
-        toast.success("Certification approved — it is now permanent on the student's profile.");
-      } else {
-        toast.success("Certification rejected and removed from the student's profile.");
-      }
-      fetchCertifications();
-    } catch (error) {
-      toast.error("Failed to update certification status");
-    }
+  const handleDeleteCert = (certId: string) => {
+    if (!window.confirm("Are you sure?")) return;
+    deleteCertMutation.mutate(certId);
   };
 
-  const handleAchievementAction = async (achievementId: string, action: "APPROVED" | "REJECTED") => {
-    try {
-      await api.patch(`/admin/achievements/${achievementId}/approve`, { status: action });
-      if (action === "APPROVED") {
-        toast.success("Achievement approved — it is now permanent on the student's profile.");
-      } else {
-        toast.success("Achievement rejected and removed from the student's profile.");
-      }
-      fetchAchievements();
-    } catch (error) {
-      toast.error("Failed to update achievement status");
-    }
-  };
-
-  const handleDeleteCert = async (certId: string) => {
-    if (!window.confirm("Are you sure you want to permanently delete this certification?")) return;
-    try {
-      await api.delete(`/admin/certifications/${certId}`);
-      toast.success("Certification deleted permanently.");
-      fetchCertifications();
-    } catch (error) {
-      toast.error("Failed to delete certification");
-    }
-  };
-
-  const handleDeleteAchievement = async (achId: string) => {
-    if (!window.confirm("Are you sure you want to permanently delete this achievement?")) return;
-    try {
-      await api.delete(`/admin/achievements/${achId}`);
-      toast.success("Achievement deleted permanently.");
-      fetchAchievements();
-    } catch (error) {
-      toast.error("Failed to delete achievement");
-    }
+  const handleDeleteAchievement = (achId: string) => {
+    if (!window.confirm("Are you sure?")) return;
+    deleteAchMutation.mutate(achId);
   };
 
   const pendingCerts = certifications.filter(c => c.status === "PENDING").length;

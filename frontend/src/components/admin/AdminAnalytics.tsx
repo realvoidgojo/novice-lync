@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -14,26 +15,15 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 
 const AdminAnalytics = () => {
-  const [data, setData] = useState<any>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [selectedTeam, setSelectedTeam] = useState<any>(null);
   const [selectedProject, setSelectedProject] = useState<any>(null);
 
-  useEffect(() => {
-    fetchAnalytics();
-  }, []);
-
-  const fetchAnalytics = async () => {
-    try {
-      const response = await api.get("/admin/analytics/dashboard");
-      setData(response);
-    } catch (error) {
-      console.error("Error fetching analytics", error);
-      toast.error("Failed to load analytics");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const { data, isLoading } = useQuery({
+    queryKey: ['admin', 'analytics', 'dashboard'],
+    queryFn: () => api.get("/admin/analytics/dashboard"),
+    staleTime: 0,
+    refetchInterval: 30000,
+  });
 
   if (isLoading) {
     return (
@@ -43,7 +33,7 @@ const AdminAnalytics = () => {
     );
   }
 
-  const { metrics, academicTeams, academicProjects, department } = data || {};
+  const { metrics, academicTeams, academicProjects, department } = (data as any) || {};
 
   return (
     <div className="space-y-6 animate-fade-in">

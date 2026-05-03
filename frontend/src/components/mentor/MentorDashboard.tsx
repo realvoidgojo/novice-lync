@@ -59,7 +59,7 @@ const MentorDashboard = () => {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Pending Logs</CardTitle>
-            <Star className={`h-4 w-4 ${(stats?.pendingReviews || 0) > 0 ? 'text-yellow-500 fill-yellow-500' : 'text-muted-foreground'}`} />
+            <BookOpen className={`h-4 w-4 ${(stats?.pendingReviews || 0) > 0 ? 'text-primary' : 'text-muted-foreground'}`} />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{stats?.pendingReviews || 0}</div>
@@ -70,7 +70,7 @@ const MentorDashboard = () => {
 
       {/* Assigned Teams List */}
       <h2 className="text-xl font-semibold mt-8 mb-4">Your Mentees</h2>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-3">
         {mentees.length > 0 ? (
           mentees.map((team) => (
             <Card key={team.id} className="hover:border-primary/50 transition-colors">

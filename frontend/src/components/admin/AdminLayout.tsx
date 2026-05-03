@@ -20,7 +20,8 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
       toast.error("Please login as admin to access this dashboard");
       navigate("/auth");
     } else if (!authLoading) {
-      if (!user || user.role !== "INSTITUTION") {
+      const isAdmin = user && (user.role === "ADMIN" || user.role === "INSTITUTION" || user.role === "STAFF");
+      if (!isAdmin) {
         toast.error("Unauthorized admin access");
         navigate("/dashboard");
       } else {

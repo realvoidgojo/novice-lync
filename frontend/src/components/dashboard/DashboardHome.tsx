@@ -19,8 +19,8 @@ const DashboardHome = () => {
   const { data: stats, isLoading: statsLoading, isFetching: statsFetching } = useQuery({
     queryKey: ['dashboard', 'stats'],
     queryFn: () => api.get('/dashboard/stats'),
-    staleTime: 5 * 60 * 1000, 
-    gcTime: 30 * 60 * 1000,   
+    staleTime: 0, 
+    refetchInterval: 30000, // Refresh every 30s
   });
 
   // Listen for real-time updates to project milestones
