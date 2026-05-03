@@ -7,40 +7,64 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { Award, Trophy, Trash2 } from "lucide-react";
+import { Award, Trophy, Trash2, CheckCircle, XCircle, Clock } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+
+const getStatusConfig = (status: string) => {
+  switch (status) {
+    case 'APPROVED':
+      return { icon: <CheckCircle className="w-3 h-3" />, label: 'Approved', className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' };
+    case 'REJECTED':
+      return { icon: <XCircle className="w-3 h-3" />, label: 'Rejected', className: 'bg-red-500/10 text-red-500 border-red-500/20' };
+    default:
+      return { icon: <Clock className="w-3 h-3" />, label: 'Pending', className: 'bg-amber-500/10 text-amber-500 border-amber-500/20' };
+  }
+};
 
 const AdminCertifications = () => {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const isMentorOrAdmin = user?.role === 'MENTOR' || user?.role === 'ADMIN' || user?.role === 'INSTITUTION';
+  
+  const apiEndpoint = user?.role === 'MENTOR' ? '/mentor' : '/admin';
 
   const { data: certifications = [], isLoading: isLoadingCerts } = useQuery<any[]>({
     queryKey: ['admin', 'certifications'],
-    queryFn: () => api.get("/admin/certifications"),
+    queryFn: () => api.get(`${apiEndpoint}/certifications`),
     staleTime: 0,
     refetchInterval: 30000,
+    enabled: isMentorOrAdmin,
   });
 
   const { data: achievements = [], isLoading: isLoadingAchievements } = useQuery<any[]>({
     queryKey: ['admin', 'achievements'],
-    queryFn: () => api.get("/admin/achievements"),
+    queryFn: () => api.get(`${apiEndpoint}/achievements`),
     staleTime: 0,
     refetchInterval: 30000,
+    enabled: isMentorOrAdmin,
   });
 
   const certMutation = useMutation({
-    mutationFn: ({ id, action }: { id: string, action: string }) => 
-      api.patch(`/admin/certifications/${id}/approve`, { status: action }),
+    mutationFn: ({ id, status }: { id: string, status: string }) => 
+      api.patch(`/mentor/certifications/${id}/approve`, { status }),
     onSuccess: (_, variables) => {
-      toast.success(variables.action === "APPROVED" ? "Certification approved" : "Certification rejected");
+      toast.success(variables.status === "APPROVED" ? "Certification approved" : variables.status === "REJECTED" ? "Certification rejected" : "Certification updated");
       queryClient.invalidateQueries({ queryKey: ['admin', 'certifications'] });
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Failed to update certification");
     }
   });
 
   const achMutation = useMutation({
-    mutationFn: ({ id, action }: { id: string, action: string }) => 
-      api.patch(`/admin/achievements/${id}/approve`, { status: action }),
+    mutationFn: ({ id, status }: { id: string, status: string }) => 
+      api.patch(`/mentor/achievements/${id}/approve`, { status }),
     onSuccess: (_, variables) => {
-      toast.success(variables.action === "APPROVED" ? "Achievement approved" : "Achievement rejected");
+      toast.success(variables.status === "APPROVED" ? "Achievement approved" : variables.status === "REJECTED" ? "Achievement rejected" : "Achievement updated");
       queryClient.invalidateQueries({ queryKey: ['admin', 'achievements'] });
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Failed to update achievement");
     }
   });
 
@@ -60,12 +84,12 @@ const AdminCertifications = () => {
     }
   });
 
-  const handleCertAction = (certId: string, action: "APPROVED" | "REJECTED") => {
-    certMutation.mutate({ id: certId, action });
+  const handleCertAction = (certId: string, status: "APPROVED" | "REJECTED") => {
+    certMutation.mutate({ id: certId, status });
   };
 
-  const handleAchievementAction = (achievementId: string, action: "APPROVED" | "REJECTED") => {
-    achMutation.mutate({ id: achievementId, action });
+  const handleAchievementAction = (achievementId: string, status: "APPROVED" | "REJECTED") => {
+    achMutation.mutate({ id: achievementId, status });
   };
 
   const handleDeleteCert = (certId: string) => {
@@ -85,9 +109,13 @@ const AdminCertifications = () => {
     <div className="space-y-6 animate-in fade-in duration-300">
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight text-foreground">Manage Credentials</h2>
+          <h2 className="text-3xl font-bold tracking-tight text-foreground">
+            {user?.role === 'MENTOR' ? 'Student Credentials' : 'Manage Credentials'}
+          </h2>
           <p className="text-muted-foreground mt-1">
-            View and manage student records. All submissions are auto-approved to build student profiles instantly.
+            {user?.role === 'MENTOR' 
+              ? 'Review and approve certifications from your assigned students' 
+              : 'View and manage all student records'}
           </p>
         </div>
         <div className="flex gap-3">
@@ -127,13 +155,14 @@ const AdminCertifications = () => {
                       <TableHead>Issuer</TableHead>
                       <TableHead>Domain</TableHead>
                       <TableHead>Date</TableHead>
+                      <TableHead>Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {certifications.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                           No certifications submitted yet.
                         </TableCell>
                       </TableRow>
@@ -151,12 +180,40 @@ const AdminCertifications = () => {
                           <TableCell>
                             {cert.date ? new Date(cert.date).toLocaleDateString() : "—"}
                           </TableCell>
+                          <TableCell>
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${getStatusConfig(cert.status).className}`}>
+                              {getStatusConfig(cert.status).icon}
+                              {getStatusConfig(cert.status).label}
+                            </span>
+                          </TableCell>
                           <TableCell className="text-right flex items-center justify-end gap-2">
+                            {cert.status === 'PENDING' && (
+                              <>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/10"
+                                  onClick={() => handleCertAction(cert.id, "APPROVED")}
+                                >
+                                  <CheckCircle className="h-4 w-4 mr-1" />
+                                  Approve
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-red-500 border-red-500/20 hover:bg-red-500/10"
+                                  onClick={() => handleCertAction(cert.id, "REJECTED")}
+                                >
+                                  <XCircle className="h-4 w-4 mr-1" />
+                                  Reject
+                                </Button>
+                              </>
+                            )}
                             {cert.verificationUrl && (
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="text-primary border-primary/20 hover:bg-primary/5"
+                                className="h-8 text-primary border-primary/20 hover:bg-primary/5"
                                 asChild
                               >
                                 <a href={cert.verificationUrl} target="_blank" rel="noreferrer">
@@ -164,14 +221,16 @@ const AdminCertifications = () => {
                                 </a>
                               </Button>
                             )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-destructive hover:bg-destructive/10"
-                              onClick={() => handleDeleteCert(cert.id)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            {user?.role === 'ADMIN' && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 text-destructive hover:bg-destructive/10"
+                                onClick={() => handleDeleteCert(cert.id)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
                           </TableCell>
                         </TableRow>
                       ))
@@ -202,13 +261,14 @@ const AdminCertifications = () => {
                       <TableHead>Organization</TableHead>
                       <TableHead>Tags</TableHead>
                       <TableHead>Date</TableHead>
+                      <TableHead>Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {achievements.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                           No achievements submitted yet.
                         </TableCell>
                       </TableRow>
@@ -232,15 +292,45 @@ const AdminCertifications = () => {
                           <TableCell>
                             {ach.createdAt ? new Date(ach.createdAt).toLocaleDateString() : "—"}
                           </TableCell>
+                          <TableCell>
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${getStatusConfig(ach.status).className}`}>
+                              {getStatusConfig(ach.status).icon}
+                              {getStatusConfig(ach.status).label}
+                            </span>
+                          </TableCell>
                           <TableCell className="text-right">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-destructive hover:bg-destructive/10"
-                              onClick={() => handleDeleteAchievement(ach.id)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            {ach.status === 'PENDING' && (
+                              <>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/10 mr-2"
+                                  onClick={() => handleAchievementAction(ach.id, "APPROVED")}
+                                >
+                                  <CheckCircle className="h-4 w-4 mr-1" />
+                                  Approve
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-red-500 border-red-500/20 hover:bg-red-500/10"
+                                  onClick={() => handleAchievementAction(ach.id, "REJECTED")}
+                                >
+                                  <XCircle className="h-4 w-4 mr-1" />
+                                  Reject
+                                </Button>
+                              </>
+                            )}
+                            {user?.role === 'ADMIN' && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 text-destructive hover:bg-destructive/10 ml-2"
+                                onClick={() => handleDeleteAchievement(ach.id)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
                           </TableCell>
                         </TableRow>
                       ))

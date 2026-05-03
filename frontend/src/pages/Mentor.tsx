@@ -7,6 +7,7 @@ const MentorDashboard = lazy(() => import("@/components/mentor/MentorDashboard")
 const TeamReview = lazy(() => import("@/components/mentor/TeamReview"));
 const MentorProfile = lazy(() => import("@/components/mentor/MentorProfile"));
 const SettingsPage = lazy(() => import("@/components/dashboard/SettingsPage"));
+const AdminCertifications = lazy(() => import("@/components/admin/AdminCertifications"));
 
 
 const PageLoader = () => (
@@ -35,6 +36,7 @@ const Mentor = () => {
           <Route path="/team/:teamId" element={<TeamReview />} />
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:projectId" element={<ProjectDashboard />} />
+          <Route path="/certifications" element={<AdminCertifications />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
       </Suspense>

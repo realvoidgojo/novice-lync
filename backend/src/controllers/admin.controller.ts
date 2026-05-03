@@ -52,22 +52,6 @@ export const approveCommunity = async (req: Request, res: Response) => {
   }
 };
 
-// GET /api/admin/achievements
-export const getAchievements = async (req: Request, res: Response) => {
-  try {
-    const achievements = await prisma.achievement.findMany({
-      include: { user: { select: { fullName: true, email: true } } },
-      orderBy: { createdAt: 'desc' }
-    });
-    res.json(achievements);
-  } catch (error: any) {
-    console.error('Error fetching achievements:', error);
-    res.status(500).json({ error: `Failed to fetch achievements: ${error.message}` });
-  }
-};
-
-
-
 // POST /api/admin/users/bulk-import
 export const bulkImportUsers = async (req: Request, res: Response) => {
   try {
@@ -366,14 +350,140 @@ export const getDomains = async (req: Request, res: Response) => {
 // GET /api/admin/certifications
 export const getCertifications = async (req: Request, res: Response) => {
   try {
+    const currentUser = (req as any).user;
+    
+    let whereClause: any = {};
+    
+    // If mentor, show certifications from students in their teams OR their department
+    if (currentUser.role === 'MENTOR') {
+      // First, try to get teams where this mentor is assigned
+      const mentorTeams = await prisma.team.findMany({
+        where: { mentorId: currentUser.id },
+        select: { id: true }
+      });
+      
+      let studentIds: string[] = [];
+      
+      if (mentorTeams.length > 0) {
+        const teamIds = mentorTeams.map(t => t.id);
+        
+        const teamMembers = await prisma.teamMember.findMany({
+          where: { teamId: { in: teamIds } },
+          select: { userId: true }
+        });
+        studentIds = [...new Set(teamMembers.map(m => m.userId))];
+      }
+      
+      // If mentor has assigned teams, filter by those students
+      // Otherwise, show all students in their department
+      if (studentIds.length > 0) {
+        whereClause = { userId: { in: studentIds } };
+      } else if (currentUser.department) {
+        whereClause = { user: { department: currentUser.department } };
+      }
+    }
+
     const certifications = await prisma.certification.findMany({
-      include: { user: { select: { fullName: true, email: true } } },
+      where: whereClause,
+      include: { user: { select: { fullName: true, email: true, department: true } } },
       orderBy: { date: 'desc' }
     });
     res.json(certifications);
   } catch (error: any) {
     console.error('Error fetching certifications:', error);
     res.status(500).json({ error: `Failed to fetch certifications: ${error.message}` });
+  }
+};
+
+// GET /api/admin/achievements
+export const getAchievements = async (req: Request, res: Response) => {
+  try {
+    const currentUser = (req as any).user;
+    
+    let whereClause: any = {};
+    
+    // If mentor, show achievements from students in their teams OR their department
+    if (currentUser.role === 'MENTOR') {
+      // First, try to get teams where this mentor is assigned
+      const mentorTeams = await prisma.team.findMany({
+        where: { mentorId: currentUser.id },
+        select: { id: true }
+      });
+      
+      let studentIds: string[] = [];
+      
+      if (mentorTeams.length > 0) {
+        const teamIds = mentorTeams.map(t => t.id);
+        
+        const teamMembers = await prisma.teamMember.findMany({
+          where: { teamId: { in: teamIds } },
+          select: { userId: true }
+        });
+        studentIds = [...new Set(teamMembers.map(m => m.userId))];
+      }
+      
+      // If mentor has assigned teams, filter by those students
+      // Otherwise, show all students in their department
+      if (studentIds.length > 0) {
+        whereClause = { userId: { in: studentIds } };
+      } else if (currentUser.department) {
+        whereClause = { user: { department: currentUser.department } };
+      }
+    }
+
+    const achievements = await prisma.achievement.findMany({
+      where: whereClause,
+      include: { user: { select: { fullName: true, email: true, department: true } } },
+      orderBy: { createdAt: 'desc' }
+    });
+    res.json(achievements);
+  } catch (error: any) {
+    console.error('Error fetching achievements:', error);
+    res.status(500).json({ error: `Failed to fetch achievements: ${error.message}` });
+  }
+};
+
+// PATCH /api/mentor/certifications/:id/approve
+export const approveCertification = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!status || !Object.values(CertStatus).includes(status)) {
+      return res.status(400).json({ error: 'Invalid status. Must be APPROVED, REJECTED, or PENDING' });
+    }
+
+    const certification = await prisma.certification.update({
+      where: { id: id as string },
+      data: { status: status as CertStatus },
+    });
+
+    res.json(certification);
+  } catch (error: any) {
+    console.error('Error approving certification:', error);
+    res.status(500).json({ error: `Failed to update certification status: ${error.message}` });
+  }
+};
+
+// PATCH /api/mentor/achievements/:id/approve
+export const approveAchievement = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!status || !Object.values(CertStatus).includes(status)) {
+      return res.status(400).json({ error: 'Invalid status. Must be APPROVED, REJECTED, or PENDING' });
+    }
+
+    const achievement = await prisma.achievement.update({
+      where: { id: id as string },
+      data: { status: status as CertStatus },
+    });
+
+    res.json(achievement);
+  } catch (error: any) {
+    console.error('Error approving achievement:', error);
+    res.status(500).json({ error: `Failed to update achievement status: ${error.message}` });
   }
 };
 

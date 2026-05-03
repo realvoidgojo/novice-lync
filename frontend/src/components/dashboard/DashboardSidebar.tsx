@@ -124,6 +124,12 @@ const DashboardSidebar = () => {
       essential: true
     },
     { 
+      icon: Award, 
+      path: "/mentor/certifications", 
+      tooltip: "Certifications",
+      essential: true
+    },
+    { 
       icon: Settings, 
       path: "/dashboard/settings", 
       tooltip: "Settings" 
