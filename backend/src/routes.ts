@@ -15,6 +15,7 @@ import { handleGithubCallback, saveGithubInstallation, deleteGithubInstallation,
 import { getMentees, submitReview, getMentorAnalytics, getMentorRecommendations, getTeamProjectOverview, getWeeklyLogs, updateWeeklyLogNote } from './controllers/mentor.controller.js';
 import { changeUserRole, approveCommunity, bulkImportUsers, getDashboardAnalytics, getUserStatistics, getDepartmentDashboard, manageDomains, getDomains, verifyUser, getCertifications, getCommunities, getAchievements as adminGetAchievements, createCommunity, updateCommunity, deleteCommunity, getCommunityMembers, getEventAttendees } from './controllers/admin.controller.js';
 import { getMilestones, createMilestone, toggleMilestone, toggleSubMilestone, deleteMilestone } from './controllers/milestone.controller.js';
+import { validateCertificateHandler } from './controllers/certificationValidator.controller.js';
 import { roleMiddleware } from './middleware/role.middleware.js';
 
 const router = Router();
@@ -70,6 +71,7 @@ router.post('/dashboard/communities/submit', authMiddleware, submitCommunity);
 router.patch('/dashboard/communities/status', authMiddleware, updateCommunityStatus);
 router.get('/dashboard/achievements', authMiddleware, getAchievements);
 router.post('/dashboard/achievements/certifications', authMiddleware, createCertification);
+router.post('/dashboard/achievements/certifications/validate', authMiddleware, validateCertificateHandler);
 router.post('/dashboard/achievements/competitive', authMiddleware, createAchievement);
 router.get('/dashboard/achievements/rankings', authMiddleware, getRankings);
 

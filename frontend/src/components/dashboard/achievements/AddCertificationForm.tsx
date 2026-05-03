@@ -1,15 +1,13 @@
 
-import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { Upload, Calendar, Loader2 } from "lucide-react";
+import { Calendar, Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Form,
   FormControl,
@@ -33,6 +31,9 @@ import {
 } from "@/components/ui/popover";
 import { api } from "@/lib/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/contexts/AuthContext";
+import { Sparkles } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const formSchema = z.object({
   name: z.string().min(2, {
@@ -57,8 +58,8 @@ type CertificationFormValues = z.infer<typeof formSchema>;
 type AddCertificationFormProps = {
   onCancel: () => void;
 };
-
 const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
+  const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const form = useForm<CertificationFormValues>({
@@ -91,12 +92,8 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
       const message = error.message || "Failed to submit certificate";
       toast.error(message);
       
-      if (message.toLowerCase().includes("url") || message.toLowerCase().includes("google safe browsing") || message.toLowerCase().includes("malicious")) {
-        form.setError("verificationUrl", { 
-          type: "manual", 
-          message: message 
-        });
-      }
+      // If it's a validation failure or security issue, we close the form as requested
+      onCancel();
     }
   });
 
@@ -267,9 +264,18 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={mutation.isPending}>
-                {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Submit for Review
+              <Button type="submit" disabled={mutation.isPending} className="min-w-[160px]">
+                {mutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    AI System is reviewing...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="mr-2 h-4 w-4" />
+                    Submit for Review
+                  </>
+                )}
               </Button>
             </div>
           </form>

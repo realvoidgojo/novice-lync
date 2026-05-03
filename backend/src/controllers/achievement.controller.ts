@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { isUrlSafe } from '../utils/urlValidator.js';
+import { validateCertificate } from '../services/certificationValidator.service.js';
 
 export const getAchievements = async (req: any, res: Response) => {
   try {
@@ -55,23 +56,83 @@ export const createCertification = async (req: any, res: Response) => {
     const userId = req.user.id;
     const { name, issuer, date, credentialId, domain, verificationUrl } = req.body;
 
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { fullName: true }
+    });
+
+    const claimedName = user?.fullName || "User";
+
+    console.log(`[DEBUG] Submission-time validation for ${claimedName}`);
+
+    let isValid = true;
+    let validatedData = null;
+
     if (verificationUrl) {
+      // 1. First safe browser link check
       const isSafe = await isUrlSafe(verificationUrl);
       if (!isSafe) {
         return res.status(400).json({ error: 'The verification URL provided is flagged as malicious by Google Safe Browsing.' });
       }
+
+      // 2. Then go for validation check
+      const validationResult = await validateCertificate(verificationUrl, claimedName);
+      isValid = validationResult.isValid;
+      validatedData = validationResult.certificateData;
+
+      if (validationResult.errorMessage && validationResult.errorMessage.includes('malicious')) {
+        return res.status(400).json({ error: 'The verification URL provided is flagged as malicious by Google Safe Browsing.' });
+      }
+
+      if (!isValid) {
+        return res.status(400).json({ 
+          error: `Validation failed: The name on the certificate (${validatedData?.recipientName || 'unknown'}) does not match your profile name (${claimedName}).` 
+        });
+      }
+
+      console.log(`[DEBUG] Submission validation result: ${isValid}`);
     }
 
-    // Auto-approve by default
+    // Since we block if !isValid, status will always be APPROVED here
     const status = 'APPROVED';
     const points = 0; 
 
+    // Final data consolidation: AI results override user input if valid
+    const finalName = (isValid && validatedData?.courseTitle) ? validatedData.courseTitle : name;
+    const finalIssuer = (isValid && validatedData?.issuingOrganization) ? validatedData.issuingOrganization : issuer;
+    const finalCredentialId = (isValid && validatedData?.credentialId) ? validatedData.credentialId : credentialId;
+    
+    // Explicit Date Parsing with Timezone Cushion (Noon)
+    let finalDate = new Date(date);
+    if (isValid && validatedData?.issueDate) {
+      const aiDate = new Date(validatedData.issueDate);
+      if (!isNaN(aiDate.getTime())) {
+        // Set to Noon to avoid midnight timezone shifts (IST to UTC)
+        aiDate.setHours(12, 0, 0, 0);
+        finalDate = aiDate;
+        console.log(`[DEBUG] AI Date used (Normalized to Noon): ${validatedData.issueDate} -> ${finalDate.toISOString()}`);
+      } else {
+        console.warn(`[warn] AI extracted invalid date format: ${validatedData.issueDate}`);
+      }
+    } else {
+      // Also normalize manual form date to noon for consistency
+      finalDate.setHours(12, 0, 0, 0);
+    }
+
+    console.log(`[DEBUG] SAVING CERTIFICATION:
+      - Name: ${finalName}
+      - Issuer: ${finalIssuer}
+      - Date: ${finalDate.toISOString()}
+      - ID: ${finalCredentialId}
+      - URL: ${verificationUrl}
+    `);
+
     const certification = await prisma.certification.create({
       data: {
-        name,
-        issuer,
-        date: new Date(date),
-        credentialId,
+        name: finalName,
+        issuer: finalIssuer,
+        date: finalDate,
+        credentialId: finalCredentialId,
         verificationUrl,
         domain: domain || 'Technology',
         userId,
