@@ -11,7 +11,6 @@ const ProjectsPage = lazy(() => import("@/components/dashboard/ProjectsPage"));
 const ProjectDashboard = lazy(() => import("@/components/dashboard/ProjectDashboard"));
 const SettingsPage = lazy(() => import("@/components/dashboard/SettingsPage"));
 const CommunitiesPage = lazy(() => import("@/components/dashboard/CommunitiesPage"));
-const CommunityDetail = lazy(() => import("@/components/dashboard/communities/CommunityDetail"));
 const AchievementsPage = lazy(() => import("@/components/dashboard/achievements/AchievementsPage"));
 
 const PageLoader = () => (
@@ -32,7 +31,6 @@ const Dashboard = () => {
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:projectId" element={<ProjectDashboard />} />
           <Route path="/communities" element={<CommunitiesPage />} />
-          <Route path="/communities/:communityId" element={<CommunityDetail />} />
           <Route path="/achievements" element={<AchievementsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>

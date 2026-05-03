@@ -8,13 +8,12 @@ import { Separator } from "@/components/ui/separator";
 
 interface CommunityCardProps {
   community: Community;
-  onClick: () => void;
   onJoin: (e: React.MouseEvent) => void;
   isMember?: boolean;
   isViewOnly?: boolean;
 }
 
-const CommunityCard = ({ community, onClick, onJoin, isMember, isViewOnly }: CommunityCardProps) => {
+const CommunityCard = ({ community, onJoin, isMember, isViewOnly }: CommunityCardProps) => {
   // Safe parsing of social links
   const rawSocialLinks = community.socialLinks || [];
   const socialLinksArray = Array.isArray(rawSocialLinks) 
@@ -23,18 +22,9 @@ const CommunityCard = ({ community, onClick, onJoin, isMember, isViewOnly }: Com
     
   const icons = parseSocialIcons(socialLinksArray as string[]);
 
-  const handleCardClick = (e: React.MouseEvent) => {
-    // Prevent navigation if clicking on a link or button inside the card
-    if ((e.target as HTMLElement).closest('a') || (e.target as HTMLElement).closest('button')) {
-      return;
-    }
-    onClick();
-  };
-
   return (
     <Card 
-      onClick={handleCardClick}
-      className="group relative overflow-hidden h-full flex flex-col cursor-pointer border-slate-800 bg-slate-900/40 hover:bg-slate-900/60 hover:border-primary/30 transition-all duration-300 shadow-xl rounded-2xl"
+      className="group relative overflow-hidden h-full flex flex-col border-slate-800 bg-slate-900/40 hover:bg-slate-900/60 hover:border-primary/30 transition-all duration-300 shadow-xl rounded-2xl"
     >
       <div className="p-6 flex flex-col flex-1">
         {/* Header Section: Logo + Title/Location */}

@@ -33,10 +33,6 @@ const CommunityExplore = ({ type, search }: CommunityExploreProps) => {
     joinMutation.mutate(communityId);
   };
 
-  const handleNavigate = (communityId: string) => {
-    navigate(`/dashboard/communities/${communityId}`);
-  };
-
   if (isLoading) {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
@@ -75,7 +71,6 @@ const CommunityExplore = ({ type, search }: CommunityExploreProps) => {
         <CommunityCard
           key={community.id}
           community={community}
-          onClick={() => handleNavigate(community.id)}
           onJoin={() => handleJoinCommunity(community.id)}
           isMember={community.isJoined}
           isViewOnly={type === 'GLOBAL'}
