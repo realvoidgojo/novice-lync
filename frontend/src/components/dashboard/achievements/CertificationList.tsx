@@ -13,6 +13,17 @@ import {
   Trash2
 } from "lucide-react";
 
+const getStatusConfig = (status: string) => {
+  switch (status) {
+    case 'approved':
+      return { icon: <CheckCircle className="w-3 h-3" />, label: 'Approved', className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' };
+    case 'rejected':
+      return { icon: <XCircle className="w-3 h-3" />, label: 'Rejected', className: 'bg-red-500/10 text-red-500 border-red-500/20' };
+    default:
+      return { icon: <Clock className="w-3 h-3" />, label: 'Pending', className: 'bg-amber-500/10 text-amber-500 border-amber-500/20' };
+  }
+};
+
 type CertificationListProps = {
   items: (CertificationType | AchievementType)[];
   isAdminView?: boolean;
@@ -44,9 +55,15 @@ const CertificationList = ({ items, isAdminView = false }: CertificationListProp
             {/* Details */}
             <div className="min-w-0 flex-1">
               <div className="flex flex-col gap-1">
-                <h4 className="text-sm font-bold text-slate-100 group-hover/item:text-primary transition-colors leading-tight">
-                  {isAchievement ? achieve.eventName : cert.name}
-                </h4>
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-slate-100 group-hover/item:text-primary transition-colors leading-tight">
+                    {isAchievement ? achieve.eventName : cert.name}
+                  </h4>
+                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ${getStatusConfig(item.status).className}`}>
+                    {getStatusConfig(item.status).icon}
+                    {getStatusConfig(item.status).label}
+                  </span>
+                </div>
                 
                 <div className="flex items-center flex-wrap gap-x-3 gap-y-1">
                   <p className="text-[11px] text-slate-500 truncate">
