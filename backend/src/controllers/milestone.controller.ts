@@ -4,9 +4,49 @@ import { io } from '../index.js';
 import { clearDashboardCache } from './dashboard.controller.js';
 
 const emitProjectUpdate = async (projectId: string) => {
-  io.emit('milestoneUpdated', { projectId });
+  // 1. Calculate new progress
+  const milestones = await prisma.milestone.findMany({
+    where: { projectId },
+    include: { subTasks: true }
+  });
+
+  const totalSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.length || 0), 0);
+  const completedSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.filter(s => s.isCompleted).length || 0), 0);
+
+  let progress = 0;
+  if (totalSubTasks > 0) {
+    progress = Math.round((completedSubTasks / totalSubTasks) * 100);
+  } else if (milestones.length > 0) {
+    const completedMilestones = milestones.filter(m => m.isCompleted).length;
+    progress = Math.round((completedMilestones / milestones.length) * 100);
+  }
+
+  // 2. Determine status
+  let status = "Not Started";
+  if (progress === 100) {
+    status = "Completed";
+  } else if (progress > 0) {
+    status = "In Progress";
+  }
+
+  // 3. Update Project
+  await prisma.project.update({
+    where: { id: projectId },
+    data: { progress, status }
+  });
+
+  // 4. Create Progress Snapshot for historical tracking
+  await prisma.progressSnapshot.create({
+    data: {
+      projectId,
+      progress
+    }
+  });
+
+  // 5. Emit socket event with updated data
+  io.emit('milestoneUpdated', { projectId, progress, status });
   
-  // Also clear dashboard cache for involved users
+  // 6. Clear dashboard cache for involved users
   const project = await prisma.project.findUnique({
     where: { id: projectId },
     include: { team: { include: { members: true } } }

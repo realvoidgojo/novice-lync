@@ -115,11 +115,6 @@ const DashboardSidebar = () => {
       essential: true
     },
     { 
-      icon: BarChart3, 
-      path: "/mentor/analytics", 
-      tooltip: "Analytics" 
-    },
-    { 
       icon: Settings, 
       path: "/dashboard/settings", 
       tooltip: "Settings" 

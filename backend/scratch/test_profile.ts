@@ -1,47 +1,18 @@
-import { PrismaClient } from '@prisma/client';
 
-const prisma = new PrismaClient();
+import 'dotenv/config';
+import { prisma } from '../src/lib/prisma.js';
 
 async function main() {
-  try {
-    const githubUsername = 'realvoidgojo'; // Test with a real user
-    const userProfile = await prisma.user.findUnique({
-      where: { githubUsername },
-      select: {
-        id: true,
-        fullName: true,
-        githubUsername: true,
-        department: true,
-        year: true,
-        primaryRole: true,
-        interestedDomain: true,
-        primarySkill: true,
-        secondarySkills: true,
-        bio: true,
-        portfolioUrl: true,
-        linkedinUrl: true,
-        twitterUrl: true,
-        avatar: true,
-        points: true,
-        certifications: true,
-        achievements: true,
-        _count: {
-          select: {
-            teams: true,
-            communities: true,
-            sentRequests: true,
-            receivedRequests: true
-          }
-        }
-      }
-    });
-
-    console.log('User Profile:', JSON.stringify(userProfile, null, 2));
-  } catch (err) {
-    console.error('Prisma Error:', err);
-  } finally {
-    await prisma.$disconnect();
+  const user = await prisma.user.findFirst();
+  if (!user) {
+    console.log('No users found in database');
+    return;
   }
+  console.log('Testing profile for user:', user.githubUsername);
+  const response = await fetch(`http://localhost:5000/api/users/profile/${user.githubUsername}`);
+  console.log('Status:', response.status);
+  const data = await response.json();
+  console.log('Data:', JSON.stringify(data, null, 2));
 }
 
-main();
+main().catch(console.error).finally(() => prisma.$disconnect());

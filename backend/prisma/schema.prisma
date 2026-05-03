@@ -244,6 +244,7 @@ model WeeklyLog {
   summary   String?
   commits   Json?    // Commits grouped by member
   notes     String?  // Mentor notes
+  isStarred Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)

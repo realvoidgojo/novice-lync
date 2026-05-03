@@ -10,7 +10,15 @@ export const getMentees = async (req: any, res: Response): Promise<void> => {
     const teams = await prisma.team.findMany({
       where: { mentorId },
       include: {
-        projects: true,
+        projects: {
+          include: {
+            milestones: {
+              include: {
+                subTasks: true
+              }
+            }
+          }
+        },
         members: {
           include: {
             user: {
@@ -27,7 +35,36 @@ export const getMentees = async (req: any, res: Response): Promise<void> => {
         }
       }
     });
-    res.json(teams);
+
+    // Recalculate progress for each project to ensure it's accurate
+    const teamsWithAccurateProgress = teams.map(team => {
+      if (!team.projects) return team;
+
+      const project = team.projects;
+      const milestones = project.milestones || [];
+      const totalSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.length || 0), 0);
+      const completedSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.filter(s => s.isCompleted).length || 0), 0);
+
+      let progress = 0;
+      if (totalSubTasks > 0) {
+        progress = Math.round((completedSubTasks / totalSubTasks) * 100);
+      } else if (milestones.length > 0) {
+        const completedMilestones = milestones.filter(m => m.isCompleted).length;
+        progress = Math.round((completedMilestones / milestones.length) * 100);
+      } else {
+        progress = project.progress; // Fallback to DB value if no milestones
+      }
+
+      return {
+        ...team,
+        projects: {
+          ...project,
+          progress
+        }
+      };
+    });
+
+    res.json(teamsWithAccurateProgress);
   } catch (error) {
     console.error('Get mentees error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
@@ -68,16 +105,54 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
     const teams = await prisma.team.findMany({
       where: { mentorId },
       include: {
-        projects: true,
+        projects: {
+          include: {
+            milestones: {
+              include: {
+                subTasks: true
+              }
+            }
+          }
+        },
         mentorReviews: true,
         members: true
       }
     });
 
     const totalTeams = teams.length;
-    const activeProjects = teams.filter(t => t.projects && t.projects.status !== 'Completed').length;
-    const completedProjects = teams.filter(t => t.projects && t.projects.status === 'Completed').length;
+
+    // Calculate accurate progress for analytics
+    const teamsWithProgress = teams.map(t => {
+      if (!t.projects) return { ...t, calculatedProgress: 0 };
+      
+      const milestones = t.projects.milestones || [];
+      const totalSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.length || 0), 0);
+      const completedSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.filter(s => s.isCompleted).length || 0), 0);
+
+      let progress = 0;
+      if (totalSubTasks > 0) {
+        progress = Math.round((completedSubTasks / totalSubTasks) * 100);
+      } else if (milestones.length > 0) {
+        const completedMilestones = milestones.filter(m => m.isCompleted).length;
+        progress = Math.round((completedMilestones / milestones.length) * 100);
+      } else {
+        progress = t.projects.progress;
+      }
+      
+      return { ...t, calculatedProgress: progress };
+    });
+
+    const activeProjects = teamsWithProgress.filter(t => t.projects && t.projects.status !== 'Completed').length;
+    const completedProjects = teamsWithProgress.filter(t => t.projects && t.projects.status === 'Completed').length;
     const totalReviews = teams.reduce((acc, t) => acc + t.mentorReviews.length, 0);
+
+    const pendingReviews = await prisma.weeklyLog.count({
+      where: {
+        team: { mentorId },
+        isStarred: false,
+        summary: { not: null }
+      }
+    });
 
     // 1. Calculate Student Satisfaction (Average rating from MentorReviews)
     const allRatings = teams.flatMap(t => t.mentorReviews.map(r => r.rating).filter(r => r !== null) as number[]);
@@ -93,12 +168,12 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
       : 100;
 
     // 3. Team Performance (Current progress per team)
-    const teamPerformance = teams.map(t => ({
+    const teamPerformance = teamsWithProgress.map(t => ({
       name: t.name,
-      score: t.projects?.progress || 0
+      score: t.calculatedProgress
     }));
 
-    const averageProgress = teams.reduce((acc, t) => acc + (t.projects?.progress || 0), 0) / (totalTeams || 1);
+    const averageProgress = teamsWithProgress.reduce((acc, t) => acc + t.calculatedProgress, 0) / (totalTeams || 1);
 
     // 4. Monthly Progress (Real historical data from ProgressSnapshots)
     const now = new Date();
@@ -150,6 +225,7 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
       activeProjects,
       completedProjects,
       totalReviews,
+      pendingReviews,
       averageProgress: Math.round(averageProgress),
       teamPerformance,
       monthlyProgress,
@@ -411,11 +487,15 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
 export const updateWeeklyLogNote = async (req: any, res: Response): Promise<void> => {
   try {
     const { logId } = req.params;
-    const { notes } = req.body;
+    const { notes, isStarred } = req.body;
+
+    const dataToUpdate: any = {};
+    if (notes !== undefined) dataToUpdate.notes = notes;
+    if (isStarred !== undefined) dataToUpdate.isStarred = isStarred;
 
     const log = await prisma.weeklyLog.update({
       where: { id: logId },
-      data: { notes }
+      data: dataToUpdate
     });
 
     res.json(log);

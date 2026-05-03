@@ -29,7 +29,8 @@ import {
   Code2,
   GitCommit,
   TrendingUp,
-  AlertCircle
+  AlertCircle,
+  Star
 } from "lucide-react";
 import { 
   PieChart, 
@@ -74,6 +75,20 @@ const TeamReview = () => {
     } catch (error: any) {
       toast({
         title: "Error saving note",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleToggleStar = async (logId: string, currentStarred: boolean) => {
+    try {
+      await api.patch(`/mentor/weekly-logs/${logId}/notes`, { isStarred: !currentStarred });
+      queryClient.invalidateQueries({ queryKey: ['mentor', 'team', teamId, 'weekly-logs'] });
+      queryClient.invalidateQueries({ queryKey: ['mentor-analytics'] });
+    } catch (error: any) {
+      toast({
+        title: "Error updating star",
         description: error.message,
         variant: "destructive"
       });
@@ -381,7 +396,20 @@ const TeamReview = () => {
                         </div>
 
                         <div className="space-y-3">
-                          <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Mentor Notes</Label>
+                          <div className="flex justify-between items-center">
+                            <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Mentor Notes</Label>
+                            {log.id && !log.id.startsWith('empty-') && !log.id.startsWith('error-') && (
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className={`h-6 w-6 p-0 rounded-full transition-colors ${log.isStarred ? 'text-yellow-500 hover:text-yellow-600' : 'text-muted-foreground hover:text-yellow-500'}`}
+                                onClick={() => handleToggleStar(log.id, log.isStarred)}
+                                title={log.isStarred ? "Mark as unreviewed" : "Mark as reviewed"}
+                              >
+                                <Star className="h-4 w-4" fill={log.isStarred ? "currentColor" : "none"} />
+                              </Button>
+                            )}
+                          </div>
                           <Textarea 
                             placeholder="Add your guidance or observations for this week..."
                             defaultValue={log.notes || ""}
