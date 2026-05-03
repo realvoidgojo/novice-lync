@@ -96,10 +96,10 @@ const SubmitCommunityDialog = ({ isOpen, onClose }: SubmitCommunityDialogProps) 
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto bg-slate-950 border-slate-800 text-slate-100 p-0 overflow-hidden">
-        <div className="h-2 bg-primary w-full" />
+      <DialogContent className="sm:max-w-[600px] max-h-[85vh] overflow-y-auto bg-slate-950 border-slate-800 text-slate-100 p-0 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-slate-900">
+        <div className="h-2 bg-primary w-full sticky top-0 z-10" />
         
-        <DialogHeader className="px-6 pt-6 pb-4 border-b border-slate-800/50 bg-slate-900/50">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b border-slate-800/50 bg-slate-900/50 sticky top-0 z-10">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-primary/10 text-primary border border-primary/20">
               <PlusCircle size={24} />
@@ -258,7 +258,7 @@ const SubmitCommunityDialog = ({ isOpen, onClose }: SubmitCommunityDialogProps) 
             </div>
           </div>
 
-          <DialogFooter className="pt-6 border-t border-slate-800/50 flex flex-col sm:flex-row gap-3">
+          <DialogFooter className="pt-6 pb-6 px-6 border-t border-slate-800/50 flex flex-col sm:flex-row gap-3 sticky bottom-0 bg-slate-950 z-10">
             <Button 
               type="button" 
               variant="ghost" 
