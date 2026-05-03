@@ -53,16 +53,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [isError]);
 
+  // Ensure E2E keys are generated and synced whenever the user session is active
+  useEffect(() => {
+    if (user && token) {
+      const syncKeys = async () => {
+        try {
+          const { getOrGenerateIdentityKey } = await import('@/utils/crypto');
+          const publicKey = await getOrGenerateIdentityKey();
+          // Only update if the user doesn't have this public key already to avoid redundant writes
+          if (user.publicKey !== publicKey) {
+            await api.patch('/users/public-key', { publicKey });
+          }
+        } catch (err) {
+          console.error('Auto-key sync failed:', err);
+        }
+      };
+      syncKeys();
+    }
+  }, [user, token]);
+
   const login = async (newToken: string, newUser: User) => {
     localStorage.setItem('token', newToken);
     setToken(newToken);
     queryClient.setQueryData(['auth', 'me'], newUser);
 
     try {
-      const { generateKeyPair } = await import('@/utils/crypto');
-      const publicKey = await generateKeyPair();
-      // Temporary token manual set isn't needed for api calls normally if api uses localStorage, 
-      // but if api uses `token` from state it might be stale. Assuming api gets from localStorage.
+      const { getOrGenerateIdentityKey } = await import('@/utils/crypto');
+      const publicKey = await getOrGenerateIdentityKey();
       await api.patch('/users/public-key', { publicKey });
     } catch (err) {
       console.error('Failed to generate/upload key pair:', err);

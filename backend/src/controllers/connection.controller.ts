@@ -164,6 +164,8 @@ export const acceptConnection = async (req: any, res: Response) => {
   }
 };
 
+// markMessageViewed removed as it is replaced by markViewOnceRead with permanent deletion logic
+
 export const declineConnection = async (req: any, res: Response) => {
   try {
     const { requestId } = req.body;
@@ -418,10 +420,20 @@ export const getMessages = async (req: any, res: Response) => {
           { senderId: friendId, receiverId: userId }
         ]
       },
+      include: {
+        sender: {
+          select: { publicKey: true }
+        }
+      },
       orderBy: { createdAt: 'asc' }
     });
     
-    res.json(messages);
+    const formattedMessages = messages.map(msg => ({
+      ...msg,
+      senderPublicKey: msg.sender.publicKey
+    }));
+    
+    res.json(formattedMessages);
   } catch (error) {
     console.error('GetMessages Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
@@ -461,16 +473,26 @@ export const sendMessage = async (req: any, res: Response) => {
         receiverId: friendId,
         content,
         isViewOnce: isViewOnce === true
-      } as any
+      } as any,
+      include: {
+        sender: {
+          select: { publicKey: true }
+        }
+      }
     });
+
+    const formattedMessage = {
+      ...message,
+      senderPublicKey: message.sender.publicKey
+    };
 
     // Emit via Socket.io if the receiver is connected
     const receiverSocketId = userSocketMap.get(friendId);
     if (receiverSocketId) {
-      io.to(receiverSocketId).emit('new_message', message);
+      io.to(receiverSocketId).emit('new_message', formattedMessage);
     }
     
-    res.json(message);
+    res.json(formattedMessage);
   } catch (error) {
     console.error('SendMessage Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
@@ -501,12 +523,8 @@ export const markViewOnceRead = async (req: any, res: Response) => {
       return;
     }
 
-    const updatedMessage = await prisma.message.update({
-      where: { id },
-      data: {
-        isViewed: true,
-        content: '[Deleted]'
-      } as any
+    await prisma.message.delete({
+      where: { id }
     });
 
     // Optionally notify the sender that it was read
@@ -515,7 +533,7 @@ export const markViewOnceRead = async (req: any, res: Response) => {
       io.to(senderSocketId).emit('message_read', { messageId: id });
     }
 
-    res.json({ success: true, message: 'Message marked as read and content deleted' });
+    res.json({ success: true, message: 'Message permanently deleted from database' });
   } catch (error) {
     console.error('MarkViewOnceRead Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });

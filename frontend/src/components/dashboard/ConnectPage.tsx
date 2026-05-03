@@ -2,10 +2,9 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { 
   Search, UserPlus, X, Users, Check, MapPin, Filter, Clock, 
-  UserCheck, MessageCircle, Send, GraduationCap, Github, Sparkles, Lock, Unlock
+  UserCheck, MessageCircle, Send, GraduationCap, Github, Sparkles, Lock, Unlock, Eye
 } from "lucide-react";
 import { ViewOnceMessage } from "@/components/chat/ViewOnceMessage";
-import { encryptMessage, importPublicKey, getStoredPrivateKey } from "@/utils/crypto";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +22,13 @@ import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tansta
 import { api } from '@/lib/api';
 import { useAuth } from "@/contexts/AuthContext";
 import { useChatSocket } from "@/hooks/useChatSocket";
+import { 
+  getIdentityPrivateKey, 
+  importExternalPublicKey, 
+  deriveAESKey, 
+  encryptE2E,
+  decryptE2E
+} from "@/utils/crypto";
 
 // Types
 type Skill = { id: string; name: string };
@@ -32,6 +38,64 @@ type Student = {
   isFriend?: boolean; isPending?: boolean; publicKey?: string;
 };
 type PendingRequest = Student & { type: "incoming" | "outgoing" };
+
+const MessageContent = ({ message, isMe, friendPublicKey }: { message: any, isMe: boolean, friendPublicKey?: string }) => {
+  const [decrypted, setDecrypted] = useState<string | null>(null);
+  const [isError, setIsError] = useState(false);
+
+  useEffect(() => {
+    const decrypt = async () => {
+      if (!message.content || message.content === '[Deleted]') {
+        setDecrypted(message.content);
+        return;
+      }
+
+      try {
+        const privKey = await getIdentityPrivateKey();
+        const pubKeyStr = isMe ? friendPublicKey : message.senderPublicKey;
+        
+        if (!privKey || !pubKeyStr) {
+          setDecrypted(message.content);
+          return;
+        }
+
+        const pubKey = await importExternalPublicKey(pubKeyStr);
+        const aesKey = await deriveAESKey(privKey, pubKey);
+        const text = await decryptE2E(message.content, aesKey);
+        setDecrypted(text);
+      } catch (e) {
+        // Fallback for legacy plaintext messages or failed decryption
+        setDecrypted(message.content);
+        if (message.content.length > 50) { // Likely an encrypted blob if it's long and fails
+          setIsError(true);
+        }
+      }
+    };
+
+    decrypt();
+  }, [message.content, isMe, friendPublicKey, message.senderPublicKey]);
+
+  return (
+    <div className={`px-4 py-2.5 rounded-2xl max-w-[85%] text-sm shadow-sm transition-all duration-300 ${
+      isMe ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-card border text-card-foreground rounded-bl-sm'
+    }`}>
+      {decrypted === null ? (
+        <span className="flex items-center gap-2 opacity-50 italic">
+          <Lock className="h-3 w-3 animate-pulse" /> Decrypting...
+        </span>
+      ) : (
+        <>
+          {decrypted}
+          {isError && (
+            <span className="text-[10px] block mt-1 opacity-60 flex items-center gap-1 text-amber-500 font-medium">
+              <Unlock className="h-2.5 w-2.5" /> Potential decryption error
+            </span>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
 
 const ConnectPage = () => {
   const { user } = useAuth();
@@ -53,11 +117,7 @@ const ConnectPage = () => {
   const [activeChat, setActiveChat] = useState<Student | null>(null);
   const [messageText, setMessageText] = useState("");
   const [isViewOnce, setIsViewOnce] = useState(false);
-  const [privateKey, setPrivateKey] = useState<CryptoKey | null>(null);
-  
-  useEffect(() => {
-    getStoredPrivateKey().then(key => setPrivateKey(key)).catch(console.error);
-  }, []);
+  // Private key state removed as it is handled by the crypto utility directly via IndexedDB
   
   const chatScrollRef = useRef<HTMLDivElement>(null);
 
@@ -130,12 +190,20 @@ const ConnectPage = () => {
   const sendMessageMutation = useMutation({
     mutationFn: async (content: string) => {
       let finalContent = content;
-      if (isViewOnce && activeChat?.publicKey) {
+      // Always attempt encryption if public key is available
+      if (activeChat?.publicKey) {
         try {
-          finalContent = await encryptMessage(content, activeChat.publicKey);
-        } catch (e) {
+          const privKey = await getIdentityPrivateKey();
+          if (!privKey) throw new Error("No identity key found. Please re-login.");
+
+          const pubKey = await importExternalPublicKey(activeChat.publicKey);
+          const aesKey = await deriveAESKey(privKey, pubKey);
+          
+          finalContent = await encryptE2E(content, aesKey);
+        } catch (e: any) {
           console.error("Encryption failed", e);
-          throw new Error("Failed to encrypt message");
+          toast.error(e.message || "Security handshake failed. Try refreshing.");
+          throw e;
         }
       }
       return await api.post(`/dashboard/connections/chat/${activeChat?.id}`, { content: finalContent, isViewOnce });
@@ -151,7 +219,7 @@ const ConnectPage = () => {
   });
 
   const markViewOnceReadMutation = useMutation({
-    mutationFn: (id: string) => api.post(`/dashboard/connections/chat/view-once/${id}`, {}),
+    mutationFn: (id: string) => api.patch(`/dashboard/connections/chat/message/${id}/view`, {}),
     onSuccess: (_, variables) => {
       queryClient.setQueryData(['chatMessages', activeChat?.id], (oldData: any) => {
         if (!oldData) return oldData;
@@ -479,21 +547,26 @@ const ConnectPage = () => {
           <div className="flex-1 overflow-y-auto bg-muted/20 p-4 space-y-4" ref={chatScrollRef}>
             {chatMessages?.map((msg: any) => {
               const isMe = msg.senderId === user?.id;
+              
+              // Don't render viewed or deleted view-once messages
+              if (msg.isViewOnce && (msg.isViewed || msg.content === '[Deleted]')) {
+                return null;
+              }
+
               return (
                 <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} animate-in slide-in-from-bottom-2`}>
                   {msg.isViewOnce ? (
                     <ViewOnceMessage
                       message={msg}
-                      privateKey={privateKey}
                       currentUserId={user?.id || ""}
                       onRead={(id) => markViewOnceReadMutation.mutate(id)}
                     />
                   ) : (
-                    <div className={`px-4 py-2.5 rounded-2xl max-w-[85%] text-sm shadow-sm ${
-                      isMe ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-card border text-card-foreground rounded-bl-sm'
-                    }`}>
-                      {msg.content}
-                    </div>
+                    <MessageContent 
+                      message={msg} 
+                      isMe={isMe} 
+                      friendPublicKey={activeChat?.publicKey} 
+                    />
                   )}
                   <span className="text-[10px] text-muted-foreground mt-1 px-1 font-medium">
                     {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -516,9 +589,9 @@ const ConnectPage = () => {
                 size="icon"
                 className={`shrink-0 rounded-full h-11 w-11 transition-all ${isViewOnce ? 'bg-amber-500 hover:bg-amber-600 border-amber-500' : ''}`}
                 onClick={() => setIsViewOnce(!isViewOnce)}
-                title="Toggle View Once (E2E Encrypted)"
+                title="Toggle View Once (Always E2E Encrypted)"
               >
-                {isViewOnce ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4 text-muted-foreground" />}
+                {isViewOnce ? <Eye className="h-4 w-4" /> : <Eye className="h-4 w-4 text-muted-foreground opacity-50" />}
               </Button>
               <Input 
                 placeholder={isViewOnce ? "Type a secure message..." : "Type a message..."} 
@@ -536,11 +609,16 @@ const ConnectPage = () => {
                 <Send className="h-4 w-4 ml-0.5" />
               </Button>
             </div>
-            {isViewOnce && !activeChat?.publicKey && (
-              <p className="text-xs text-red-500 mt-2 ml-14">Cannot send encrypted message: User has not shared their public key.</p>
-            )}
-            {isViewOnce && activeChat?.publicKey && (
-              <p className="text-xs text-amber-500 mt-2 ml-14">Message will be end-to-end encrypted and deleted after viewing.</p>
+            {activeChat?.publicKey ? (
+              <p className="text-xs text-green-500 mt-2 ml-14 flex items-center gap-1">
+                <Lock className="h-3 w-3" />
+                This conversation is end-to-end encrypted.
+              </p>
+            ) : (
+              <p className="text-xs text-red-500 mt-2 ml-14 flex items-center gap-1">
+                <X className="h-3 w-3" />
+                Peer hasn't set up E2E keys. Messages are sent in plaintext.
+              </p>
             )}
           </div>
         </SheetContent>

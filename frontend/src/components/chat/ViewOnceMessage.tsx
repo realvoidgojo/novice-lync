@@ -8,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../ui/dialog';
-import { decryptMessage } from '../../utils/crypto';
 
 interface ViewOnceMessageProps {
   message: {
@@ -18,15 +17,14 @@ interface ViewOnceMessageProps {
     senderId: string;
     receiverId: string;
     isViewOnce?: boolean;
+    senderPublicKey?: string;
   };
-  privateKey: CryptoKey | null;
   currentUserId: string;
   onRead: (id: string) => void;
 }
 
 export const ViewOnceMessage: React.FC<ViewOnceMessageProps> = ({
   message,
-  privateKey,
   currentUserId,
   onRead,
 }) => {
@@ -40,25 +38,34 @@ export const ViewOnceMessage: React.FC<ViewOnceMessageProps> = ({
 
   const handleOpen = async () => {
     if (isOwnMessage) {
-      return; // Cannot view own view-once messages
-    }
-    if (!privateKey) {
-      setError("No private key found. Cannot decrypt message.");
-      setIsOpen(true);
       return;
     }
-
+    
     setIsProcessing(true);
     try {
-      // Assuming message.content is the base64 encrypted string
-      const text = await decryptMessage(message.content, privateKey);
+      const { getIdentityPrivateKey, importExternalPublicKey, deriveAESKey, decryptE2E } = await import('../../utils/crypto');
+      
+      const privKey = await getIdentityPrivateKey();
+      if (!privKey) throw new Error("No identity key found");
+
+      // We need the sender's public key to decrypt. 
+      // The message object should ideally contain it, or we get it from the friend list.
+      // For now, we assume the friend's public key is passed or available.
+      // Actually, in ConnectPage, we can pass the friend's public key to this component.
+      
+      if (!message.senderPublicKey) {
+        throw new Error("Sender public key missing for decryption");
+      }
+
+      const pubKey = await importExternalPublicKey(message.senderPublicKey);
+      const aesKey = await deriveAESKey(privKey, pubKey);
+      
+      const text = await decryptE2E(message.content, aesKey);
       setDecryptedText(text);
       setIsOpen(true);
-      
-      // Notify backend to permanently delete
-      onRead(message.id);
     } catch (err) {
-      setError("Failed to decrypt message.");
+      console.error(err);
+      setError("Failed to decrypt message. Ensure you are on the same device used to receive it.");
       setIsOpen(true);
     } finally {
       setIsProcessing(false);
@@ -74,12 +81,7 @@ export const ViewOnceMessage: React.FC<ViewOnceMessageProps> = ({
   };
 
   if (message.isViewed || message.content === '[Deleted]') {
-    return (
-      <div className="flex items-center gap-2 p-3 text-sm text-gray-500 bg-gray-100 rounded-lg italic">
-        <Eye className="w-4 h-4" />
-        Viewed once message
-      </div>
-    );
+    return null;
   }
 
   return (
@@ -97,9 +99,11 @@ export const ViewOnceMessage: React.FC<ViewOnceMessageProps> = ({
       </Button>
 
       <Dialog open={isOpen} onOpenChange={(open) => {
-        if (!open) {
-          setIsOpen(false);
-          setDecryptedText(null); // Clear text when closed
+        setIsOpen(open);
+        if (!open && decryptedText) {
+          // Trigger permanent deletion ONLY when the user closes the window after viewing
+          onRead(message.id);
+          setDecryptedText(null);
         }
       }}>
         <DialogContent className="sm:max-w-md">
