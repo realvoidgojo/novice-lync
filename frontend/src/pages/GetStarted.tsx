@@ -61,11 +61,9 @@ const GetStarted = () => {
   const [mentorData, setMentorData] = useState({
     fullName: "",
     email: "",
+    department: "",
     designation: "",
-    expertise: "",
-    bio: "",
     linkedinUrl: "",
-    githubUsername: "",
     password: "",
     confirmPassword: ""
   });
@@ -467,49 +465,41 @@ const GetStarted = () => {
               <Input required value={mentorData.fullName} onChange={e => setMentorData({...mentorData, fullName: e.target.value})} placeholder="Dr. John Smith" className="bg-background/50" />
             </div>
             <div className="grid gap-2">
-              <Label>Designation</Label>
-              <Input required value={mentorData.designation} onChange={e => setMentorData({...mentorData, designation: e.target.value})} placeholder="Senior Engineer at Google" className="bg-background/50" />
+              <Label>Work Email</Label>
+              <Input type="email" required value={mentorData.email} onChange={e => setMentorData({...mentorData, email: e.target.value})} placeholder="john.smith@company.com" className="bg-background/50" />
             </div>
           </div>
-          
-          <div className="grid gap-2">
-            <Label>Work Email</Label>
-            <Input type="email" required value={mentorData.email} onChange={e => setMentorData({...mentorData, email: e.target.value})} placeholder="john.smith@google.com" className="bg-background/50" />
-          </div>
 
           <div className="grid gap-2">
-            <Label>Expertise (Comma Separated)</Label>
-            <Input required value={mentorData.expertise} onChange={e => setMentorData({...mentorData, expertise: e.target.value})} placeholder="React, Node.js, System Design" className="bg-background/50" />
-          </div>
-
-          <div className="grid gap-2">
-            <Label>Bio</Label>
-            <Input value={mentorData.bio} onChange={e => setMentorData({...mentorData, bio: e.target.value})} placeholder="Briefly describe your experience..." className="bg-background/50" />
+            <Label>Department</Label>
+            <Input required value={mentorData.department} onChange={e => setMentorData({...mentorData, department: e.target.value})} placeholder="Computer Science" className="bg-background/50" />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
+              <Label>Designation</Label>
+              <Input required value={mentorData.designation} onChange={e => setMentorData({...mentorData, designation: e.target.value})} placeholder="Senior Engineer" className="bg-background/50" />
+            </div>
+            <div className="grid gap-2">
               <Label>LinkedIn URL</Label>
               <Input value={mentorData.linkedinUrl} onChange={e => setMentorData({...mentorData, linkedinUrl: e.target.value})} placeholder="linkedin.com/in/..." className="bg-background/50" />
             </div>
-            <div className="grid gap-2">
-              <Label>GitHub Username</Label>
-              <Input value={mentorData.githubUsername} onChange={e => setMentorData({...mentorData, githubUsername: e.target.value})} placeholder="github_user" className="bg-background/50" />
-            </div>
           </div>
 
-          <div className="grid gap-2">
-            <Label>Password</Label>
-            <div className="relative">
-              <Input type={showPassword ? "text" : "password"} required value={mentorData.password} onChange={e => setMentorData({...mentorData, password: e.target.value})} className="bg-background/50" />
-              <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent" onClick={() => setShowPassword(!showPassword)}>
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </Button>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label>Password</Label>
+              <div className="relative">
+                <Input type={showPassword ? "text" : "password"} required value={mentorData.password} onChange={e => setMentorData({...mentorData, password: e.target.value})} className="bg-background/50" />
+                <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent" onClick={() => setShowPassword(!showPassword)}>
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </Button>
+              </div>
             </div>
-          </div>
-          <div className="grid gap-2">
-            <Label>Confirm Password</Label>
-            <Input type={showPassword ? "text" : "password"} required value={mentorData.confirmPassword} onChange={e => setMentorData({...mentorData, confirmPassword: e.target.value})} className="bg-background/50" />
+            <div className="grid gap-2">
+              <Label>Confirm Password</Label>
+              <Input type={showPassword ? "text" : "password"} required value={mentorData.confirmPassword} onChange={e => setMentorData({...mentorData, confirmPassword: e.target.value})} className="bg-background/50" />
+            </div>
           </div>
 
           <div className="flex justify-between mt-8 pt-4">

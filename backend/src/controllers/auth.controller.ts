@@ -228,8 +228,8 @@ export const registerStaff = async (req: Request, res: Response): Promise<void> 
 export const registerMentor = async (req: Request, res: Response): Promise<void> => {
   try {
     const {
-      email, password, fullName, expertise, bio, designation,
-      linkedinUrl, githubUsername, avatar
+      email, password, fullName, department, designation,
+      linkedinUrl, avatar
     } = req.body;
 
     if (!email || !password || !fullName) {
@@ -245,21 +245,15 @@ export const registerMentor = async (req: Request, res: Response): Promise<void>
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const parsedExpertise = typeof expertise === 'string'
-      ? expertise.split(',').map(s => s.trim()).filter(Boolean)
-      : (Array.isArray(expertise) ? expertise : []);
 
     const user = await prisma.user.create({
       data: {
         email,
         password: hashedPassword,
         fullName,
-        expertise: parsedExpertise,
-        bio: bio || null,
+        department,
         designation: designation || null,
         linkedinUrl: linkedinUrl || null,
-        githubUsername: githubUsername || null,
-        avatar: avatar || null,
         role: 'MENTOR',
         isVerified: false
       }
