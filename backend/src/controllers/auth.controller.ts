@@ -2,7 +2,10 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../lib/prisma.js';
-const JWT_SECRET = process.env.JWT_SECRET || 'supersecret_for_dev';
+if (!process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET environment variable is not defined');
+}
+const JWT_SECRET = process.env.JWT_SECRET;
 
 export const login = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -292,31 +295,5 @@ export const getMe = async (req: any, res: Response): Promise<void> => {
   }
 }
 
-export const resetPassword = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { email, newPassword } = req.body;
 
-    if (!email || !newPassword) {
-      res.status(400).json({ error: 'Email and new password are required' });
-      return;
-    }
-
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      res.status(404).json({ error: 'User not found' });
-      return;
-    }
-
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { password: hashedPassword }
-    });
-
-    res.json({ success: true, message: 'Password reset successfully' });
-  } catch (error) {
-    console.error('Reset Password Error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
-};
 

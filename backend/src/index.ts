@@ -24,7 +24,17 @@ app.use(cors({
   origin: allowedOrigins,
   credentials: true
 }));
-app.use(express.json());
+
+// Use raw parser for GitHub webhooks to verify HMAC
+app.use('/api/github/webhook', express.raw({ type: 'application/json' }));
+
+// Use JSON parser for all other routes
+app.use((req, res, next) => {
+  if (req.path === '/api/github/webhook') {
+    return next();
+  }
+  express.json()(req, res, next);
+});
 
 // Main API Router
 app.use('/api', apiRoutes);
@@ -78,15 +88,7 @@ app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok', uptime: process.uptime() });
 });
 
-app.get('/api/debug-github', async (req, res) => {
-  const projects = await prisma.project.findMany({
-    include: { team: { include: { lead: true } } }
-  });
-  const users = await prisma.user.findMany({
-    where: { githubInstallationId: { not: null } }
-  });
-  res.json({ projects: projects.map(p => ({ title: p.title, repo: p.githubRepo, lead: p.team.lead.fullName, leadInst: p.team.lead.githubInstallationId })), users: users.map(u => ({ name: u.fullName, inst: u.githubInstallationId })) });
-});
+
 
 httpServer.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);

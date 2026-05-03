@@ -1,0 +1,280 @@
+Novice Lync — Codebase Audit & Production-Readiness Plan
+1. CRITICAL SECURITY VULNERABILITIES
+1.1 Unauthenticated Password Reset (Severity: Critical)
+File: backend/src/controllers/auth.controller.ts:295–321
+The POST /api/auth/reset-password endpoint accepts { email, newPassword } and sets a new password for any user without requiring OTP, email verification, a current-password confirmation, or any form of identity proof. Any attacker who knows a user's email can take over their account instantly.
+Fix: Remove this endpoint entirely or replace it with a proper flow: issue a time-limited signed reset token to the user's email, then verify that token before allowing the password change.
+
+1.2 Hardcoded JWT Secret Fallback (Severity: Critical)
+Files: backend/src/middleware/auth.middleware.ts:4, backend/src/controllers/auth.controller.ts:5
+
+ts
+const JWT_SECRET = process.env.JWT_SECRET || 'supersecret_for_dev';
+If JWT_SECRET is absent from the environment (e.g., misconfigured on Render), the app silently falls back to a publicly known secret. Any attacker can forge valid JWTs for any user.
+Fix: Remove the fallback. If JWT_SECRET is not set, throw on startup:
+
+ts
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) throw new Error('JWT_SECRET must be set');
+1.3 Unauthenticated Debug Endpoint Leaking Sensitive Data (Severity: Critical)
+File: backend/src/index.ts:81–89
+GET /api/debug-github is completely unprotected and returns GitHub installation IDs, project repo URLs, and full names for every project and user with an installation. This data can be used to impersonate GitHub App access.
+Fix: Delete this endpoint entirely before any production deployment.
+
+1.4 GitHub Webhook Has No Signature Verification (Severity: High)
+File: backend/src/controllers/github.controller.ts:172–194
+The POST /github/webhook handler processes the body without verifying the X-Hub-Signature-256 HMAC that GitHub sends. Any internet user can forge a webhook payload and trigger database writes (e.g., clearing githubInstallationId for arbitrary users).
+Fix: Verify the HMAC using crypto.timingSafeEqual against the raw request body with GITHUB_WEBHOOK_SECRET before processing. Use an express.raw body parser for this route specifically.
+
+1.5 Missing Ownership Check on acceptConnection / declineConnection (Severity: High)
+File: backend/src/controllers/connection.controller.ts:137–163
+acceptConnection updates a ConnectionRequest to ACCEPTED by requestId only, with no check that req.user.id is the receiverId of that request. Any authenticated user can accept anyone else's connection request by guessing or iterating UUIDs. declineConnection has the same gap.
+Fix: Add WHERE receiverId = req.user.id to the update query, or fetch the record first and verify ownership.
+
+1.6 sendMessage Has No Friendship Verification (Severity: High)
+File: backend/src/controllers/connection.controller.ts:398–428
+Any authenticated user can POST /dashboard/connections/chat/:friendId with any friendId. There is no check that a ConnectionRequest with status ACCEPTED exists between sender and receiver. This enables unsolicited DMs and scraping of user IDs.
+Fix: Before creating the message, query ConnectionRequest for an ACCEPTED request between userId and friendId in either direction. Return 403 if none exists.
+
+1.7 Bulk User Import Without Password Hashing (Severity: High)
+File: backend/src/controllers/admin.controller.ts:128–149
+bulkImportUsers passes the raw users array from the request body directly into prisma.user.createMany. If the admin sends plain-text passwords, they are stored in plain text. Additionally, there is no validation of the role field, allowing an admin to create other ADMIN users programmatically.
+Fix: Hash each user's password with bcrypt.hash before bulk insert. Whitelist allowed fields and validate the role against permitted values.
+
+1.8 Full User Object (Including Password Hash) Returned in Responses (Severity: Medium)
+File: backend/src/controllers/github.controller.ts:104–109, 121–130
+Both saveGithubInstallation and deleteGithubInstallation return user: updatedUser in the response body, which includes the bcrypt password hash. While bcrypt hashes are not directly reversible, returning them is a security anti-pattern and violates the principle of least information disclosure.
+Fix: Destructure out password before sending, consistent with what auth.controller.ts and user.controller.ts already do.
+
+1.9 Hardcoded Staff Access Code Fallback (Severity: Medium)
+File: backend/src/controllers/auth.controller.ts:186
+
+ts
+const EXPECTED_ACCESS_CODE = process.env.STAFF_ACCESS_CODE || 'LYNC_STAFF_2026';
+Similar to the JWT secret issue, if the env var is not set the fallback 'LYNC_STAFF_2026' is a known value that anyone who has seen the source code can use to register as INSTITUTION-role staff.
+Fix: Remove the fallback and throw at startup if not set.
+
+1.10 SSL Certificate Validation Disabled for Database Connection (Severity: Medium)
+File: backend/src/lib/prisma.ts:15
+
+ts
+ssl: { rejectUnauthorized: false }
+This disables TLS certificate verification, making the database connection vulnerable to man-in-the-middle attacks on the network.
+Fix: For production, set rejectUnauthorized: true and supply the correct CA certificate via process.env.DATABASE_CA_CERT if the DB uses a self-signed cert. Use rejectUnauthorized: false only in a local dev environment branch.
+
+2. HIGH-PRIORITY RELIABILITY & STABILITY ISSUES
+2.1 In-Memory Stats Cache Does Not Scale (Severity: High)
+File: backend/src/controllers/dashboard.controller.ts:5–6
+
+ts
+const statsCache = new Map<string, { data: any, timestamp: number }>();
+This module-level Map is ephemeral: it is lost on every deployment or server restart, and silently diverges across horizontal replicas. It also holds onto all cached user data for the process lifetime.
+Fix: Move caching to Redis (or similar external store) using a library such as ioredis. If Redis is not feasible for the beta, at minimum replace with a proper LRU with a bounded size to prevent unbounded memory growth.
+
+2.2 getRecommendedConnections Loads All Students Without Pagination (Severity: High)
+File: backend/src/controllers/connection.controller.ts:8–18
+
+ts
+const allStudents = await prisma.user.findMany({ where: { role: "STUDENT" }, include: { teams: true, sentRequests: true, receivedRequests: true } });
+This loads every student record (with relations) into memory on every request. At 10,000+ users this will exhaust memory and time out. Math.random() noise on the score also means results change every call.
+Fix: Perform the scoring query in the database using computed columns or materialized views. At minimum, add a take + cursor-based pagination and remove Math.random() in favor of a deterministic tiebreaker.
+
+2.3 getAllTeams Has No Pagination or Filtering (Severity: High)
+File: backend/src/controllers/team.controller.ts:29–44
+Returns all teams including all nested relations (lead, mentor, members, projects) with zero pagination. As the dataset grows, this will degrade rapidly.
+Fix: Add cursor-based pagination (take, cursor), and narrow the include to only the fields the frontend actually consumes.
+
+2.4 Weekly Log Generation Is a Sequential Waterfall of Expensive Operations (Severity: High)
+File: backend/src/controllers/mentor.controller.ts:432–491
+For each of 4 weeks, the handler makes: (a) a GitHub commit list API call, then (b) an AI/Gemini service call. These are executed sequentially in a for loop, meaning a single request can take 4 × (GitHub RTT + Gemini RTT) ≈ 20+ seconds. This will frequently exceed HTTP timeout limits.
+Fix: Parallelize with Promise.allSettled across the 4 weeks. Move AI summary generation to a background job (or queue it and return a "generating..." status) rather than blocking the HTTP response. Cache completed summaries in the existing WeeklyLog table (already done for logs that aren't "stale"—expand this logic).
+
+2.5 No Rate Limiting on Any Endpoint (Severity: High)
+No route in backend/src/routes.ts has rate limiting. The auth endpoints (/auth/login, /auth/register/*, /auth/reset-password) are trivially brute-forceable.
+Fix: Add express-rate-limit middleware. Apply strict limits to auth endpoints (e.g., 10 req / 15 min per IP) and more lenient limits to API endpoints.
+
+2.6 No Input Validation Framework (Severity: High)
+Input validation is performed ad hoc and inconsistently. Many critical controllers do not validate field types, lengths, or formats before passing data to Prisma.
+Fix: Adopt zod (already a frontend dependency) for shared schema validation. Create shared validation schemas for all request bodies and apply them in Express via a small validation middleware before each route handler.
+
+2.7 emitProjectUpdate Creates Extra DB Round-Trip After Every Toggle (Severity: Medium)
+File: backend/src/controllers/milestone.controller.ts:6–58
+Every milestone or sub-milestone toggle fires emitProjectUpdate, which re-fetches all milestones, updates the project, creates a ProgressSnapshot, and then re-fetches the project again to find team members to invalidate the cache. This is 4+ DB queries on every single checkbox toggle.
+Fix: Pass the necessary data into emitProjectUpdate rather than re-querying, and batch the cache invalidation.
+
+3. DATA INTEGRITY ISSUES
+3.1 Achievement Auto-Approved Without Validation (Severity: Medium)
+File: backend/src/controllers/achievement.controller.ts:141–162
+
+ts
+status: 'APPROVED', // User requested zero validation
+All competitive achievements are immediately approved regardless of content. This undermines the purpose of the approval workflow.
+Fix: Change the default status back to 'PENDING' and let the admin approval flow handle it. Optionally, implement the same URL-based heuristic as certifications.
+
+3.2 Points Not Updated When Admin Manually Approves a Certification (Severity: Medium)
+File: backend/src/controllers/admin.controller.ts:30–57
+The approveCertification endpoint updates the status to APPROVED but does not increment the user's points. Only the auto-approval path in createCertification awards points.
+Fix: When status === 'APPROVED' in approveCertification, also query the certification's points value and prisma.user.update({ data: { points: { increment: cert.points } } }).
+
+3.3 Progress Calculation Logic Duplicated in Five Places (Severity: Medium)
+The same milestone/sub-task progress calculation appears in:
+
+mentor.controller.ts:40–57 and 133–150
+admin.controller.ts:218–233 and 289–302
+dashboard.controller.ts:78–89
+milestone.controller.ts:13–22
+Each is a slightly different copy, creating divergence risk.
+Fix: Extract into a single calculateProjectProgress(milestones) utility function in a shared location (e.g., src/utils/progress.ts).
+
+4. CODE QUALITY & MAINTAINABILITY
+4.1 Development Scratch Files Committed to Repository (Severity: Medium)
+Files: backend/scratch.ts, backend/scratch_test.ts, backend/check_user.ts, backend/test_db.ts
+These files contain hardcoded production user IDs and direct database queries. They serve no runtime purpose and expose internal data model assumptions.
+Fix: Delete all four files and add them to .gitignore.
+
+4.2 Debug Console Statements Left in Production Code (Severity: Low)
+Files: backend/src/controllers/achievement.controller.ts:8,20,27,59 ([Backend DEBUG]), connection.controller.ts:170,173,179,189 ([Connection Debug]), multiple controllers.
+These pollute production logs and can reveal internal state.
+Fix: Remove all debug-only console.log statements. Use a proper logger (e.g., pino or winston) with configurable log levels.
+
+4.3 Pervasive any Type Usage (Severity: Low)
+Many controller functions are typed req: any instead of AuthRequest, and several Prisma calls use as any to suppress type errors (e.g., user.controller.ts:28, auth.controller.ts:167, project.controller.ts:264).
+Fix: Replace req: any with AuthRequest from auth.middleware.ts. Fix or refactor the Prisma schema/types to avoid the as any casts.
+
+4.4 Inconsistent Error Response Shape (Severity: Low)
+Some routes return { error: "..." }, others return { message: "..." }. The frontend API client (frontend/src/lib/api.ts:62) only reads error.error, making it blind to message-shaped errors.
+Fix: Standardize all error responses to { error: "..." } and audit all frontend error message reads.
+
+4.5 Dangerous Build Script (Severity: Medium)
+File: backend/package.json:8
+
+JSON
+"build": "prisma generate && prisma db push --accept-data-loss && tsc"
+--accept-data-loss silently drops columns or data on schema changes during every production build. This is appropriate only for early-stage development.
+Fix: Remove --accept-data-loss. Use prisma migrate deploy for production deployments with properly reviewed migration files.
+
+5. FRONTEND ISSUES
+5.1 No Route Guards — Authenticated Routes Are Unprotected (Severity: High)
+File: frontend/src/App.tsx:44–54
+Routes /dashboard/*, /mentor/*, and /admin/* have no authentication wrapper. The only "guard" is in DashboardLayout.tsx:22–27, which checks for a token in localStorage (not whether it's valid) and redirects to /auth. There is no role check — a STUDENT can navigate to /admin and see the UI.
+Fix: Create a <ProtectedRoute role={...}> wrapper component that checks useAuth().user, redirects if unauthenticated, and verifies the required role. Wrap each top-level route in App.tsx.
+
+5.2 ADMIN Role Not Handled After Login (Severity: Medium)
+File: frontend/src/pages/Auth.tsx:14–22
+The post-login redirect handles MENTOR → /mentor/dashboard and INSTITUTION → /admin, but the ADMIN role is not covered. An ADMIN user lands on /dashboard instead.
+Fix: Add else if (user.role === 'ADMIN') navigate("/admin"); to the redirect logic.
+
+5.3 /:username Route Catches All Unknown Paths Before the NotFound Route (Severity: Medium)
+File: frontend/src/App.tsx:52–54
+
+TSX
+<Route path="/:username" element={<PublicProfile />} />
+<Route path="*" element={<NotFound />} />
+React Router will match /:username before * for any single-segment path (e.g., /some-random-page), rendering PublicProfile and then hitting a 404 API call. The * route is effectively unreachable for single-segment paths.
+Fix: Move public profile to an explicit prefix, e.g., path="/u/:username", or add a guard in PublicProfile to redirect to 404 when the user API call returns 404.
+
+5.4 JWT Stored in localStorage (XSS Risk) (Severity: Medium)
+File: frontend/src/lib/api.ts:41–42
+Tokens stored in localStorage are accessible to any JavaScript running on the page (including injected XSS scripts).
+Fix: For the beta, add a clear comment about this known trade-off. For production, migrate to HttpOnly cookies set by the backend on login, removing the need for the frontend to manually attach the Authorization header.
+
+5.5 Hard Page Redirect on 401 Loses Application State (Severity: Low)
+File: frontend/src/lib/api.ts:54–58
+
+ts
+window.location.href = '/auth?sessionExpired=true';
+This causes a full page reload, losing all React state, query cache, and in-progress form data. React Query also has no chance to cancel pending requests.
+Fix: Use React Router's useNavigate hook, or emit a custom event that AuthContext subscribes to, to perform a soft navigation.
+
+5.6 No React Error Boundary (Severity: Low)
+File: frontend/src/App.tsx
+There is no <ErrorBoundary> component wrapping the application. If any component throws during render, the entire app unmounts with a blank screen.
+Fix: Wrap the <Routes> block in an ErrorBoundary component that displays a user-friendly fallback UI and optionally reports the error.
+
+5.7 useMentorAnalytics Polls Every 30s and Makes Expensive Calls (Severity: Medium)
+File: frontend/src/hooks/useMentorData.ts:15
+
+ts
+refetchInterval: 30000,
+The mentor analytics endpoint queries multiple related tables and, when GitHub is connected, potentially makes GitHub API calls in the background. Polling every 30 seconds from all active mentor sessions will quickly saturate both the backend and GitHub's API rate limits.
+Fix: Remove refetchInterval or increase it significantly (e.g., 5–10 minutes). Let users manually trigger a refresh via a button.
+
+5.8 Community Banner Is a Hardcoded Unsplash URL (Severity: Low)
+File: backend/src/controllers/community.controller.ts:19,60
+Every community response returns the same hardcoded Unsplash photo URL as the banner. This is likely a placeholder that was never replaced, and Unsplash's terms do not allow hotlinking from production apps without a proper API key.
+Fix: Add a banner field to the Community schema and store/serve actual images via Supabase Storage.
+
+6. PERFORMANCE BOTTLENECKS
+6.1 N+1 GitHub API Calls in Dashboard Stats (Severity: High)
+File: backend/src/controllers/dashboard.controller.ts:76–136
+GitHub API calls are made sequentially inside a for...of loop over userProjects. If a user is in 3 projects, this makes 6+ serial GitHub API calls.
+Fix: Wrap all GitHub calls in Promise.allSettled(userProjects.map(...)) to parallelize them.
+
+6.2 getRepoCommits Makes Two API Calls Per Request (Severity: Low)
+File: backend/src/services/github.service.ts:253–271
+One call for the actual commits and a separate per_page: 1 call just to get the total count from the link header. This doubles GitHub API usage.
+Fix: Extract the total count from the link header of the main response if it returns a page with the link header. Only fall back to a second request when necessary.
+
+7. ENVIRONMENT & CONFIGURATION
+7.1 No .env.example File (Severity: Medium)
+There is no .env.example file documenting required environment variables. Setting up a new instance or onboarding a contributor requires reading source code to discover every required variable.
+Fix: Create backend/.env.example listing all required variables:
+
+Code
+DATABASE_URL=
+JWT_SECRET=
+GITHUB_APP_ID=
+GITHUB_PRIVATE_KEY=
+GITHUB_OAUTH_CLIENT_ID=
+GITHUB_OAUTH_CLIENT_SECRET=
+GITHUB_WEBHOOK_SECRET=
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+STAFF_ACCESS_CODE=
+FRONTEND_URL=
+GEMINI_API_KEY=
+GOOGLE_SAFE_BROWSING_API_KEY=
+7.2 Supabase Client Uses Non-null Assertions Without Startup Checks (Severity: Low)
+File: backend/src/lib/supabase.ts:3–6
+process.env.SUPABASE_URL! and process.env.SUPABASE_ANON_KEY! will be undefined at runtime if the env vars are missing—TypeScript's ! only suppresses the type error, not the runtime error. The bug surfaces only on the first Supabase operation.
+Fix: Add a startup check for all required env variables using a validation function or a library like envalid.
+
+
+PRIORITIZED IMPLEMENTATION ROADMAP
+Phase 1 — Block Production (Do before any public release)
+Fix unauthenticated password reset endpoint
+Remove hardcoded JWT secret fallback (fail fast on missing env var)
+Delete /api/debug-github endpoint
+Add GitHub webhook signature verification
+Add ownership checks to acceptConnection, declineConnection, and sendMessage
+Add route guards to frontend (ProtectedRoute component)
+Remove all scratch files from the repository
+Fix the build script (--accept-data-loss → prisma migrate deploy)
+Create .env.example
+
+
+Phase 2 — Stability & Reliability (Before beta with real users)
+Add rate limiting to all endpoints, especially auth routes
+Add zod validation to all request handlers
+Add pagination to getAllTeams and getRecommendedConnections
+Parallelize GitHub API calls in dashboard stats and weekly logs
+Extract progress calculation into a shared utility
+Fix password hashing in bulkImportUsers
+Fix points not being awarded on manual certification approval
+Remove debug console statements; introduce a structured logger
+Fix ADMIN role redirect in Auth.tsx
+Fix the /:username route catching NotFound paths
+Remove refetchInterval from useMentorAnalytics
+
+
+Phase 3 — Polish & Production Hardening (Post-beta)
+Move in-memory cache to Redis
+Move weekly log AI generation to a background job/queue
+Standardize all error response shapes
+Add React error boundary
+Migrate JWT from localStorage to HttpOnly cookies
+Change achievement default status from APPROVED to PENDING
+Add a startup env-var validation module
+Set ssl.rejectUnauthorized: true and supply proper CA cert
+Add community banner field to schema and serve real images
+Remove the second "count-only" API call in getRepoCommits

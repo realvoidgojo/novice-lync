@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { matchProjects } from './controllers/match.controller.js';
 import { authMiddleware, optionalAuth } from './middleware/auth.middleware.js';
-import { login, registerStudent, registerStaff, registerMentor, verifyGithub, getMe, resetPassword } from './controllers/auth.controller.js';
+import { login, registerStudent, registerStaff, registerMentor, verifyGithub, getMe } from './controllers/auth.controller.js';
 import { getStats, getActivity } from './controllers/dashboard.controller.js';
 import { getProjects, getProjectById, updateProject, createProject, deleteProject, updateProjectMilestones, updateProjectTasks, getProjectTeamStats } from './controllers/project.controller.js';
 import { getAllEvents, createEvent, deleteEvent, joinEvent } from './controllers/event.controller.js';
@@ -20,7 +20,7 @@ import { roleMiddleware } from './middleware/role.middleware.js';
 const router = Router();
 
 router.post('/auth/login', login);
-router.post('/auth/reset-password', resetPassword);
+
 router.post('/auth/register/student', registerStudent);
 router.post('/auth/register/staff', registerStaff);
 router.post('/auth/register/mentor', registerMentor);

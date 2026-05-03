@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import crypto from 'crypto';
 import { prisma } from '../lib/prisma.js';
 import { getRepoInsights, getRepoCommits, getRepoBranches, getRepoCollaborators, getRepoContributorStats } from '../services/github.service.js';
 import { App } from 'octokit';
@@ -170,13 +171,35 @@ export const getStudentInsights = async (req: Request, res: Response): Promise<v
 };
 
 export const handleGithubWebhook = async (req: Request, res: Response): Promise<void> => {
+  const signature = req.headers['x-hub-signature-256'];
+  const secret = process.env.GITHUB_WEBHOOK_SECRET;
+
+  // HMAC Verification
+  if (secret) {
+    if (!signature) {
+      res.status(401).send('Missing signature');
+      return;
+    }
+
+    const hmac = crypto.createHmac('sha256', secret);
+    const digest = Buffer.from('sha256=' + hmac.update(req.body).digest('hex'), 'utf8');
+    const checksum = Buffer.from(signature as string, 'utf8');
+
+    if (checksum.length !== digest.length || !crypto.timingSafeEqual(digest, checksum)) {
+      res.status(401).send('Invalid signature');
+      return;
+    }
+  }
+
+  // Parse payload from raw buffer
+  const payload = Buffer.isBuffer(req.body) ? JSON.parse(req.body.toString()) : req.body;
   const event = req.headers['x-github-event'];
-  const action = req.body.action;
+  const action = payload.action;
 
   try {
     // Listen for uninstall event from GitHub
     if (event === 'installation' && action === 'deleted') {
-      const installationId = req.body.installation?.id?.toString();
+      const installationId = payload.installation?.id?.toString();
       if (installationId) {
         await prisma.user.updateMany({
           where: { githubInstallationId: installationId },

@@ -137,11 +137,27 @@ export const getPendingRequests = async (req: any, res: Response) => {
 export const acceptConnection = async (req: any, res: Response) => {
   try {
     const { requestId } = req.body;
-    const request = await prisma.connectionRequest.update({
+    const userId = req.user.id;
+
+    const request = await prisma.connectionRequest.findUnique({
+      where: { id: requestId }
+    });
+
+    if (!request) {
+      res.status(404).json({ error: 'Connection request not found' });
+      return;
+    }
+
+    if (request.receiverId !== userId) {
+      res.status(403).json({ error: 'You are not authorized to accept this request' });
+      return;
+    }
+
+    const updatedRequest = await prisma.connectionRequest.update({
       where: { id: requestId },
       data: { status: "ACCEPTED" }
     });
-    res.json(request);
+    res.json(updatedRequest);
   } catch (error) {
     console.error('Accept Connection Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
@@ -151,6 +167,22 @@ export const acceptConnection = async (req: any, res: Response) => {
 export const declineConnection = async (req: any, res: Response) => {
   try {
     const { requestId } = req.body;
+    const userId = req.user.id;
+
+    const request = await prisma.connectionRequest.findUnique({
+      where: { id: requestId }
+    });
+
+    if (!request) {
+      res.status(404).json({ error: 'Connection request not found' });
+      return;
+    }
+
+    if (request.receiverId !== userId) {
+      res.status(403).json({ error: 'You are not authorized to decline this request' });
+      return;
+    }
+
     await prisma.connectionRequest.update({
       where: { id: requestId },
       data: { status: "REJECTED" }
@@ -403,6 +435,22 @@ export const sendMessage = async (req: any, res: Response) => {
     
     if (!content) {
       res.status(400).json({ error: "Content is required" });
+      return;
+    }
+
+    // Security Check: Verify that an ACCEPTED connection exists between users
+    const connection = await prisma.connectionRequest.findFirst({
+      where: {
+        status: "ACCEPTED",
+        OR: [
+          { senderId: userId, receiverId: friendId },
+          { senderId: friendId, receiverId: userId }
+        ]
+      }
+    });
+
+    if (!connection) {
+      res.status(403).json({ error: "You can only send messages to accepted connections" });
       return;
     }
 

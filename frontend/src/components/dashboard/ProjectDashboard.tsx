@@ -690,7 +690,7 @@ const ProjectDashboard = () => {
             <TabsTrigger value="overview">Overview</TabsTrigger>
             {(isAdmin || !isReadOnly) && <TabsTrigger value="milestones">Milestones</TabsTrigger>}
             <TabsTrigger value="team">Team</TabsTrigger>
-            {(isAdmin || !isReadOnly) && <TabsTrigger value="tasks">Tasks (Kanban)</TabsTrigger>}
+            {!isReadOnly && <TabsTrigger value="tasks">Tasks (Kanban)</TabsTrigger>}
             <TabsTrigger value="github" className="flex items-center gap-1">
               <Github size={14} />
               <span>GitHub</span>

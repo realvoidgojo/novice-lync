@@ -15,13 +15,14 @@ const Certifications = lazy(() => import("./pages/Certifications"));
 const PublicProfile = lazy(() => import("./pages/PublicProfile"));
 const MentorPage = lazy(() => import("./pages/Mentor"));
 import { ThemeProvider } from "./contexts/ThemeContext";
-import { AuthProvider } from "./contexts/AuthContext";
+import { AuthProvider, useAuth } from "./contexts/AuthContext";
 
 const LoadingScreen = () => (
   <div className="flex items-center justify-center h-screen bg-background">
     <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
   </div>
 );
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -32,6 +33,22 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode, allowedRoles?: string[] }) => {
+  const { user, isLoading } = useAuth();
+  
+  if (isLoading) return <LoadingScreen />;
+  
+  if (!user) {
+    return <Navigate to="/auth" replace />;
+  }
+  
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  
+  return <>{children}</>;
+};
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -45,9 +62,34 @@ const App = () => (
               <Route path="/" element={<Index />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/get-started" element={<GetStarted />} />
-              <Route path="/dashboard/*" element={<Dashboard />} />
-              <Route path="/mentor/*" element={<MentorPage />} />
-              <Route path="/admin/*" element={<Admin />} />
+              
+              <Route 
+                path="/dashboard/*" 
+                element={
+                  <ProtectedRoute>
+                    <Dashboard />
+                  </ProtectedRoute>
+                } 
+              />
+              
+              <Route 
+                path="/mentor/*" 
+                element={
+                  <ProtectedRoute allowedRoles={['MENTOR', 'ADMIN']}>
+                    <MentorPage />
+                  </ProtectedRoute>
+                } 
+              />
+              
+              <Route 
+                path="/admin/*" 
+                element={
+                  <ProtectedRoute allowedRoles={['ADMIN', 'INSTITUTION']}>
+                    <Admin />
+                  </ProtectedRoute>
+                } 
+              />
+              
               <Route path="/certifications" element={<Certifications />} />
               <Route path="/:username" element={<PublicProfile />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
