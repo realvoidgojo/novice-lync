@@ -62,8 +62,8 @@ export const createCertification = async (req: any, res: Response) => {
       }
     }
 
-    // Auto-approve everything, no points
-    const status = 'APPROVED';
+    // Default to PENDING - requires approval from admin or mentor
+    const status = 'PENDING';
     const points = 0; 
 
     const certification = await prisma.certification.create({
@@ -94,13 +94,14 @@ export const createAchievement = async (req: any, res: Response) => {
 
     const points = 0; 
 
+    // Default to PENDING - requires approval from admin or mentor
     const achievement = await prisma.achievement.create({
       data: {
         eventName,
         organizationName,
         tags,
         userId,
-        status: 'APPROVED',
+        status: 'PENDING',
         points
       }
     });

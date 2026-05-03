@@ -14,10 +14,11 @@ import {
 } from "lucide-react";
 
 const getStatusConfig = (status: string) => {
-  switch (status) {
-    case 'approved':
+  const upperStatus = status?.toUpperCase();
+  switch (upperStatus) {
+    case 'APPROVED':
       return { icon: <CheckCircle className="w-3 h-3" />, label: 'Approved', className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' };
-    case 'rejected':
+    case 'REJECTED':
       return { icon: <XCircle className="w-3 h-3" />, label: 'Rejected', className: 'bg-red-500/10 text-red-500 border-red-500/20' };
     default:
       return { icon: <Clock className="w-3 h-3" />, label: 'Pending', className: 'bg-amber-500/10 text-amber-500 border-amber-500/20' };
