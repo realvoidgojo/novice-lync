@@ -84,11 +84,19 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['achievements', 'v2'] });
-      toast.success("Certificate submitted for review!");
+      toast.success("Certificate submitted successfully!");
       onCancel();
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.error || "Failed to submit certificate");
+      const message = error.message || "Failed to submit certificate";
+      toast.error(message);
+      
+      if (message.toLowerCase().includes("url") || message.toLowerCase().includes("google safe browsing") || message.toLowerCase().includes("malicious")) {
+        form.setError("verificationUrl", { 
+          type: "manual", 
+          message: message 
+        });
+      }
     }
   });
 

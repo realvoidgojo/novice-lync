@@ -36,7 +36,6 @@ const Mentor = () => {
           <Route path="/team/:teamId" element={<TeamReview />} />
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:projectId" element={<ProjectDashboard />} />
-          <Route path="/certifications" element={<AdminCertifications />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
       </Suspense>

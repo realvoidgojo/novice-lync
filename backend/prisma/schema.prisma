@@ -173,7 +173,7 @@ model Community {
   creator     User?             @relation("SubmittedCommunities", fields: [creatorId], references: [id])
   location    String[]          @default([])
   socialLinks Json?             @default("{}")
-  status      CommunityStatus   @default(PENDING)
+  status      CommunityStatus   @default(APPROVED)
   type        CommunityType     @default(GLOBAL)
   websiteUrl  String?
   createdAt   DateTime          @default(now())
@@ -196,7 +196,7 @@ model Certification {
   name         String
   issuer       String
   date         DateTime
-  status       CertStatus @default(PENDING)
+  status       CertStatus @default(APPROVED)
   points       Int        @default(0)
   domain       String     @default("Technology")
   userId       String
@@ -210,7 +210,7 @@ model Achievement {
   eventName        String
   organizationName String
   tags             String[]
-  status           CertStatus @default(PENDING)
+  status           CertStatus @default(APPROVED)
   points           Int        @default(0)
   userId           String
   createdAt        DateTime   @default(now())

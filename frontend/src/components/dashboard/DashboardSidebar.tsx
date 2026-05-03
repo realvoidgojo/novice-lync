@@ -123,12 +123,8 @@ const DashboardSidebar = () => {
       tooltip: "My Projects",
       essential: true
     },
-    { 
-      icon: Award, 
-      path: "/mentor/certifications", 
-      tooltip: "Certifications",
-      essential: true
-    },
+// Certifications removed from mentor sidebar
+
     { 
       icon: Settings, 
       path: "/dashboard/settings", 

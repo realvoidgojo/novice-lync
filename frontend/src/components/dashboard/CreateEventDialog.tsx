@@ -82,8 +82,15 @@ export function CreateEventDialog({ onSuccess }: { onSuccess?: () => void }) {
       onSuccess?.();
     },
     onError: (error: any) => {
-      const message = error.response?.data?.error || error.message || "Failed to create event";
+      const message = error.message || "Failed to create event";
       toast.error(message);
+      
+      if (message.toLowerCase().includes("url") || message.toLowerCase().includes("malicious") || message.toLowerCase().includes("unsafe")) {
+        form.setError("websiteUrl", {
+          type: "manual",
+          message: message
+        });
+      }
     }
   });
 

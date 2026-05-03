@@ -107,7 +107,7 @@ export const submitCommunity = async (req: any, res: Response) => {
         location: Array.isArray(location) ? location : [],
         socialLinks: socialLinks || {},
         type: 'LOCAL',
-        status: 'PENDING',
+        status: 'APPROVED',
         creatorId: userId
       }
     });

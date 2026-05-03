@@ -7,8 +7,17 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { Award, Trophy, Trash2, CheckCircle, XCircle, Clock } from "lucide-react";
+import { Award, Trophy, Trash2, CheckCircle, XCircle, Clock, Pencil } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 const getStatusConfig = (status: string) => {
   switch (status) {
@@ -44,27 +53,33 @@ const AdminCertifications = () => {
     enabled: isMentorOrAdmin,
   });
 
-  const certMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string, status: string }) => 
-      api.patch(`/mentor/certifications/${id}/approve`, { status }),
-    onSuccess: (_, variables) => {
-      toast.success(variables.status === "APPROVED" ? "Certification approved" : variables.status === "REJECTED" ? "Certification rejected" : "Certification updated");
+  const updateCertMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string, data: any }) => 
+      api.patch(`/admin/certifications/${id}`, data),
+    onSuccess: () => {
+      toast.success("Certification updated");
       queryClient.invalidateQueries({ queryKey: ['admin', 'certifications'] });
+      setIsEditDialogOpen(false);
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.error || "Failed to update certification");
+      const message = error.message || "Failed to update certification";
+      toast.error(message);
+      if (message.toLowerCase().includes("url") || message.toLowerCase().includes("google safe browsing") || message.toLowerCase().includes("malicious")) {
+        setUrlError(message);
+      }
     }
   });
 
-  const achMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string, status: string }) => 
-      api.patch(`/mentor/achievements/${id}/approve`, { status }),
-    onSuccess: (_, variables) => {
-      toast.success(variables.status === "APPROVED" ? "Achievement approved" : variables.status === "REJECTED" ? "Achievement rejected" : "Achievement updated");
+  const updateAchMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string, data: any }) => 
+      api.patch(`/admin/achievements/${id}`, data),
+    onSuccess: () => {
+      toast.success("Achievement updated");
       queryClient.invalidateQueries({ queryKey: ['admin', 'achievements'] });
+      setIsEditDialogOpen(false);
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.error || "Failed to update achievement");
+      toast.error(error.message || "Failed to update achievement");
     }
   });
 
@@ -84,12 +99,42 @@ const AdminCertifications = () => {
     }
   });
 
-  const handleCertAction = (certId: string, status: "APPROVED" | "REJECTED") => {
-    certMutation.mutate({ id: certId, status });
+  const [editingItem, setEditingItem] = useState<any>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [urlError, setUrlError] = useState<string | null>(null);
+
+  const handleEdit = (item: any, type: 'certification' | 'achievement') => {
+    setEditingItem({ ...item, type });
+    setUrlError(null);
+    setIsEditDialogOpen(true);
   };
 
-  const handleAchievementAction = (achievementId: string, status: "APPROVED" | "REJECTED") => {
-    achMutation.mutate({ id: achievementId, status });
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingItem) return;
+
+    if (editingItem.type === 'certification') {
+      updateCertMutation.mutate({ 
+        id: editingItem.id, 
+        data: {
+          name: editingItem.name,
+          issuer: editingItem.issuer,
+          date: editingItem.date,
+          credentialId: editingItem.credentialId,
+          domain: editingItem.domain,
+          verificationUrl: editingItem.verificationUrl
+        } 
+      });
+    } else {
+      updateAchMutation.mutate({ 
+        id: editingItem.id, 
+        data: {
+          eventName: editingItem.eventName,
+          organizationName: editingItem.organizationName,
+          tags: Array.isArray(editingItem.tags) ? editingItem.tags : editingItem.tags.split(',').map((t: string) => t.trim())
+        } 
+      });
+    }
   };
 
   const handleDeleteCert = (certId: string) => {
@@ -113,9 +158,7 @@ const AdminCertifications = () => {
             {user?.role === 'MENTOR' ? 'Student Credentials' : 'Manage Credentials'}
           </h2>
           <p className="text-muted-foreground mt-1">
-            {user?.role === 'MENTOR' 
-              ? 'Review and approve certifications from your assigned students' 
-              : 'View and manage all student records'}
+            View and manage all student records
           </p>
         </div>
         <div className="flex gap-3">
@@ -155,7 +198,6 @@ const AdminCertifications = () => {
                       <TableHead>Issuer</TableHead>
                       <TableHead>Domain</TableHead>
                       <TableHead>Date</TableHead>
-                      <TableHead>Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -180,34 +222,16 @@ const AdminCertifications = () => {
                           <TableCell>
                             {cert.date ? new Date(cert.date).toLocaleDateString() : "—"}
                           </TableCell>
-                          <TableCell>
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${getStatusConfig(cert.status).className}`}>
-                              {getStatusConfig(cert.status).icon}
-                              {getStatusConfig(cert.status).label}
-                            </span>
-                          </TableCell>
                           <TableCell className="text-right flex items-center justify-end gap-2">
-                            {cert.status === 'PENDING' && (
-                              <>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-8 text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/10"
-                                  onClick={() => handleCertAction(cert.id, "APPROVED")}
-                                >
-                                  <CheckCircle className="h-4 w-4 mr-1" />
-                                  Approve
-                                </Button>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-8 text-red-500 border-red-500/20 hover:bg-red-500/10"
-                                  onClick={() => handleCertAction(cert.id, "REJECTED")}
-                                >
-                                  <XCircle className="h-4 w-4 mr-1" />
-                                  Reject
-                                </Button>
-                              </>
+                            {(user?.role === 'ADMIN' || user?.role === 'INSTITUTION' || user?.role === 'STAFF') && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 text-primary hover:bg-primary/10"
+                                onClick={() => handleEdit(cert, 'certification')}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </Button>
                             )}
                             {cert.verificationUrl && (
                               <Button
@@ -221,7 +245,7 @@ const AdminCertifications = () => {
                                 </a>
                               </Button>
                             )}
-                            {user?.role === 'ADMIN' && (
+                            {(user?.role === 'ADMIN' || user?.role === 'INSTITUTION' || user?.role === 'STAFF') && (
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -261,7 +285,6 @@ const AdminCertifications = () => {
                       <TableHead>Organization</TableHead>
                       <TableHead>Tags</TableHead>
                       <TableHead>Date</TableHead>
-                      <TableHead>Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -292,36 +315,19 @@ const AdminCertifications = () => {
                           <TableCell>
                             {ach.createdAt ? new Date(ach.createdAt).toLocaleDateString() : "—"}
                           </TableCell>
-                          <TableCell>
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${getStatusConfig(ach.status).className}`}>
-                              {getStatusConfig(ach.status).icon}
-                              {getStatusConfig(ach.status).label}
-                            </span>
-                          </TableCell>
                           <TableCell className="text-right">
-                            {ach.status === 'PENDING' && (
-                              <>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-8 text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/10 mr-2"
-                                  onClick={() => handleAchievementAction(ach.id, "APPROVED")}
-                                >
-                                  <CheckCircle className="h-4 w-4 mr-1" />
-                                  Approve
-                                </Button>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-8 text-red-500 border-red-500/20 hover:bg-red-500/10"
-                                  onClick={() => handleAchievementAction(ach.id, "REJECTED")}
-                                >
-                                  <XCircle className="h-4 w-4 mr-1" />
-                                  Reject
-                                </Button>
-                              </>
+                            {(user?.role === 'ADMIN' || user?.role === 'INSTITUTION' || user?.role === 'STAFF') && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 text-primary hover:bg-primary/10"
+                                onClick={() => handleEdit(ach, 'achievement')}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </Button>
                             )}
-                            {user?.role === 'ADMIN' && (
+                            {/* Auto-approval system: Approval/Rejection buttons removed */}
+                            {(user?.role === 'ADMIN' || user?.role === 'INSTITUTION' || user?.role === 'STAFF') && (
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -342,6 +348,112 @@ const AdminCertifications = () => {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Edit Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="sm:max-w-[425px] bg-slate-900 text-slate-100 border-slate-800">
+          <DialogHeader>
+            <DialogTitle>Edit {editingItem?.type === 'certification' ? 'Certification' : 'Achievement'}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSaveEdit} className="space-y-4 py-4">
+            {editingItem?.type === 'certification' ? (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="certName">Name</Label>
+                  <Input 
+                    id="certName" 
+                    value={editingItem.name || ''} 
+                    onChange={(e) => setEditingItem({...editingItem, name: e.target.value})}
+                    className="bg-slate-950 border-slate-800"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="issuer">Issuer</Label>
+                  <Input 
+                    id="issuer" 
+                    value={editingItem.issuer || ''} 
+                    onChange={(e) => setEditingItem({...editingItem, issuer: e.target.value})}
+                    className="bg-slate-950 border-slate-800"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="date">Date</Label>
+                  <Input 
+                    id="date" 
+                    type="date"
+                    value={editingItem.date ? new Date(editingItem.date).toISOString().split('T')[0] : ''} 
+                    onChange={(e) => setEditingItem({...editingItem, date: e.target.value})}
+                    className="bg-slate-950 border-slate-800"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="url" className={urlError ? "text-destructive" : ""}>Verification URL</Label>
+                  <Input 
+                    id="url" 
+                    value={editingItem.verificationUrl || ''} 
+                    onChange={(e) => {
+                      setEditingItem({...editingItem, verificationUrl: e.target.value});
+                      setUrlError(null);
+                    }}
+                    className={`bg-slate-950 border-slate-800 ${urlError ? "border-destructive ring-1 ring-destructive" : ""}`}
+                    placeholder="https://..."
+                  />
+                  {urlError && <p className="text-[11px] text-destructive mt-1">{urlError}</p>}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="eventName">Event Name</Label>
+                  <Input 
+                    id="eventName" 
+                    value={editingItem?.eventName || ''} 
+                    onChange={(e) => setEditingItem({...editingItem, eventName: e.target.value})}
+                    className="bg-slate-950 border-slate-800"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org">Organization</Label>
+                  <Input 
+                    id="org" 
+                    value={editingItem?.organizationName || ''} 
+                    onChange={(e) => setEditingItem({...editingItem, organizationName: e.target.value})}
+                    className="bg-slate-950 border-slate-800"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="tags">Tags (comma separated)</Label>
+                  <Input 
+                    id="tags" 
+                    value={Array.isArray(editingItem?.tags) ? editingItem.tags.join(', ') : editingItem?.tags || ''} 
+                    onChange={(e) => setEditingItem({...editingItem, tags: e.target.value})}
+                    className="bg-slate-950 border-slate-800"
+                  />
+                </div>
+              </>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsEditDialogOpen(false)} className="border-slate-800 hover:bg-slate-800">
+                Cancel
+              </Button>
+              <Button 
+                type="submit" 
+                className="bg-primary hover:bg-primary/90 min-w-[100px]"
+                disabled={updateCertMutation.isPending || updateAchMutation.isPending}
+              >
+                {updateCertMutation.isPending || updateAchMutation.isPending ? (
+                  <>
+                    <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-2" />
+                    Saving...
+                  </>
+                ) : (
+                  'Save Changes'
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

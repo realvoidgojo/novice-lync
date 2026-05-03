@@ -60,10 +60,6 @@ const CertificationList = ({ items, isAdminView = false }: CertificationListProp
                   <h4 className="text-sm font-bold text-slate-100 group-hover/item:text-primary transition-colors leading-tight">
                     {isAchievement ? achieve.eventName : cert.name}
                   </h4>
-                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ${getStatusConfig(item.status).className}`}>
-                    {getStatusConfig(item.status).icon}
-                    {getStatusConfig(item.status).label}
-                  </span>
                 </div>
                 
                 <div className="flex items-center flex-wrap gap-x-3 gap-y-1">

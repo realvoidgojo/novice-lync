@@ -154,13 +154,7 @@ const AchievementsPage = () => {
                         Add New
                       </Button>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Filter className="w-3 h-3 text-slate-600" />
-                      <StatusFilterButton status="all" active={certFilter === 'all'} onClick={() => setCertFilter('all')} label="All" count={achievementData?.certifications.length ?? 0} />
-                      <StatusFilterButton status="approved" active={certFilter === 'approved'} onClick={() => setCertFilter('approved')} label="Approved" count={getCountByStatus('approved')} />
-                      <StatusFilterButton status="pending" active={certFilter === 'pending'} onClick={() => setCertFilter('pending')} label="Pending" count={getCountByStatus('pending')} />
-                      <StatusFilterButton status="rejected" active={certFilter === 'rejected'} onClick={() => setCertFilter('rejected')} label="Rejected" count={getCountByStatus('rejected')} />
-                    </div>
+                    {/* Status filters removed for zero-approval flow */}
                   </CardHeader>
 
                   <CardContent className="flex-1 overflow-y-auto p-0 styled-scrollbar">
@@ -201,13 +195,7 @@ const AchievementsPage = () => {
                         Add New
                       </Button>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Filter className="w-3 h-3 text-slate-600" />
-                      <StatusFilterButton status="all" active={achieveFilter === 'all'} onClick={() => setAchieveFilter('all')} label="All" count={achievementData?.achievements.length ?? 0} />
-                      <StatusFilterButton status="approved" active={achieveFilter === 'approved'} onClick={() => setAchieveFilter('approved')} label="Approved" count={getAchieveCountByStatus('approved')} />
-                      <StatusFilterButton status="pending" active={achieveFilter === 'pending'} onClick={() => setAchieveFilter('pending')} label="Pending" count={getAchieveCountByStatus('pending')} />
-                      <StatusFilterButton status="rejected" active={achieveFilter === 'rejected'} onClick={() => setAchieveFilter('rejected')} label="Rejected" count={getAchieveCountByStatus('rejected')} />
-                    </div>
+                    {/* Status filters removed for zero-approval flow */}
                   </CardHeader>
 
                   <CardContent className="flex-1 overflow-y-auto p-0 styled-scrollbar">

@@ -62,7 +62,7 @@ const AddAchievementForm = ({ onCancel }: AddAchievementFormProps) => {
       onCancel();
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.error || "Failed to submit achievement");
+      toast.error(error.message || "Failed to submit achievement");
     }
   });
 

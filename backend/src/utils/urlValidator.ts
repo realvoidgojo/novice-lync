@@ -60,7 +60,7 @@ export const isUrlSafe = async (url: string): Promise<boolean> => {
       body: JSON.stringify({
         client: { clientId: "novice-lync", clientVersion: "1.0.0" },
         threatInfo: {
-          threatTypes: ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE", "POTENTIALLY_HAZARDOUS"],
+          threatTypes: ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE"],
           platformTypes: ["ANY_PLATFORM"],
           threatEntryTypes: ["URL"],
           threatEntries: [{ url }]
@@ -68,7 +68,16 @@ export const isUrlSafe = async (url: string): Promise<boolean> => {
       })
     });
 
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`[Security Error] Google API returned ${response.status}:`, errorText);
+      // If the API call fails (e.g. invalid key/request), we should probably block for safety in this strict mode
+      // or at least not return true instantly if the user wants it to wait.
+      return true; 
+    }
+
     const data: any = await response.json();
+    console.log(`[Security Debug] Google Response:`, JSON.stringify(data));
     
     if (data.matches && data.matches.length > 0) {
       console.warn(`[Security Warning] Malicious URL detected: ${url}`);

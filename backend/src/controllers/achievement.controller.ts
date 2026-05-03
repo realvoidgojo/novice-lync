@@ -62,8 +62,8 @@ export const createCertification = async (req: any, res: Response) => {
       }
     }
 
-    // Default to PENDING - requires approval from admin or mentor
-    const status = 'PENDING';
+    // Auto-approve by default
+    const status = 'APPROVED';
     const points = 0; 
 
     const certification = await prisma.certification.create({
@@ -101,7 +101,7 @@ export const createAchievement = async (req: any, res: Response) => {
         organizationName,
         tags,
         userId,
-        status: 'PENDING',
+        status: 'APPROVED',
         points
       }
     });
@@ -176,6 +176,68 @@ export const getRankings = async (req: any, res: Response) => {
     res.json(rankings);
   } catch (error) {
     console.error('Get Rankings Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+export const updateCertification = async (req: any, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { name, issuer, date, credentialId, domain, verificationUrl } = req.body;
+    const userRole = req.user.role;
+
+    if (userRole !== 'ADMIN' && userRole !== 'INSTITUTION') {
+      return res.status(403).json({ error: 'Unauthorized to update certifications' });
+    }
+
+    if (verificationUrl) {
+      const isSafe = await isUrlSafe(verificationUrl);
+      if (!isSafe) {
+        return res.status(400).json({ error: 'The verification URL provided is flagged as malicious by Google Safe Browsing.' });
+      }
+    }
+
+    const certification = await prisma.certification.update({
+      where: { id },
+      data: {
+        name,
+        issuer,
+        date: date ? new Date(date) : undefined,
+        credentialId,
+        verificationUrl,
+        domain
+      }
+    });
+
+    res.json(certification);
+  } catch (error) {
+    console.error('Update Certification Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+export const updateAchievement = async (req: any, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { eventName, organizationName, tags } = req.body;
+    const userRole = req.user.role;
+
+    if (userRole !== 'ADMIN' && userRole !== 'INSTITUTION') {
+      return res.status(403).json({ error: 'Unauthorized to update achievements' });
+    }
+
+    const achievement = await prisma.achievement.update({
+      where: { id },
+      data: {
+        eventName,
+        organizationName,
+        tags
+      }
+    });
+
+    res.json(achievement);
+  } catch (error) {
+    console.error('Update Achievement Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };

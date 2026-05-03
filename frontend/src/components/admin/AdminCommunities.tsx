@@ -33,6 +33,8 @@ const AdminCommunities = () => {
   });
   const [socialLinks, setSocialLinks] = useState<string[]>([""]);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [urlError, setUrlError] = useState<string | null>(null);
+  const [socialError, setSocialError] = useState<{ index: number, message: string } | null>(null);
 
 
   useEffect(() => {
@@ -85,6 +87,8 @@ const AdminCommunities = () => {
       status: 'APPROVED'
     });
     setSocialLinks([""]);
+    setUrlError(null);
+    setSocialError(null);
     setIsModalOpen(true);
   };
 
@@ -110,6 +114,8 @@ const AdminCommunities = () => {
       status: community.status || 'APPROVED'
     });
     setSocialLinks(links.length > 0 ? links : [""]);
+    setUrlError(null);
+    setSocialError(null);
     setIsModalOpen(true);
   };
 
@@ -144,7 +150,24 @@ const AdminCommunities = () => {
       fetchCommunities();
     } catch (error: any) {
       console.error("Failed to process community", error);
-      toast.error(error.response?.data?.message || `Failed to ${modalMode.toLowerCase()} community`);
+      const message = error.message || `Failed to ${modalMode.toLowerCase()} community`;
+      toast.error(message);
+      
+      if (message.toLowerCase().includes("website url") || (message.toLowerCase().includes("malicious") && !message.toLowerCase().includes("social"))) {
+        setUrlError(message);
+      } else if (message.toLowerCase().includes("social link")) {
+        // Try to find which link failed
+        const match = message.match(/: ([^"]+)$/) || message.match(/"([^"]+)"/);
+        if (match) {
+          const failedLink = match[1];
+          const index = socialLinks.findIndex(l => l === failedLink);
+          if (index !== -1) {
+            setSocialError({ index, message });
+          }
+        } else {
+          setSocialError({ index: 0, message }); // Default to first if can't find
+        }
+      }
     } finally {
       setIsProcessing(false);
     }
@@ -153,12 +176,14 @@ const AdminCommunities = () => {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (name === 'websiteUrl') setUrlError(null);
   };
 
   const handleSocialLinkChange = (index: number, value: string) => {
     const newLinks = [...socialLinks];
     newLinks[index] = value;
     setSocialLinks(newLinks);
+    if (socialError?.index === index) setSocialError(null);
   };
 
   const addSocialLink = () => {
@@ -405,20 +430,21 @@ const AdminCommunities = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="space-y-2">
-                  <Label htmlFor="websiteUrl" className="text-[10px] uppercase font-black text-slate-400 tracking-widest">
+                  <Label htmlFor="websiteUrl" className={`text-[10px] uppercase font-black tracking-widest ${urlError ? "text-destructive" : "text-slate-400"}`}>
                     Official Website
                   </Label>
                   <div className="relative">
-                    <Globe size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" />
+                    <Globe size={14} className={`absolute left-3 top-1/2 -translate-y-1/2 ${urlError ? "text-destructive" : "text-slate-600"}`} />
                     <Input 
                       id="websiteUrl" 
                       name="websiteUrl" 
                       placeholder="https://community.org" 
                       value={formData.websiteUrl}
                       onChange={handleChange}
-                      className="pl-10 bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm h-11"
+                      className={`pl-10 bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm h-11 ${urlError ? "border-destructive ring-1 ring-destructive" : ""}`}
                     />
                   </div>
+                  {urlError && <p className="text-[10px] text-destructive mt-1 font-bold italic">{urlError}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="location" className="text-[10px] uppercase font-black text-slate-400 tracking-widest">
@@ -456,27 +482,30 @@ const AdminCommunities = () => {
                 
                 <div className="space-y-3">
                   {socialLinks.map((link, index) => (
-                    <div key={index} className="flex gap-2">
-                      <div className="relative flex-1 group">
-                        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-primary transition-colors">
-                          {getSocialIcon(link)}
+                    <div key={index} className="space-y-1">
+                      <div className="flex gap-2">
+                        <div className="relative flex-1 group">
+                          <div className={`absolute left-3 top-1/2 -translate-y-1/2 transition-colors ${socialError?.index === index ? "text-destructive" : "text-slate-500 group-focus-within:text-primary"}`}>
+                            {getSocialIcon(link)}
+                          </div>
+                          <Input 
+                            placeholder="Paste link here (LinkedIn, Twitter, Discord, etc.)" 
+                            value={link}
+                            onChange={(e) => handleSocialLinkChange(index, e.target.value)}
+                            className={`pl-10 bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm h-11 ${socialError?.index === index ? "border-destructive ring-1 ring-destructive" : ""}`}
+                          />
                         </div>
-                        <Input 
-                          placeholder="Paste link here (LinkedIn, Twitter, Discord, etc.)" 
-                          value={link}
-                          onChange={(e) => handleSocialLinkChange(index, e.target.value)}
-                          className="pl-10 bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm h-11"
-                        />
+                        <Button 
+                          type="button" 
+                          variant="ghost" 
+                          size="icon" 
+                          onClick={() => removeSocialLink(index)}
+                          className="h-11 w-11 shrink-0 text-slate-600 hover:text-red-500 hover:bg-red-500/10 border border-slate-800"
+                        >
+                          <Trash2 size={16} />
+                        </Button>
                       </div>
-                      <Button 
-                        type="button" 
-                        variant="ghost" 
-                        size="icon" 
-                        onClick={() => removeSocialLink(index)}
-                        className="h-11 w-11 shrink-0 text-slate-600 hover:text-red-500 hover:bg-red-500/10 border border-slate-800"
-                      >
-                        <Trash2 size={16} />
-                      </Button>
+                      {socialError?.index === index && <p className="text-[10px] text-destructive font-bold italic">{socialError.message}</p>}
                     </div>
                   ))}
                 </div>
