@@ -1,0 +1,8 @@
+VITE_API_URL=http://localhost:5000/api
+
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your_anon_key_here
+
+# --- Github Oauth Config ---
+VITE_GITHUB_OAUTH_CLIENT_ID=your_github_oauth_client_id
+VITE_GITHUB_OAUTH_CLIENT_SECRET=your_github_oauth_client_secret
