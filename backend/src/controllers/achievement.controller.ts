@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
+import { isUrlSafe } from '../utils/urlValidator.js';
 
 export const getAchievements = async (req: any, res: Response) => {
   try {
@@ -64,6 +65,14 @@ export const createCertification = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
     const { name, issuer, date, credentialId, domain, verificationUrl } = req.body;
+
+    // Safety check for verification URL
+    if (verificationUrl) {
+      const isSafe = await isUrlSafe(verificationUrl);
+      if (!isSafe) {
+        return res.status(400).json({ error: 'The verification URL provided is flagged as malicious by Google Safe Browsing.' });
+      }
+    }
 
     // Automated Verification Logic (Trust-but-Verify)
     let status: 'PENDING' | 'APPROVED' = 'PENDING';

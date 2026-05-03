@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
+import { isUrlSafe } from '../utils/urlValidator.js';
 
 export const getMyCommunities = async (req: any, res: Response) => {
   try {
@@ -76,6 +77,27 @@ export const submitCommunity = async (req: any, res: Response) => {
     const userId = req.user.id;
     const { name, description, domain, websiteUrl, location, socialLinks } = req.body;
     
+    // Safety check for main website
+    if (websiteUrl) {
+      const isSafe = await isUrlSafe(websiteUrl);
+      if (!isSafe) {
+        return res.status(400).json({ error: 'The website URL provided is flagged as malicious by Google Safe Browsing.' });
+      }
+    }
+
+    // Safety check for social links
+    if (socialLinks) {
+      const links = Array.isArray(socialLinks) ? socialLinks : Object.values(socialLinks);
+      for (const link of links) {
+        if (typeof link === 'string' && link.startsWith('http')) {
+          const isSafe = await isUrlSafe(link);
+          if (!isSafe) {
+            return res.status(400).json({ error: `The social link "${link}" is flagged as malicious.` });
+          }
+        }
+      }
+    }
+
     const community = await prisma.community.create({
       data: {
         name,

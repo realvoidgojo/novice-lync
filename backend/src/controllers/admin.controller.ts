@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { Role, CertStatus, CommunityStatus, TeamType, ProjectType } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { isUrlSafe } from '../utils/urlValidator.js';
 
 // POST /api/admin/users/:userId/role
 export const changeUserRole = async (req: Request, res: Response) => {
@@ -528,6 +529,27 @@ export const createCommunity = async (req: any, res: Response) => {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
+    // Safety check for website
+    if (websiteUrl) {
+      const isSafe = await isUrlSafe(websiteUrl);
+      if (!isSafe) {
+        return res.status(400).json({ message: "Malicious website URL detected." });
+      }
+    }
+
+    // Safety check for social links
+    if (socialLinks) {
+      const links = Array.isArray(socialLinks) ? socialLinks : Object.values(socialLinks);
+      for (const link of links) {
+        if (typeof link === 'string' && link.startsWith('http')) {
+          const isSafe = await isUrlSafe(link);
+          if (!isSafe) {
+            return res.status(400).json({ message: `Malicious social link detected: ${link}` });
+          }
+        }
+      }
+    }
+
     const newCommunity = await prisma.community.create({
       data: {
         name,
@@ -553,6 +575,27 @@ export const updateCommunity = async (req: any, res: Response) => {
   try {
     const { id } = req.params;
     const { name, description, domain, type, status, location, websiteUrl, socialLinks } = req.body;
+
+    // Safety check for website
+    if (websiteUrl) {
+      const isSafe = await isUrlSafe(websiteUrl);
+      if (!isSafe) {
+        return res.status(400).json({ message: "Malicious website URL detected." });
+      }
+    }
+
+    // Safety check for social links
+    if (socialLinks) {
+      const links = Array.isArray(socialLinks) ? socialLinks : Object.values(socialLinks);
+      for (const link of links) {
+        if (typeof link === 'string' && link.startsWith('http')) {
+          const isSafe = await isUrlSafe(link);
+          if (!isSafe) {
+            return res.status(400).json({ message: `Malicious social link detected: ${link}` });
+          }
+        }
+      }
+    }
 
     const updatedCommunity = await prisma.community.update({
       where: { id },
