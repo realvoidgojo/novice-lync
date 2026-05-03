@@ -66,7 +66,7 @@ const DashboardSidebar = () => {
     }] : []),
     { 
       icon: UserCircle, 
-      path: user?.githubUsername ? `/@${user.githubUsername}` : "/dashboard/settings?setup=true", 
+      path: user?.githubUsername ? `/u/@${user.githubUsername}` : "/dashboard/settings?setup=true", 
       tooltip: "My Profile",
       essential: true
     },

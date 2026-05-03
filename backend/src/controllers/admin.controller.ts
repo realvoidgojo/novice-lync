@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { Role, CertStatus, CommunityStatus, TeamType, ProjectType } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { isUrlSafe } from '../utils/urlValidator.js';
+import bcrypt from 'bcryptjs';
 
 // POST /api/admin/users/:userId/role
 export const changeUserRole = async (req: Request, res: Response) => {
@@ -133,11 +134,18 @@ export const bulkImportUsers = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Invalid payload: expected non-empty array of users' });
     }
 
-    // Usually, we would hash passwords here if needed, or create temporary ones.
-    // Assuming users array matches the Prisma User model schema constraints.
-    // For safety, we use createMany and skip duplicates
+    // Hash passwords before importing
+    const hashedUsers = await Promise.all(users.map(async (user: any) => {
+      const { password, ...rest } = user;
+      const hashedPassword = await bcrypt.hash(password || 'Lync@123', 10);
+      return {
+        ...rest,
+        password: hashedPassword
+      };
+    }));
+
     const result = await prisma.user.createMany({
-      data: users,
+      data: hashedUsers,
       skipDuplicates: true,
     });
 

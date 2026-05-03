@@ -91,7 +91,7 @@ const App = () => (
               />
               
               <Route path="/certifications" element={<Certifications />} />
-              <Route path="/:username" element={<PublicProfile />} />
+              <Route path="/u/:username" element={<PublicProfile />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

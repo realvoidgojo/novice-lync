@@ -71,7 +71,7 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
           </div>
           
           <button 
-            onClick={() => navigate(user.githubUsername ? `/@${user.githubUsername}` : "/dashboard/settings")}
+            onClick={() => navigate(user.githubUsername ? `/u/@${user.githubUsername}` : "/dashboard/settings")}
             className="h-9 w-9 rounded-full border border-border overflow-hidden active:scale-95 transition-transform"
           >
             {user.avatar ? (

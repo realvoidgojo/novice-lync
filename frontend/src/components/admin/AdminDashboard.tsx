@@ -64,7 +64,7 @@ const AdminDashboard = () => {
       toast.error("This student hasn't linked their GitHub account yet.");
       return;
     }
-    navigate(`/@${githubUsername}`);
+    navigate(`/u/@${githubUsername}`);
   };
 
   return (

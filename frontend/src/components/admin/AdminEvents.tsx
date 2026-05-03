@@ -161,7 +161,7 @@ const AdminEvents = () => {
                             </span>
                             {event.creator?.githubUsername && (
                               <button 
-                                onClick={() => navigate(`/@${event.creator.githubUsername}`)}
+                                onClick={() => navigate(`/u/@${event.creator.githubUsername}`)}
                                 className="text-[10px] text-primary hover:underline font-bold"
                               >
                                 Profile
@@ -262,7 +262,7 @@ const AdminEvents = () => {
                             </span>
                             {event.creator?.githubUsername && (
                               <button 
-                                onClick={() => navigate(`/@${event.creator.githubUsername}`)}
+                                onClick={() => navigate(`/u/@${event.creator.githubUsername}`)}
                                 className="text-[10px] text-primary hover:underline font-bold"
                               >
                                 Profile
@@ -363,7 +363,7 @@ const AdminEvents = () => {
                           variant="ghost" 
                           size="sm" 
                           className="h-7 text-[10px] text-primary hover:text-primary hover:bg-primary/10 font-bold"
-                          onClick={() => navigate(`/@${member.githubUsername}`)}
+                          onClick={() => navigate(`/u/@${member.githubUsername}`)}
                         >
                           Profile
                         </Button>

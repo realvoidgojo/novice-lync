@@ -13,7 +13,7 @@ const Auth = () => {
     if (user) {
       if (user.role === 'MENTOR') {
         navigate("/mentor/dashboard");
-      } else if (user.role === 'INSTITUTION') {
+      } else if (['ADMIN', 'INSTITUTION', 'STAFF'].includes(user.role)) {
         navigate("/admin");
       } else {
         navigate("/dashboard");

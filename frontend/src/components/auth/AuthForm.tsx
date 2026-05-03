@@ -37,11 +37,12 @@ const AuthForm = () => {
 
     try {
       if (isForgotPassword) {
-        await api.post('/auth/reset-password', { email, newPassword });
-        toast({ title: 'Password reset successfully!', description: 'You can now login with your new password.' });
+        toast({ 
+          title: 'Feature Disabled', 
+          description: 'Password reset is currently disabled for security maintenance. Please contact support.',
+          variant: 'destructive'
+        });
         setIsForgotPassword(false);
-        setPassword('');
-        setNewPassword('');
         return;
       }
 
@@ -67,7 +68,7 @@ const AuthForm = () => {
       login(response.token, response.user);
       toast({ title: 'Login successful!' });
       navigate(
-        userRole === 'INSTITUTION' ? '/admin' : 
+        ['ADMIN', 'INSTITUTION', 'STAFF'].includes(userRole) ? '/admin' : 
         userRole === 'MENTOR' ? '/mentor/dashboard' : '/dashboard'
       );
     } catch (err: any) {

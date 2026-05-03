@@ -299,7 +299,7 @@ const SettingsPage = () => {
                 </div>
                 <h2 className="text-2xl font-bold">Your public profile is almost ready</h2>
                 <p className="text-muted-foreground max-w-md">
-                  Connect your GitHub account to claim your unique /@username link and unlock your developer profile.
+                  Connect your GitHub account to claim your unique /u/@username link and unlock your developer profile.
                 </p>
                 <Button onClick={handleInitiateGithubVerify} className="mt-4 gap-2 h-12 px-8 shadow-xl shadow-primary/30 font-bold bg-primary hover:bg-primary/90 text-white rounded-xl transition-all hover:scale-105 active:scale-95">
                   <RefreshCw size={18} />

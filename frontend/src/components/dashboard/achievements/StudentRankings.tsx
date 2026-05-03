@@ -39,7 +39,7 @@ const StudentRankings = ({ isAdminView = false }: StudentRankingsProps) => {
     );
 
   const handleViewStudent = (githubUsername: string) => {
-    navigate(`/@${githubUsername}`);
+    navigate(`/u/@${githubUsername}`);
   };
 
   const getRankBadge = (index: number) => {

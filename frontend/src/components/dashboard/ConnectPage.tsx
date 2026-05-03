@@ -201,7 +201,7 @@ const ConnectPage = () => {
       <CardContent className="p-5 flex items-start gap-4">
         <div className="relative">
           {student.githubUsername ? (
-            <Link to={`/@${student.githubUsername}`} className="inline-block">
+            <Link to={`/u/@${student.githubUsername}`} className="inline-block">
               <Avatar className="h-14 w-14 border border-border/50 hover:ring-2 hover:ring-primary/50 transition-all cursor-pointer">
                 <AvatarImage src={student.avatar} alt={student.name} loading="lazy" width={56} height={56} />
                 <AvatarFallback>{student.name.substring(0, 2).toUpperCase()}</AvatarFallback>
@@ -219,7 +219,7 @@ const ConnectPage = () => {
         </div>
         <div className="flex-1 min-w-0">
           {student.githubUsername ? (
-            <Link to={`/@${student.githubUsername}`} className="hover:text-primary transition-colors inline-block">
+            <Link to={`/u/@${student.githubUsername}`} className="hover:text-primary transition-colors inline-block">
               <h3 className="font-semibold text-lg leading-tight truncate">{student.name}</h3>
             </Link>
           ) : (
@@ -231,7 +231,7 @@ const ConnectPage = () => {
               <span className="truncate">{student.location}</span>
             </div>
             {student.githubUsername && (
-              <Link to={`/@${student.githubUsername}`} className="flex items-center text-xs text-primary font-medium hover:underline w-fit">
+              <Link to={`/u/@${student.githubUsername}`} className="flex items-center text-xs text-primary font-medium hover:underline w-fit">
                 <Github className="w-3.5 h-3.5 mr-1" />
                 <span>@{student.githubUsername}</span>
               </Link>
