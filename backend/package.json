@@ -20,8 +20,8 @@
     "@google/genai": "^1.49.0",
     "@octokit/app": "^16.1.2",
     "@octokit/auth-app": "^8.2.0",
-    "@prisma/adapter-pg": "^7.7.0",
-    "@prisma/client": "^7.7.0",
+    "@prisma/adapter-pg": "^7.8.0",
+    "@prisma/client": "^7.8.0",
     "@supabase/supabase-js": "^2.103.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
@@ -43,9 +43,14 @@
     "@types/node": "^25.6.0",
     "@types/pg": "^8.20.0",
     "nodemon": "^3.1.14",
-    "prisma": "^7.7.0",
+    "prisma": "^7.8.0",
     "ts-node": "^10.9.2",
     "tsx": "^4.21.0",
     "typescript": "^6.0.2"
+  },
+  "overrides": {
+    "@hono/node-server": "^1.19.13",
+    "protobufjs": "^7.5.5",
+    "hono": "^4.12.14"
   }
 }
