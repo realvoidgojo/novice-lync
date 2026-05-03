@@ -375,7 +375,8 @@ export const getFriends = async (req: any, res: Response) => {
         location: friend.department || "Unknown Location",
         githubUsername: friend.githubUsername,
         primarySkill: friend.primarySkill || "Student",
-        skills: friend.secondarySkills?.map((s: string) => ({ id: s, name: s })) || []
+        skills: friend.secondarySkills?.map((s: string) => ({ id: s, name: s })) || [],
+        publicKey: (friend as any).publicKey
       };
     });
 
@@ -431,7 +432,7 @@ export const sendMessage = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
     const { friendId } = req.params;
-    const { content } = req.body;
+    const { content, isViewOnce } = req.body;
     
     if (!content) {
       res.status(400).json({ error: "Content is required" });
@@ -458,8 +459,9 @@ export const sendMessage = async (req: any, res: Response) => {
       data: {
         senderId: userId,
         receiverId: friendId,
-        content
-      }
+        content,
+        isViewOnce: isViewOnce === true
+      } as any
     });
 
     // Emit via Socket.io if the receiver is connected
@@ -471,6 +473,51 @@ export const sendMessage = async (req: any, res: Response) => {
     res.json(message);
   } catch (error) {
     console.error('SendMessage Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+export const markViewOnceRead = async (req: any, res: Response) => {
+  try {
+    const userId = req.user.id;
+    const { id } = req.params;
+
+    const message = await prisma.message.findUnique({
+      where: { id }
+    });
+
+    if (!message) {
+      res.status(404).json({ error: 'Message not found' });
+      return;
+    }
+
+    if (message.receiverId !== userId) {
+      res.status(403).json({ error: 'Unauthorized to read this message' });
+      return;
+    }
+
+    if (!(message as any).isViewOnce) {
+      res.status(400).json({ error: 'Message is not a view-once message' });
+      return;
+    }
+
+    const updatedMessage = await prisma.message.update({
+      where: { id },
+      data: {
+        isViewed: true,
+        content: '[Deleted]'
+      } as any
+    });
+
+    // Optionally notify the sender that it was read
+    const senderSocketId = userSocketMap.get(message.senderId);
+    if (senderSocketId) {
+      io.to(senderSocketId).emit('message_read', { messageId: id });
+    }
+
+    res.json({ success: true, message: 'Message marked as read and content deleted' });
+  } catch (error) {
+    console.error('MarkViewOnceRead Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };

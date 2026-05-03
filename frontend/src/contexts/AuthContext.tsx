@@ -22,6 +22,7 @@ interface User {
   designation?: string;
   linkedinUrl?: string;
   expertise?: string[];
+  publicKey?: string;
 }
 
 interface AuthContextType {
@@ -52,10 +53,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [isError]);
 
-  const login = (newToken: string, newUser: User) => {
+  const login = async (newToken: string, newUser: User) => {
     localStorage.setItem('token', newToken);
     setToken(newToken);
     queryClient.setQueryData(['auth', 'me'], newUser);
+
+    try {
+      const { generateKeyPair } = await import('@/utils/crypto');
+      const publicKey = await generateKeyPair();
+      // Temporary token manual set isn't needed for api calls normally if api uses localStorage, 
+      // but if api uses `token` from state it might be stale. Assuming api gets from localStorage.
+      await api.patch('/users/public-key', { publicKey });
+    } catch (err) {
+      console.error('Failed to generate/upload key pair:', err);
+    }
   };
 
   const logout = () => {

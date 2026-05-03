@@ -2,8 +2,10 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { 
   Search, UserPlus, X, Users, Check, MapPin, Filter, Clock, 
-  UserCheck, MessageCircle, Send, GraduationCap, Github, Sparkles
+  UserCheck, MessageCircle, Send, GraduationCap, Github, Sparkles, Lock, Unlock
 } from "lucide-react";
+import { ViewOnceMessage } from "@/components/chat/ViewOnceMessage";
+import { encryptMessage, importPublicKey, getStoredPrivateKey } from "@/utils/crypto";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,7 +29,7 @@ type Skill = { id: string; name: string };
 type Student = {
   id: string; name: string; avatar?: string; location: string;
   githubUsername?: string; primarySkill: string; skills: Skill[]; timeAgo: string;
-  isFriend?: boolean; isPending?: boolean;
+  isFriend?: boolean; isPending?: boolean; publicKey?: string;
 };
 type PendingRequest = Student & { type: "incoming" | "outgoing" };
 
@@ -50,6 +52,12 @@ const ConnectPage = () => {
   const [activeTab, setActiveTab] = useState("recommended");
   const [activeChat, setActiveChat] = useState<Student | null>(null);
   const [messageText, setMessageText] = useState("");
+  const [isViewOnce, setIsViewOnce] = useState(false);
+  const [privateKey, setPrivateKey] = useState<CryptoKey | null>(null);
+  
+  useEffect(() => {
+    getStoredPrivateKey().then(key => setPrivateKey(key)).catch(console.error);
+  }, []);
   
   const chatScrollRef = useRef<HTMLDivElement>(null);
 
@@ -120,9 +128,21 @@ const ConnectPage = () => {
 
   // Mutations
   const sendMessageMutation = useMutation({
-    mutationFn: (content: string) => api.post(`/dashboard/connections/chat/${activeChat?.id}`, { content }),
+    mutationFn: async (content: string) => {
+      let finalContent = content;
+      if (isViewOnce && activeChat?.publicKey) {
+        try {
+          finalContent = await encryptMessage(content, activeChat.publicKey);
+        } catch (e) {
+          console.error("Encryption failed", e);
+          throw new Error("Failed to encrypt message");
+        }
+      }
+      return await api.post(`/dashboard/connections/chat/${activeChat?.id}`, { content: finalContent, isViewOnce });
+    },
     onSuccess: (newMessage) => {
       setMessageText("");
+      setIsViewOnce(false);
       queryClient.setQueryData(['chatMessages', activeChat?.id], (oldData: any) => {
         if (!oldData) return [newMessage];
         return [...oldData, newMessage];
@@ -130,8 +150,24 @@ const ConnectPage = () => {
     }
   });
 
+  const markViewOnceReadMutation = useMutation({
+    mutationFn: (id: string) => api.post(`/dashboard/connections/chat/view-once/${id}`, {}),
+    onSuccess: (_, variables) => {
+      queryClient.setQueryData(['chatMessages', activeChat?.id], (oldData: any) => {
+        if (!oldData) return oldData;
+        return oldData.map((msg: any) => 
+          msg.id === variables ? { ...msg, isViewed: true, content: '[Deleted]' } : msg
+        );
+      });
+    }
+  });
+
   const handleSendMessage = () => {
     if (messageText.trim() && activeChat) {
+      if (isViewOnce && !activeChat.publicKey) {
+        toast.error("Cannot send encrypted message: User has not shared their public key.");
+        return;
+      }
       sendMessageMutation.mutate(messageText);
     }
   };
@@ -445,11 +481,20 @@ const ConnectPage = () => {
               const isMe = msg.senderId === user?.id;
               return (
                 <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} animate-in slide-in-from-bottom-2`}>
-                  <div className={`px-4 py-2.5 rounded-2xl max-w-[85%] text-sm shadow-sm ${
-                    isMe ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-card border text-card-foreground rounded-bl-sm'
-                  }`}>
-                    {msg.content}
-                  </div>
+                  {msg.isViewOnce ? (
+                    <ViewOnceMessage
+                      message={msg}
+                      privateKey={privateKey}
+                      currentUserId={user?.id || ""}
+                      onRead={(id) => markViewOnceReadMutation.mutate(id)}
+                    />
+                  ) : (
+                    <div className={`px-4 py-2.5 rounded-2xl max-w-[85%] text-sm shadow-sm ${
+                      isMe ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-card border text-card-foreground rounded-bl-sm'
+                    }`}>
+                      {msg.content}
+                    </div>
+                  )}
                   <span className="text-[10px] text-muted-foreground mt-1 px-1 font-medium">
                     {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
@@ -466,22 +511,37 @@ const ConnectPage = () => {
           
           <div className="p-4 border-t bg-background">
             <div className="flex items-end gap-2 relative">
+              <Button
+                variant={isViewOnce ? "default" : "outline"}
+                size="icon"
+                className={`shrink-0 rounded-full h-11 w-11 transition-all ${isViewOnce ? 'bg-amber-500 hover:bg-amber-600 border-amber-500' : ''}`}
+                onClick={() => setIsViewOnce(!isViewOnce)}
+                title="Toggle View Once (E2E Encrypted)"
+              >
+                {isViewOnce ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4 text-muted-foreground" />}
+              </Button>
               <Input 
-                placeholder="Type a message..." 
+                placeholder={isViewOnce ? "Type a secure message..." : "Type a message..."} 
                 value={messageText}
                 onChange={(e) => setMessageText(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                className="rounded-full pr-12 py-6 bg-muted/40 focus-visible:ring-primary shadow-inner"
+                className={`rounded-full pr-12 py-6 focus-visible:ring-primary shadow-inner ${isViewOnce ? 'bg-amber-500/10 border-amber-500/50 placeholder:text-amber-500/50' : 'bg-muted/40'}`}
               />
               <Button 
                 size="icon" 
                 className="absolute right-1.5 bottom-1.5 h-9 w-9 rounded-full shadow-md"
                 onClick={handleSendMessage} 
-                disabled={!messageText.trim()}
+                disabled={!messageText.trim() || (isViewOnce && !activeChat?.publicKey)}
               >
                 <Send className="h-4 w-4 ml-0.5" />
               </Button>
             </div>
+            {isViewOnce && !activeChat?.publicKey && (
+              <p className="text-xs text-red-500 mt-2 ml-14">Cannot send encrypted message: User has not shared their public key.</p>
+            )}
+            {isViewOnce && activeChat?.publicKey && (
+              <p className="text-xs text-amber-500 mt-2 ml-14">Message will be end-to-end encrypted and deleted after viewing.</p>
+            )}
           </div>
         </SheetContent>
       </Sheet>

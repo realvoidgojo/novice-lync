@@ -236,3 +236,25 @@ export const getPublicProfile = async (req: any, res: Response): Promise<void> =
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
+
+export const updatePublicKey = async (req: any, res: Response): Promise<void> => {
+  try {
+    const userId = req.user.id;
+    const { publicKey } = req.body;
+
+    if (!publicKey) {
+      res.status(400).json({ error: 'Public key is required' });
+      return;
+    }
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { publicKey }
+    });
+
+    res.json({ success: true, message: 'Public key updated successfully' });
+  } catch (error) {
+    console.error('Update Public Key Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};

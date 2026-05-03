@@ -5,12 +5,12 @@ import { login, registerStudent, registerStaff, registerMentor, verifyGithub, ge
 import { getStats, getActivity } from './controllers/dashboard.controller.js';
 import { getProjects, getProjectById, updateProject, createProject, deleteProject, updateProjectMilestones, updateProjectTasks, getProjectTeamStats } from './controllers/project.controller.js';
 import { getAllEvents, createEvent, deleteEvent, joinEvent } from './controllers/event.controller.js';
-import { getRecommendedConnections, getPendingRequests, getAllUsers, getFriends, getMessages, sendMessage } from './controllers/connection.controller.js';
+import { getRecommendedConnections, getPendingRequests, getAllUsers, getFriends, getMessages, sendMessage, markViewOnceRead } from './controllers/connection.controller.js';
 import { getMyCommunities, getExploreCommunities, joinCommunity, submitCommunity, updateCommunityStatus, getCommunityById } from './controllers/community.controller.js';
 import { getAchievements, createCertification, createAchievement, getRankings, deleteCertification, deleteAchievement } from './controllers/achievement.controller.js';
 import { getMyTeams, getAllTeams, createTeam, deleteTeam, acceptInvite, getMentors } from './controllers/team.controller.js';
 import { requestConnection, acceptConnection, declineConnection } from './controllers/connection.controller.js';
-import { updateProfile, changePassword, verifyAndUpdateGithub, getPublicProfile } from './controllers/user.controller.js';
+import { updateProfile, changePassword, verifyAndUpdateGithub, getPublicProfile, updatePublicKey } from './controllers/user.controller.js';
 import { handleGithubCallback, saveGithubInstallation, deleteGithubInstallation, getStudentInsights, handleGithubWebhook, syncGithubInstallation, getProjectCommits, getProjectBranches, getProjectCollaborators, getProjectContributorStats } from './controllers/github.controller.js';
 import { getMentees, submitReview, getMentorAnalytics, getMentorRecommendations, getTeamProjectOverview, getWeeklyLogs, updateWeeklyLogNote } from './controllers/mentor.controller.js';
 import { changeUserRole, approveCommunity, bulkImportUsers, getDashboardAnalytics, getUserStatistics, getDepartmentDashboard, manageDomains, getDomains, verifyUser, getCertifications, getCommunities, getAchievements as adminGetAchievements, createCommunity, updateCommunity, deleteCommunity, getCommunityMembers, getEventAttendees, approveCertification, approveAchievement } from './controllers/admin.controller.js';
@@ -58,6 +58,7 @@ router.get('/dashboard/connections/pending', authMiddleware, getPendingRequests)
 router.get('/dashboard/connections/friends', authMiddleware, getFriends);
 router.get('/dashboard/connections/chat/:friendId', authMiddleware, getMessages);
 router.post('/dashboard/connections/chat/:friendId', authMiddleware, sendMessage);
+router.patch('/dashboard/connections/chat/message/:id/view', authMiddleware, markViewOnceRead);
 router.post('/dashboard/connections/request', authMiddleware, requestConnection);
 router.post('/dashboard/connections/accept', authMiddleware, acceptConnection);
 router.post('/dashboard/connections/decline', authMiddleware, declineConnection);
@@ -82,6 +83,7 @@ router.post('/dashboard/teams/:teamId/accept', authMiddleware, acceptInvite);
 
 // User Profile Routes
 router.patch('/users/profile', authMiddleware, updateProfile);
+router.patch('/users/public-key', authMiddleware, updatePublicKey);
 router.post('/users/change-password', authMiddleware, changePassword);
 router.post('/users/verify-github', authMiddleware, verifyAndUpdateGithub);
 router.get('/users/profile/:githubUsername', getPublicProfile);
