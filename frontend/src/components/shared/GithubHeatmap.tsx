@@ -50,22 +50,22 @@ const GithubHeatmap = ({ username, className }: GithubHeatmapProps) => {
 
   return (
     <Card className={className}>
-      <CardHeader className="pb-4 flex flex-row items-center justify-between">
-        <CardTitle className="text-lg">GitHub Contributions</CardTitle>
+      <CardHeader className="pb-2 flex flex-row items-center justify-between">
+        <CardTitle className="text-base">GitHub Contributions</CardTitle>
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Info className="h-4 w-4 text-muted-foreground cursor-pointer" />
+              <Info className="h-3.5 w-3.5 text-muted-foreground cursor-pointer" />
             </TooltipTrigger>
             <TooltipContent>
-              <p className="max-w-xs text-xs">Shows public contributions from @{normalizedUsername} on GitHub over the past year.</p>
+              <p className="max-w-xs text-[10px]">Shows public contributions from @{normalizedUsername} on GitHub over the past year.</p>
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
       </CardHeader>
-      <CardContent className="pt-2">
-        <div className="w-full overflow-x-auto pb-4 pt-2 styled-scrollbar">
-          <div className="w-max mx-auto px-4">
+      <CardContent className="p-3">
+        <div className="w-full overflow-x-hidden">
+          <div className="flex justify-center">
             <GitHubCalendar 
               username={normalizedUsername} 
               colorScheme={actualColorScheme as 'light' | 'dark'}
@@ -73,9 +73,9 @@ const GithubHeatmap = ({ username, className }: GithubHeatmapProps) => {
                 light: ['#ebedf0', '#9be9a8', '#40c463', '#30a14e', '#216e39'],
                 dark: ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353'],
               }}
-              blockSize={14}
-              blockMargin={5}
-              fontSize={14}
+              blockSize={10}
+              blockMargin={3}
+              fontSize={12}
               showWeekdayLabels
               labels={{
                 totalCount: "{{count}} contributions in the last year",

@@ -223,6 +223,7 @@ const AdminEvents = () => {
                   <TableHead>Event Name</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead>Organization</TableHead>
+                  <TableHead>Created By</TableHead>
                   <TableHead className="text-center">Students</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -233,6 +234,44 @@ const AdminEvents = () => {
                     <TableCell className="font-medium text-muted-foreground">{event.name}</TableCell>
                     <TableCell className="text-muted-foreground">{format(new Date(event.date), "d/MMM/yyyy")}</TableCell>
                     <TableCell className="text-muted-foreground">{event.orgName}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-3 opacity-70">
+                        <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden border border-primary/20">
+                          {event.creator?.avatar ? (
+                            <img src={event.creator.avatar} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-xs font-bold text-primary">
+                              {event.creator?.fullName?.charAt(0) || 'S'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-col">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-sm text-foreground leading-none">
+                              {event.creator?.fullName || 'System'}
+                            </span>
+                            {event.creator?.year && (
+                              <Badge variant="outline" className="text-[9px] h-3.5 px-1 font-bold bg-primary/5 border-primary/20">
+                                Year {event.creator.year}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
+                              {event.creator?.department || 'Institution'}
+                            </span>
+                            {event.creator?.githubUsername && (
+                              <button 
+                                onClick={() => navigate(`/@${event.creator.githubUsername}`)}
+                                className="text-[10px] text-primary hover:underline font-bold"
+                              >
+                                Profile
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </TableCell>
                     <TableCell className="text-center">
                       <Badge variant="outline" className="font-bold opacity-60">
                         {event._count?.attendees || 0}

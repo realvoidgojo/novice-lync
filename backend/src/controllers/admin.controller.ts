@@ -182,7 +182,7 @@ export const getDashboardAnalytics = async (req: any, res: Response) => {
     const totalEvents = await prisma.event.count({ where: eventFilter });
 
     // Academic Teams of the department
-    const academicTeams = await prisma.team.findMany({
+    const academicTeamsRaw = await prisma.team.findMany({
       where: {
         ...teamFilter,
         type: 'ACADEMIC'
@@ -198,13 +198,69 @@ export const getDashboardAnalytics = async (req: any, res: Response) => {
             }
           }
         },
-        projects: true
+        projects: {
+          include: {
+            milestones: {
+              include: {
+                subTasks: true
+              }
+            }
+          }
+        },
+        weeklyLogs: {
+          select: { commits: true }
+        }
       },
       orderBy: { createdAt: 'desc' }
     });
 
+    const academicTeams = academicTeamsRaw.map(team => {
+      if (!team.projects) return team;
+
+      const project = team.projects;
+      const milestones = project.milestones || [];
+      const totalSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.length || 0), 0);
+      const completedSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.filter(s => s.isCompleted).length || 0), 0);
+
+      let progress = project.progress;
+      if (totalSubTasks > 0) {
+        progress = Math.round((completedSubTasks / totalSubTasks) * 100);
+      } else if (milestones.length > 0) {
+        const completedMilestones = milestones.filter(m => m.isCompleted).length;
+        progress = Math.round((completedMilestones / milestones.length) * 100);
+      }
+
+      let totalCommits = 0;
+      team.weeklyLogs?.forEach((log: any) => {
+        if (log.commits && typeof log.commits === 'object') {
+          Object.values(log.commits).forEach((count: any) => {
+            if (typeof count === 'number') totalCommits += count;
+          });
+        }
+      });
+
+      let status = project.status;
+      if (progress === 100) {
+        status = "Completed";
+      } else if (progress > 0) {
+        status = "In Progress";
+      } else if (totalCommits > 0 && status === "Not Started") {
+        status = "Started";
+      }
+
+      return {
+        ...team,
+        projects: {
+          ...project,
+          progress,
+          status,
+          totalCommits
+        }
+      };
+    });
+
     // Academic Projects of the department
-    const academicProjects = await prisma.project.findMany({
+    const academicProjectsRaw = await prisma.project.findMany({
       where: {
         ...projectFilter,
         type: 'ACADEMIC'
@@ -214,11 +270,58 @@ export const getDashboardAnalytics = async (req: any, res: Response) => {
           include: {
             lead: {
               select: { fullName: true, department: true }
+            },
+            weeklyLogs: {
+              select: { commits: true }
             }
+          }
+        },
+        milestones: {
+          include: {
+            subTasks: true
           }
         }
       },
       orderBy: { createdAt: 'desc' }
+    });
+
+    const academicProjects = academicProjectsRaw.map(project => {
+      const milestones = project.milestones || [];
+      const totalSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.length || 0), 0);
+      const completedSubTasks = milestones.reduce((sum, m) => sum + (m.subTasks?.filter(s => s.isCompleted).length || 0), 0);
+
+      let progress = project.progress;
+      if (totalSubTasks > 0) {
+        progress = Math.round((completedSubTasks / totalSubTasks) * 100);
+      } else if (milestones.length > 0) {
+        const completedMilestones = milestones.filter(m => m.isCompleted).length;
+        progress = Math.round((completedMilestones / milestones.length) * 100);
+      }
+
+      let totalCommits = 0;
+      project.team?.weeklyLogs?.forEach((log: any) => {
+        if (log.commits && typeof log.commits === 'object') {
+          Object.values(log.commits).forEach((count: any) => {
+            if (typeof count === 'number') totalCommits += count;
+          });
+        }
+      });
+
+      let status = project.status;
+      if (progress === 100) {
+        status = "Completed";
+      } else if (progress > 0) {
+        status = "In Progress";
+      } else if (totalCommits > 0 && status === "Not Started") {
+        status = "Started";
+      }
+
+      return {
+        ...project,
+        progress,
+        status,
+        totalCommits
+      };
     });
 
     res.json({

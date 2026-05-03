@@ -34,11 +34,6 @@ const AdminCommunities = () => {
   const [socialLinks, setSocialLinks] = useState<string[]>([""]);
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // View Members State
-  const [isMembersModalOpen, setIsMembersModalOpen] = useState(false);
-  const [communityMembers, setCommunityMembers] = useState<any[]>([]);
-  const [isLoadingMembers, setIsLoadingMembers] = useState(false);
-  const [selectedCommunityName, setSelectedCommunityName] = useState('');
 
   useEffect(() => {
     fetchCommunities();
@@ -179,21 +174,6 @@ const AdminCommunities = () => {
     setSocialLinks(newLinks);
   };
 
-  const handleViewMembers = async (communityId: string, communityName: string) => {
-    setSelectedCommunityName(communityName);
-    setIsMembersModalOpen(true);
-    setIsLoadingMembers(true);
-    try {
-      const response = await api.get(`/admin/communities/${communityId}/members`);
-      setCommunityMembers(Array.isArray(response) ? response : []);
-    } catch (error) {
-      console.error("Error fetching community members", error);
-      toast.error("Failed to load community members");
-      setCommunityMembers([]);
-    } finally {
-      setIsLoadingMembers(false);
-    }
-  };
 
   return (
     <div className="space-y-6 text-slate-100">
@@ -299,14 +279,6 @@ const AdminCommunities = () => {
                         className="h-8 w-8 p-0 text-slate-500 hover:text-blue-500 hover:bg-blue-500/10 border border-transparent hover:border-blue-500/20"
                       >
                         <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleViewMembers(community.id, community.name)}
-                        className="h-8 w-8 p-0 text-slate-500 hover:text-primary hover:bg-primary/10 border border-transparent hover:border-primary/20"
-                      >
-                        <Users className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost"
@@ -533,55 +505,6 @@ const AdminCommunities = () => {
         </DialogContent>
       </Dialog>
 
-      {/* View Members Modal */}
-      <Dialog open={isMembersModalOpen} onOpenChange={setIsMembersModalOpen}>
-        <DialogContent className="sm:max-w-[500px] max-h-[80vh] bg-slate-950 border-slate-800 text-slate-100 p-0 overflow-hidden flex flex-col">
-          <DialogHeader className="px-6 pt-6 pb-4 border-b border-slate-800/50 bg-slate-900/50">
-            <DialogTitle className="text-lg font-black uppercase tracking-tight">{selectedCommunityName} Members</DialogTitle>
-            <DialogDescription className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">
-              Active participants in this community
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="flex-1 overflow-y-auto px-6 py-6 custom-scrollbar">
-            {isLoadingMembers ? (
-              <div className="flex justify-center py-12">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-              </div>
-            ) : communityMembers.length === 0 ? (
-              <div className="text-center py-12 text-slate-600 font-bold uppercase text-[10px] tracking-widest">
-                No active members found.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {communityMembers.map((member) => (
-                  <div key={member.id} className="flex items-center gap-4 p-3 rounded-xl border border-slate-800 bg-slate-900/50 hover:bg-slate-900 transition-colors">
-                    <Avatar className="h-10 w-10 border border-slate-700">
-                      <AvatarImage src={member.user?.avatar || undefined} />
-                      <AvatarFallback className="bg-slate-800 text-primary font-black">
-                        {member.user?.fullName ? member.user.fullName.substring(0, 2).toUpperCase() : 'U'}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-bold text-slate-100 truncate text-sm">{member.user?.fullName || 'Unknown User'}</p>
-                      <p className="text-[10px] text-slate-500 truncate font-mono uppercase">{member.user?.email}</p>
-                    </div>
-                    {member.user?.department && (
-                      <Badge variant="outline" className="border-slate-800 bg-slate-950/50 text-[9px] font-black uppercase tracking-widest text-slate-400">
-                        {member.user.department}
-                      </Badge>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          
-          <DialogFooter className="px-6 py-4 border-t border-slate-800">
-            <Button onClick={() => setIsMembersModalOpen(false)} className="w-full bg-slate-900 hover:bg-slate-800 text-slate-400 font-bold uppercase text-[10px] tracking-widest">Close Record</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 };
