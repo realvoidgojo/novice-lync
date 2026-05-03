@@ -75,7 +75,12 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
 
     const stats = await getRepoContributorStats(installationId as string, owner as string, repo as string);
     
-    const totalCommits = stats.data.reduce((sum: number, c: any) => sum + (c.total || 0), 0);
+    // Calculate total LOC (Lines of Code) for all members across the repo
+    const totalLoc = stats.data.reduce((sum: number, ghUser: any) => {
+      const a = ghUser?.weeks?.reduce((s: number, w: any) => s + (w.a || 0), 0) || 0;
+      const d = ghUser?.weeks?.reduce((s: number, w: any) => s + (w.d || 0), 0) || 0;
+      return sum + a + d;
+    }, 0);
     
     const members = allTeamMembers.map((m: any) => {
       const ghUser = stats.data.find((c: any) => 
@@ -86,12 +91,13 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
       // 'weeks' is an array of { w: timestamp, a: additions, d: deletions, c: commits }
       const additions = ghUser?.weeks?.reduce((sum: number, w: any) => sum + (w.a || 0), 0) || 0;
       const deletions = ghUser?.weeks?.reduce((sum: number, w: any) => sum + (w.d || 0), 0) || 0;
+      const loc = additions + deletions;
       
       return {
         name: m.user.fullName,
         githubUsername: m.user.githubUsername,
         avatar: m.user.avatar,
-        contribPercentage: totalCommits > 0 ? Math.round((commits / totalCommits) * 100) : 0,
+        contribPercentage: totalLoc > 0 ? Math.round((loc / totalLoc) * 100) : 0,
         additions,
         deletions,
         commits
