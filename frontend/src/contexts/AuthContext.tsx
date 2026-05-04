@@ -151,6 +151,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     } catch (err: any) {
       console.error('Seamless E2E Action failed:', err);
+      // Fallback: If restoration fails (e.g. legacy password mismatch), 
+      // automatically setup a fresh identity so new messages work.
+      if (mode === 'restore') {
+        console.warn('Restoration failed, resetting to fresh identity...');
+        await handleE2ESubmit(passphrase, 'setup');
+      }
     }
   };
 
