@@ -58,24 +58,6 @@ const Auth = () => {
             <p className="text-lg text-zinc-400 mb-12 leading-relaxed">
               Find project partners, form teams for hackathons, and showcase your skills to peers and institutions in one unified ecosystem.
             </p>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="bg-white/5 border border-white/10 backdrop-blur-md p-5 rounded-2xl hover:bg-white/10 transition-colors">
-                <div className="flex items-center gap-3 mb-2">
-                  <Users className="text-primary" size={20} />
-                  <span className="text-2xl font-bold text-white">10k+</span>
-                </div>
-                <p className="text-sm text-zinc-400">Active Students</p>
-              </div>
-              
-              <div className="bg-white/5 border border-white/10 backdrop-blur-md p-5 rounded-2xl hover:bg-white/10 transition-colors">
-                <div className="flex items-center gap-3 mb-2">
-                  <Globe className="text-secondary" size={20} />
-                  <span className="text-2xl font-bold text-white">500+</span>
-                </div>
-                <p className="text-sm text-zinc-400">Colleges Joined</p>
-              </div>
-            </div>
           </div>
           
           <div className="mt-auto pt-12">

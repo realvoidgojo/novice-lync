@@ -43,13 +43,48 @@ interface ProjectTeamTabProps {
 const COLORS = ['#8b5cf6', '#06b6d4', '#4ade80', '#f59e0b', '#ef4444', '#ec4899'];
 
 export function ProjectTeamTab({ projectId, repoUrl }: ProjectTeamTabProps) {
-  const { data, isLoading, error } = useQuery<TeamStatsResponse>({
+  const { data, isLoading, error, refetch } = useQuery<TeamStatsResponse | null>({
     queryKey: ['project-team-stats', projectId],
-    queryFn: () => api.get(`/projects/${projectId}/team-stats`),
+    queryFn: async () => {
+      const response = await api.raw.get(`/projects/${projectId}/team-stats`);
+      if (response.status === 202) return null;
+      if (response.status >= 400) {
+        throw new Error(response.data?.error || `Error (${response.status})`);
+      }
+      return response.data;
+    },
+    refetchInterval: (query) => {
+      return (query.state.data === null && !query.state.error) ? 3000 : false;
+    },
     staleTime: 5 * 60 * 1000,
   });
 
-  if (isLoading) {
+  // Fallback to project team members if GitHub stats aren't ready
+  const { data: project } = useQuery({
+    queryKey: ['project', projectId],
+    queryFn: () => api.get(`/dashboard/projects/${projectId}`),
+    enabled: !data,
+  });
+
+  const dbMembers = React.useMemo(() => {
+    if (!project?.team?.members) return [];
+    const lead = project.team.lead;
+    const members = project.team.members
+      .filter((m: any) => m.status === 'ACCEPTED' && m.userId !== lead.id)
+      .map((m: any) => m.user);
+    
+    return [lead, ...members].map(u => ({
+      name: u.fullName || u.name || "User",
+      githubUsername: u.githubUsername,
+      avatar: u.avatar,
+      contribPercentage: 0,
+      additions: 0,
+      deletions: 0,
+      commits: 0
+    }));
+  }, [project]);
+
+  if (isLoading && !dbMembers.length) {
     return (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-1">
@@ -82,18 +117,8 @@ export function ProjectTeamTab({ projectId, repoUrl }: ProjectTeamTabProps) {
     );
   }
 
-  if (error || !data) {
-    return (
-      <Alert variant="destructive">
-        <AlertTitle>Error</AlertTitle>
-        <AlertDescription>
-          Failed to fetch team statistics. Please ensure the GitHub repository is correctly connected.
-        </AlertDescription>
-      </Alert>
-    );
-  }
-
-  const members = data.members || [];
+  const members = data?.members || dbMembers;
+  const isCompiling = data === null;
   const hasGithubData = members.some(m => m.commits > 0);
 
   return (
@@ -138,7 +163,9 @@ export function ProjectTeamTab({ projectId, repoUrl }: ProjectTeamTabProps) {
                           style={{ width: `${member.contribPercentage}%` }}
                         />
                       </div>
-                      <span className="text-[10px] font-black text-primary w-8 text-right">{member.contribPercentage}%</span>
+                      <span className="text-[10px] font-black text-primary w-8 text-right">
+                        {isCompiling ? "..." : `${member.contribPercentage}%`}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -159,7 +186,18 @@ export function ProjectTeamTab({ projectId, repoUrl }: ProjectTeamTabProps) {
               <CardDescription>Lines of code and commit activity per member</CardDescription>
             </CardHeader>
             <CardContent>
-              {!hasGithubData ? (
+              {isCompiling && !hasGithubData ? (
+                <div className="h-80 flex flex-col items-center justify-center text-center p-8">
+                  <div className="relative mb-4">
+                    <div className="h-12 w-12 rounded-full border-t-2 border-primary animate-spin" />
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <Github className="text-primary h-4 w-4" />
+                    </div>
+                  </div>
+                  <p className="font-medium text-sm">Syncing with GitHub...</p>
+                  <p className="text-[10px] text-muted-foreground mt-1">Gathering contribution metrics for team members.</p>
+                </div>
+              ) : !hasGithubData ? (
                 <div className="h-80 flex flex-col items-center justify-center text-center p-8 opacity-40">
                   <BarChart2 size={48} className="mb-4 text-muted-foreground" />
                   <p className="font-medium text-sm">Waiting for GitHub contribution data...</p>

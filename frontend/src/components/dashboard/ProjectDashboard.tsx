@@ -34,7 +34,8 @@ import {
   GitBranch,
   Layout,
   Activity,
-  TrendingUp
+  TrendingUp,
+  CalendarClock
 } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -61,6 +62,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { ProjectDataForm } from "./project/ProjectDataForm";
+import ProjectWeeklyLogs from "./project/ProjectWeeklyLogs";
 
 const createProjectEditSchema = (leadUsername?: string) => z.object({
   title: z.string().min(3, "Title must be at least 3 characters"),
@@ -376,12 +378,12 @@ const ProjectDashboard = () => {
   const teamMembersList = project?.teamMembers || [];
 
   const codeContributionData = useMemo(() => {
-    if (githubStats?.contributors) {
-      return githubStats.contributors.map((c: any) => ({
-        name: c.author.login,
-        additions: c.weeks.reduce((acc: number, w: any) => acc + w.a, 0),
-        deletions: c.weeks.reduce((acc: number, w: any) => acc + w.d, 0),
-        commits: c.total
+    if (githubStats && Array.isArray(githubStats)) {
+      return githubStats.map((c: any) => ({
+        name: c.author?.login || "Unknown",
+        additions: c.weeks?.reduce((acc: number, w: any) => acc + (w.a || 0), 0) || 0,
+        deletions: c.weeks?.reduce((acc: number, w: any) => acc + (w.d || 0), 0) || 0,
+        commits: c.total || 0
       })).sort((a: any, b: any) => b.commits - a.commits).slice(0, 5);
     }
     return project?.analytics?.codeContribution || projectData?.codeContribution || [];
@@ -411,7 +413,14 @@ const ProjectDashboard = () => {
 
   const { data: teamStatsData } = useQuery({
     queryKey: ['project-team-stats', projectId],
-    queryFn: () => api.get(`/projects/${projectId}/team-stats`),
+    queryFn: async () => {
+      const response = await api.raw.get(`/projects/${projectId}/team-stats`);
+      if (response.status === 202) return null;
+      return response.data;
+    },
+    refetchInterval: (query) => {
+      return (query.state.data === null && !query.state.error) ? 3000 : false;
+    },
     enabled: !!projectId,
     staleTime: 5 * 60 * 1000,
   });
@@ -703,6 +712,12 @@ const ProjectDashboard = () => {
               <BarChart2 size={14} />
               <span>Stats</span>
             </TabsTrigger>
+            {project.type === 'ACADEMIC' && (
+              <TabsTrigger value="reviews" className="flex items-center gap-1">
+                <CalendarClock size={14} />
+                <span>Mentor Reviews</span>
+              </TabsTrigger>
+            )}
           </TabsList>
         </div>
         
@@ -767,38 +782,45 @@ const ProjectDashboard = () => {
                 </CardHeader>
                 <CardContent className="p-0">
                   <div className="h-64">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart margin={{ bottom: 20 }}>
-                        <Pie
-                          data={teamContribution}
-                          dataKey="contribution"
-                          nameKey="name"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={45}
-                          outerRadius={65}
-                          label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
-                          labelLine={true}
-                          stroke="none"
-                        >
-                          {teamContribution.map((_: any, index: number) => (
-                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                          ))}
-                        </Pie>
-                        <Tooltip 
-                          formatter={(value) => `${value} commits`}
-                          contentStyle={{ 
-                            backgroundColor: '#111827', 
-                            border: '1px solid rgba(139, 92, 246, 0.2)', 
-                            borderRadius: '8px',
-                            padding: '8px 12px'
-                          }}
-                          itemStyle={{ color: '#f3f4f6', fontSize: '11px', fontWeight: 'bold' }}
-                          labelStyle={{ color: '#9ca3af', fontSize: '10px' }}
-                        />
-                        <Legend iconSize={8} layout="horizontal" verticalAlign="bottom" wrapperStyle={{ fontSize: '10px', paddingTop: '10px' }} />
-                      </PieChart>
-                    </ResponsiveContainer>
+                    {teamStatsData === null ? (
+                      <div className="h-full w-full flex flex-col items-center justify-center space-y-2">
+                        <div className="h-8 w-8 rounded-full border-t-2 border-primary animate-spin" />
+                        <span className="text-[10px] font-bold text-muted-foreground animate-pulse">Gathering stats...</span>
+                      </div>
+                    ) : (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart margin={{ bottom: 20 }}>
+                          <Pie
+                            data={teamContribution}
+                            dataKey="contribution"
+                            nameKey="name"
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={45}
+                            outerRadius={65}
+                            label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
+                            labelLine={true}
+                            stroke="none"
+                          >
+                            {teamContribution.map((_: any, index: number) => (
+                              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                            ))}
+                          </Pie>
+                          <Tooltip 
+                            formatter={(value) => `${value} commits`}
+                            contentStyle={{ 
+                              backgroundColor: '#111827', 
+                              border: '1px solid rgba(139, 92, 246, 0.2)', 
+                              borderRadius: '8px',
+                              padding: '8px 12px'
+                            }}
+                            itemStyle={{ color: '#f3f4f6', fontSize: '11px', fontWeight: 'bold' }}
+                            labelStyle={{ color: '#9ca3af', fontSize: '10px' }}
+                          />
+                          <Legend iconSize={8} layout="horizontal" verticalAlign="bottom" wrapperStyle={{ fontSize: '10px', paddingTop: '10px' }} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -1079,6 +1101,11 @@ const ProjectDashboard = () => {
             </Card>
           )}
         </TabsContent>
+        {project.type === 'ACADEMIC' && (
+          <TabsContent value="reviews" className="space-y-6">
+            <ProjectWeeklyLogs projectId={project.id} />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );

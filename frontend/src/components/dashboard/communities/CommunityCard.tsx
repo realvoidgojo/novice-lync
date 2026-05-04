@@ -39,8 +39,8 @@ const CommunityCard = ({ community, onJoin, isMember, isViewOnly }: CommunityCar
           </div>
           
           <div className="flex flex-col gap-2 min-w-0">
-            <div className="flex items-center justify-between min-w-0">
-              <h3 className="font-black text-xl tracking-tight text-slate-100 group-hover:text-primary transition-colors truncate pr-2">
+            <div className="flex items-start justify-between min-w-0">
+              <h3 className="font-black text-xl tracking-tight text-slate-100 group-hover:text-primary transition-colors line-clamp-2 pr-2">
                 {community.name}
               </h3>
               {community.websiteUrl && (

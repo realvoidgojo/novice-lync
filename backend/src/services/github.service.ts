@@ -1,6 +1,17 @@
 import { App } from 'octokit';
+import { LRUCache } from 'lru-cache';
 
 let app: App | null = null;
+
+// Caching for contributor stats to avoid hitting GitHub too hard and slowing down the UI
+const contributorStatsCache = new LRUCache<string, any>({
+  max: 200,
+  ttl: 10 * 60 * 1000, // 10 minutes
+});
+
+// Deduplication: track active requests so multiple calls for the same repo share one promise
+const activeStatsRequests = new Map<string, Promise<any>>();
+const activeInsightsRequests = new Map<string, Promise<any>>();
 
 // Initialize app lazily to allow env vars to be loaded
 export function getGithubApp(): App {
@@ -53,178 +64,192 @@ function handleGithubError(err: any, owner: string, repo: string, installationId
 }
 
 export async function getRepoInsights(installationId: string, owner: string, repo: string) {
-  const githubApp = getGithubApp();
-  const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
+  const cacheKey = `${owner}/${repo}`;
+  
+  // Check if there's already an active request for this repo insights
+  if (activeInsightsRequests.has(cacheKey)) {
+    return activeInsightsRequests.get(cacheKey);
+  }
 
-  try {
-    // 1. Fetch Repository Metadata (Stars, Forks, Issues, Description)
-    let repoMetadata = { stars: 0, forks: 0, openIssues: 0, description: "" };
-    try {
-      const repoData = await octokit.rest.repos.get({ owner, repo });
-      repoMetadata = {
-        stars: repoData.data.stargazers_count,
-        forks: repoData.data.forks_count,
-        openIssues: repoData.data.open_issues_count,
-        description: repoData.data.description || ""
-      };
-    } catch (err) { /* ignore */ }
+  const requestPromise = (async () => {
+    const githubApp = getGithubApp();
+    const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
 
-    // 2. Fetch Languages
-    let languages: Record<string, number> = {};
     try {
-      const langData = await octokit.rest.repos.listLanguages({ owner, repo });
-      languages = langData.data;
-    } catch (err) { /* ignore */ }
+      // 1. Fetch Repository Metadata (Stars, Forks, Issues, Description)
+      let repoMetadata = { stars: 0, forks: 0, openIssues: 0, description: "" };
+      try {
+        const repoData = await octokit.rest.repos.get({ owner, repo });
+        repoMetadata = {
+          stars: repoData.data.stargazers_count,
+          forks: repoData.data.forks_count,
+          openIssues: repoData.data.open_issues_count,
+          description: repoData.data.description || ""
+        };
+      } catch (err) { /* ignore */ }
 
-    // 3. Fetch Commits & Get Real Total Count
-    let commitCount = 0;
-    let latestCommit = null;
-    let activityData: { date: string, count: number }[] = [];
-    let dateGroups: Record<string, number> = {};
-    
-    try {
-      // Use per_page: 1 to get the total count from headers efficiently
-      const commitsHeader = await octokit.rest.repos.listCommits({
-        owner,
-        repo,
-        per_page: 1,
-      });
+      // 2. Fetch Languages
+      let languages: Record<string, number> = {};
+      try {
+        const langData = await octokit.rest.repos.listLanguages({ owner, repo });
+        languages = langData.data;
+      } catch (err) { /* ignore */ }
+
+      // 3. Fetch Commits & Get Real Total Count
+      let commitCount = 0;
+      let latestCommit = null;
+      let activityData: { date: string, count: number }[] = [];
+      let dateGroups: Record<string, number> = {};
       
-      const link = commitsHeader.headers["link"];
-      if (link) {
-        const match = link.match(/page=(\d+)>; rel="last"/);
-        commitCount = (match && match[1]) ? parseInt(match[1]) : commitsHeader.data.length;
-      } else {
-        commitCount = commitsHeader.data.length;
-      }
-
-      if (commitCount > 0) {
-        latestCommit = commitsHeader.data[0]?.commit?.message || "Latest commit";
-        
-        // Group by date for activity chart (last 30 commits for visual activity)
-        const recentCommits = await octokit.rest.repos.listCommits({
+      try {
+        // Use per_page: 1 to get the total count from headers efficiently
+        const commitsHeader = await octokit.rest.repos.listCommits({
           owner,
           repo,
-          per_page: 30,
-        });
-
-        dateGroups = {};
-        recentCommits.data.forEach((c: any) => {
-          const date = c.commit.author?.date?.split('T')[0];
-          if (date) {
-            dateGroups[date] = (dateGroups[date] || 0) + 1;
-          }
+          per_page: 1,
         });
         
-        activityData = Object.entries(dateGroups)
-          .map(([date, count]) => ({ date, count }))
-          .sort((a, b) => a.date.localeCompare(b.date))
-          .slice(-14); 
+        const link = commitsHeader.headers["link"];
+        if (link) {
+          const match = link.match(/page=(\d+)>; rel="last"/);
+          commitCount = (match && match[1]) ? parseInt(match[1]) : commitsHeader.data.length;
+        } else {
+          commitCount = commitsHeader.data.length;
+        }
+
+        if (commitCount > 0) {
+          latestCommit = commitsHeader.data[0]?.commit?.message || "Latest commit";
+          
+          // Group by date for activity chart (last 30 commits for visual activity)
+          const recentCommits = await octokit.rest.repos.listCommits({
+            owner,
+            repo,
+            per_page: 30,
+          });
+
+          dateGroups = {};
+          recentCommits.data.forEach((c: any) => {
+            const date = c.commit.author?.date?.split('T')[0];
+            if (date) {
+              dateGroups[date] = (dateGroups[date] || 0) + 1;
+            }
+          });
+          
+          activityData = Object.entries(dateGroups)
+            .map(([date, count]) => ({ date, count }))
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .slice(-14); 
+        }
+      } catch (err: any) {
+        if (err.status !== 409) throw err;
       }
-    } catch (err: any) {
-      if (err.status !== 409) throw err;
-    }
 
-    // 4. Fetch PRs (Get Real Total Count)
-    let pullRequestsCount = 0;
-    let recentPRs: any[] = [];
-    try {
-      const prsHeader = await octokit.rest.pulls.list({
-        owner,
-        repo,
-        state: 'all',
-        per_page: 1,
-      });
-
-      const link = prsHeader.headers["link"];
-      if (link) {
-        const match = link.match(/page=(\d+)>; rel="last"/);
-        pullRequestsCount = (match && match[1]) ? parseInt(match[1]) : prsHeader.data.length;
-      } else {
-        pullRequestsCount = prsHeader.data.length;
-      }
-
-      if (pullRequestsCount > 0) {
-        const recentPRsRes = await octokit.rest.pulls.list({
+      // 4. Fetch PRs (Get Real Total Count)
+      let pullRequestsCount = 0;
+      let recentPRs: any[] = [];
+      try {
+        const prsHeader = await octokit.rest.pulls.list({
           owner,
           repo,
           state: 'all',
-          per_page: 5,
+          per_page: 1,
         });
-        recentPRs = recentPRsRes.data.map((pr: any) => ({
-          title: pr.title,
-          state: pr.state,
-          url: pr.html_url,
-          createdAt: pr.created_at,
-          number: pr.number
-        }));
+
+        const link = prsHeader.headers["link"];
+        if (link) {
+          const match = link.match(/page=(\d+)>; rel="last"/);
+          pullRequestsCount = (match && match[1]) ? parseInt(match[1]) : prsHeader.data.length;
+        } else {
+          pullRequestsCount = prsHeader.data.length;
+        }
+
+        if (pullRequestsCount > 0) {
+          const recentPRsRes = await octokit.rest.pulls.list({
+            owner,
+            repo,
+            state: 'all',
+            per_page: 5,
+          });
+          recentPRs = recentPRsRes.data.map((pr: any) => ({
+            title: pr.title,
+            state: pr.state,
+            url: pr.html_url,
+            createdAt: pr.created_at,
+            number: pr.number
+          }));
+        }
+      } catch (err: any) {
+        if (err.status !== 409) throw err;
       }
-    } catch (err: any) {
-      if (err.status !== 409) throw err;
+
+      // Robust integrity scoring mechanism
+      let integrityScore = 30; // Base score for having a repo
+      const integrityChecks = [
+        { label: "Repository Initialized", status: "PASS", value: "+30%" }
+      ];
+
+      // 1. Commit Volume & Consistency
+      if (commitCount > 50) {
+        integrityScore += 20;
+        integrityChecks.push({ label: "High Commit Volume", status: "PASS", value: "+20%" });
+      } else if (commitCount > 10) {
+        integrityScore += 10;
+        integrityChecks.push({ label: "Steady Commit Activity", status: "PASS", value: "+10%" });
+      } else {
+        integrityChecks.push({ label: "Low Commit Volume", status: "WARN", value: "+0%" });
+      }
+
+      // 2. Activity Spread (Anti-Code-Dump)
+      const activeDays = Object.keys(dateGroups).length;
+      if (activeDays >= 5) {
+        integrityScore += 15;
+        integrityChecks.push({ label: "Multi-day Development", status: "PASS", value: "+15%" });
+      } else if (activeDays >= 2) {
+        integrityScore += 5;
+        integrityChecks.push({ label: "Short-term Activity", status: "PASS", value: "+5%" });
+      } else {
+        integrityChecks.push({ label: "Single-day Dump Detected", status: "FAIL", value: "+0%" });
+      }
+
+      // 3. Workflow Quality (Pull Requests)
+      if (pullRequestsCount > 5) {
+        integrityScore += 20;
+        integrityChecks.push({ label: "Excellent PR Workflow", status: "PASS", value: "+20%" });
+      } else if (pullRequestsCount > 0) {
+        integrityScore += 10;
+        integrityChecks.push({ label: "Basic PR Usage", status: "PASS", value: "+10%" });
+      } else {
+        integrityChecks.push({ label: "No Pull Requests", status: "WARN", value: "+0%" });
+      }
+
+      // 4. Code Diversity
+      if (Object.keys(languages).length >= 3) {
+        integrityScore += 15;
+        integrityChecks.push({ label: "Tech Stack Diversity", status: "PASS", value: "+15%" });
+      }
+
+      const commitsUrl = `https://github.com/${owner}/${repo}/commits`;
+      return {
+        integrityScore: Math.min(100, integrityScore),
+        integrityDetails: integrityChecks,
+        totalCommits: commitCount,
+        totalPullRequests: pullRequestsCount,
+        latestCommit: latestCommit || "Repository initialized",
+        commitsUrl,
+        repoMetadata,
+        languages,
+        activityData,
+        recentPRs
+      };
+    } catch (error: any) {
+      return handleGithubError(error, owner, repo, installationId, "Insights");
+    } finally {
+      activeInsightsRequests.delete(cacheKey);
     }
+  })();
 
-    // Robust integrity scoring mechanism
-    let integrityScore = 30; // Base score for having a repo
-    const integrityChecks = [
-      { label: "Repository Initialized", status: "PASS", value: "+30%" }
-    ];
-
-    // 1. Commit Volume & Consistency
-    if (commitCount > 50) {
-      integrityScore += 20;
-      integrityChecks.push({ label: "High Commit Volume", status: "PASS", value: "+20%" });
-    } else if (commitCount > 10) {
-      integrityScore += 10;
-      integrityChecks.push({ label: "Steady Commit Activity", status: "PASS", value: "+10%" });
-    } else {
-      integrityChecks.push({ label: "Low Commit Volume", status: "WARN", value: "+0%" });
-    }
-
-    // 2. Activity Spread (Anti-Code-Dump)
-    const activeDays = Object.keys(dateGroups).length;
-    if (activeDays >= 5) {
-      integrityScore += 15;
-      integrityChecks.push({ label: "Multi-day Development", status: "PASS", value: "+15%" });
-    } else if (activeDays >= 2) {
-      integrityScore += 5;
-      integrityChecks.push({ label: "Short-term Activity", status: "PASS", value: "+5%" });
-    } else {
-      integrityChecks.push({ label: "Single-day Dump Detected", status: "FAIL", value: "+0%" });
-    }
-
-    // 3. Workflow Quality (Pull Requests)
-    if (pullRequestsCount > 5) {
-      integrityScore += 20;
-      integrityChecks.push({ label: "Excellent PR Workflow", status: "PASS", value: "+20%" });
-    } else if (pullRequestsCount > 0) {
-      integrityScore += 10;
-      integrityChecks.push({ label: "Basic PR Usage", status: "PASS", value: "+10%" });
-    } else {
-      integrityChecks.push({ label: "No Pull Requests", status: "WARN", value: "+0%" });
-    }
-
-    // 4. Code Diversity
-    if (Object.keys(languages).length >= 3) {
-      integrityScore += 15;
-      integrityChecks.push({ label: "Tech Stack Diversity", status: "PASS", value: "+15%" });
-    }
-
-    const commitsUrl = `https://github.com/${owner}/${repo}/commits`;
-    return {
-      integrityScore: Math.min(100, integrityScore),
-      integrityDetails: integrityChecks,
-      totalCommits: commitCount,
-      totalPullRequests: pullRequestsCount,
-      latestCommit: latestCommit || "Repository initialized",
-      commitsUrl,
-      repoMetadata,
-      languages,
-      activityData,
-      recentPRs
-    };
-  } catch (error: any) {
-    return handleGithubError(error, owner, repo, installationId, "Insights");
-  }
+  activeInsightsRequests.set(cacheKey, requestPromise);
+  return requestPromise;
 }
 
 export async function getRepoCommits(
@@ -316,30 +341,56 @@ export async function getRepoCollaborators(installationId: string, owner: string
   }
 }
 export async function getRepoContributorStats(installationId: string, owner: string, repo: string, retries = 3) {
-  const githubApp = getGithubApp();
-  const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
+  const cacheKey = `${owner}/${repo}`;
+  
+  // 1. Check if we have a fresh cached result
+  const cached = contributorStatsCache.get(cacheKey);
+  if (cached) return cached;
 
-  try {
-    let response = await octokit.rest.repos.getContributorsStats({ owner, repo });
-    
-    // GitHub returns 202 Accepted if it's still compiling stats. We wait and retry.
-    let currentRetry = 0;
-    while (response.status === 202 && currentRetry < retries) {
-      console.log(`[GitHub Service] 202 Accepted for ${owner}/${repo}. Retrying in 2s... (${currentRetry + 1}/${retries})`);
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      response = await octokit.rest.repos.getContributorsStats({ owner, repo });
-      currentRetry++;
-    }
-    
-    return {
-      status: response.status,
-      data: Array.isArray(response.data) ? response.data : []
-    };
-  } catch (error: any) {
-    console.warn(`GITHUB CONTRIBUTOR STATS WARNING: ${error.message} (owner: ${owner}, repo: ${repo})`);
-    return {
-      status: error.status || 500,
-      data: []
-    };
+  // 2. Check if there's already an active request for this repo to avoid "thundering herd"
+  if (activeStatsRequests.has(cacheKey)) {
+    return activeStatsRequests.get(cacheKey);
   }
+
+  const requestPromise = (async () => {
+    const githubApp = getGithubApp();
+    const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
+
+    try {
+      let response = await octokit.rest.repos.getContributorsStats({ owner, repo });
+      
+      // GitHub returns 202 Accepted if it's still compiling stats. We wait and retry.
+      let currentRetry = 0;
+      while (response.status === 202 && currentRetry < retries) {
+        console.log(`[GitHub Service] 202 Accepted for ${owner}/${repo}. Retrying in 3s... (${currentRetry + 1}/${retries})`);
+        await new Promise(resolve => setTimeout(resolve, 3000)); // Increased to 3s
+        response = await octokit.rest.repos.getContributorsStats({ owner, repo });
+        currentRetry++;
+      }
+      
+      const result = {
+        status: response.status,
+        data: Array.isArray(response.data) ? response.data : []
+      };
+
+      // Only cache if it's a success (200)
+      if (result.status === 200) {
+        contributorStatsCache.set(cacheKey, result);
+      }
+      
+      return result;
+    } catch (error: any) {
+      console.warn(`GITHUB CONTRIBUTOR STATS WARNING: ${error.message} (owner: ${owner}, repo: ${repo})`);
+      return {
+        status: error.status || 500,
+        data: []
+      };
+    } finally {
+      // Clean up the active request map
+      activeStatsRequests.delete(cacheKey);
+    }
+  })();
+
+  activeStatsRequests.set(cacheKey, requestPromise);
+  return requestPromise;
 }

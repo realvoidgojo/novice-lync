@@ -2,12 +2,25 @@ import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { supabase } from '../lib/supabase.js';
 import { getRepoContributorStats } from '../services/github.service.js';
+import { LRUCache } from 'lru-cache';
+
+// Cache for computed team stats (10 minutes)
+const teamStatsCache = new LRUCache<string, any>({
+  max: 100,
+  ttl: 1000 * 60 * 10
+});
 
 export const getProjectTeamStats = async (req: any, res: Response) => {
   try {
     const { id } = req.params;
     const userId = req.user.id;
+    const refresh = req.query.refresh === 'true';
     
+    const cacheKey = `team-stats-${id}`;
+    if (!refresh && teamStatsCache.has(cacheKey)) {
+      return res.json(teamStatsCache.get(cacheKey));
+    }
+
     const project = await prisma.project.findUnique({
       where: { id },
       include: {
@@ -58,8 +71,9 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
     if (!match) return res.status(400).json({ error: 'Invalid GitHub URL' });
     const [, owner, repo] = match;
 
-    const installationId = project.team.lead.githubInstallationId || req.user.githubInstallationId;
+    const installationId = project.team.lead.githubInstallationId;
     if (!installationId) {
+      console.warn(`[Project Stats] No GitHub App installation found for Team Lead of project ${id}`);
       return res.json({ 
         members: allTeamMembers.map(m => ({
           name: m.user.fullName,
@@ -73,38 +87,77 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
       });
     }
 
-    const stats = await getRepoContributorStats(installationId as string, owner as string, repo as string);
-    
-    // Calculate total LOC (Lines of Code) for all members across the repo
-    const totalLoc = stats.data.reduce((sum: number, ghUser: any) => {
-      const a = ghUser?.weeks?.reduce((s: number, w: any) => s + (w.a || 0), 0) || 0;
-      const d = ghUser?.weeks?.reduce((s: number, w: any) => s + (w.d || 0), 0) || 0;
-      return sum + a + d;
-    }, 0);
-    
-    const members = allTeamMembers.map((m: any) => {
-      const ghUser = stats.data.find((c: any) => 
-        c.author?.login?.toLowerCase() === m.user.githubUsername?.toLowerCase()
-      );
+    try {
+      const stats = await getRepoContributorStats(installationId as string, owner as string, repo as string);
       
-      const commits = ghUser?.total || 0;
-      // 'weeks' is an array of { w: timestamp, a: additions, d: deletions, c: commits }
-      const additions = ghUser?.weeks?.reduce((sum: number, w: any) => sum + (w.a || 0), 0) || 0;
-      const deletions = ghUser?.weeks?.reduce((sum: number, w: any) => sum + (w.d || 0), 0) || 0;
-      const loc = additions + deletions;
-      
-      return {
-        name: m.user.fullName,
-        githubUsername: m.user.githubUsername,
-        avatar: m.user.avatar,
-        contribPercentage: totalLoc > 0 ? Math.round((loc / totalLoc) * 100) : 0,
-        additions,
-        deletions,
-        commits
-      };
-    });
+      // If GitHub is still compiling, return 202 to trigger frontend polling
+      if (stats.status === 202) {
+        console.log(`[Project Service] GitHub still compiling stats for ${owner}/${repo}, returning 202`);
+        return res.status(202).json({ message: 'GitHub is still compiling statistics' });
+      }
 
-    res.json({ members });
+      if (!stats.data || !Array.isArray(stats.data)) {
+        console.warn(`[Project Stats] No data returned from GitHub for ${owner}/${repo}`);
+        return res.json({ members: allTeamMembers.map(m => ({
+          name: m.user.fullName,
+          githubUsername: m.user.githubUsername,
+          avatar: m.user.avatar,
+          contribPercentage: 0,
+          additions: 0,
+          deletions: 0,
+          commits: 0
+        })) });
+      }
+
+      // Calculate total LOC (Lines of Code) for all members across the repo
+      const totalLoc = stats.data.reduce((sum: number, ghUser: any) => {
+        const a = ghUser?.weeks?.reduce((s: number, w: any) => s + (w.a || 0), 0) || 0;
+        const d = ghUser?.weeks?.reduce((s: number, w: any) => s + (w.d || 0), 0) || 0;
+        return sum + a + d;
+      }, 0);
+      
+      console.log(`[Project Stats] Matching ${allTeamMembers.length} team members against ${stats.data.length} GitHub contributors for ${owner}/${repo}`);
+      
+      const members = allTeamMembers.map((m: any) => {
+        const dbUsername = (m.user.githubUsername || "").trim().toLowerCase().replace(/^@/, '');
+        
+        const ghUser = stats.data.find((c: any) => {
+          const ghLogin = (c.author?.login || "").trim().toLowerCase();
+          return ghLogin === dbUsername && dbUsername !== "";
+        });
+        
+        if (ghUser) {
+          console.log(`[Project Stats] Match found for ${m.user.fullName} (${dbUsername})`);
+        } else {
+          console.log(`[Project Stats] No match for ${m.user.fullName} (${dbUsername})`);
+        }
+
+        const commits = ghUser?.total || 0;
+        const additions = ghUser?.weeks?.reduce((sum: number, w: any) => sum + (w.a || 0), 0) || 0;
+        const deletions = ghUser?.weeks?.reduce((sum: number, w: any) => sum + (w.d || 0), 0) || 0;
+        const loc = additions + deletions;
+        
+        return {
+          name: m.user.fullName,
+          githubUsername: m.user.githubUsername,
+          avatar: m.user.avatar,
+          contribPercentage: totalLoc > 0 ? Math.round((loc / totalLoc) * 100) : 0,
+          additions,
+          deletions,
+          commits
+        };
+      });
+
+      const result = { members };
+      teamStatsCache.set(cacheKey, result);
+      res.json(result);
+    } catch (err: any) {
+      if (err.message?.includes('compiling stats')) {
+        console.log(`[Project Service] GitHub still compiling stats for ${owner}/${repo}, returning 202`);
+        return res.status(202).json({ message: 'GitHub is still compiling statistics' });
+      }
+      throw err;
+    }
   } catch (error: any) {
     console.error('Get Team Stats Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
@@ -498,5 +551,119 @@ export const updateProjectTasks = async (req: any, res: Response) => {
   } catch (error: any) {
     console.error('Update Tasks Error:', error);
     res.status(500).json({ error: 'Internal Server Error', details: error.message });
+  }
+};
+export const getProjectWeeklyLogs = async (req: any, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user.id;
+    
+    const project = await prisma.project.findUnique({
+      where: { id },
+      include: { 
+        team: { 
+          include: { 
+            lead: true,
+            members: { include: { user: true } },
+            weeklyLogs: { orderBy: { weekStart: 'desc' } }
+          } 
+        } 
+      }
+    });
+
+    if (!project) return res.status(404).json({ error: 'Project not found' });
+    
+    // Auth check
+    const isMember = 
+      req.user.role === 'ADMIN' || 
+      req.user.role === 'INSTITUTION' ||
+      project.team.leadId === userId || 
+      project.team.mentorId === userId || 
+      project.team.members.some(m => m.userId === userId && m.status === 'ACCEPTED');
+    
+    if (!isMember) return res.status(403).json({ error: 'Access denied' });
+
+    const team = project.team;
+    const teamId = team.id;
+    const repoUrl = project.githubRepo;
+    const match = repoUrl?.match(/github\.com\/([^/]+)\/([^/.]+)/);
+    const installationId = team.lead.githubInstallationId;
+
+    if (!installationId || !match) {
+      return res.json({
+        githubConnected: false,
+        logs: team.weeklyLogs
+      });
+    }
+
+    const owner = match[1]!;
+    const repo = match[2]!;
+
+    const { startOfWeek, endOfWeek, subWeeks, format } = await import('date-fns');
+    const { getRepoCommits } = await import('../services/github.service.js');
+    const { generateWeeklySummary } = await import('../services/ai.service.js');
+
+    const currentWeekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
+    const currentWeekStartStr = format(currentWeekStart, 'yyyy-MM-dd');
+
+    const weekOffsets = [0, 1, 2, 3];
+    const logPromises = weekOffsets.map(async (i) => {
+      const weekDate = subWeeks(new Date(), i);
+      const tempStart = startOfWeek(weekDate, { weekStartsOn: 1 });
+      const weekStart = new Date(Date.UTC(tempStart.getFullYear(), tempStart.getMonth(), tempStart.getDate()));
+      const weekStartStr = format(tempStart, 'yyyy-MM-dd');
+
+      let log = (team.weeklyLogs as any[]).find(l => 
+        format(new Date(l.weekStart), 'yyyy-MM-dd') === weekStartStr
+      );
+
+      const FAILED_SUMMARY_MARKERS = ["Summary generation failed", "Failed to fetch activity from GitHub."];
+      const isTruncated = (s: string) => {
+        if (!s) return true;
+        const trimmed = s.trim();
+        return /[,]\s*$/.test(trimmed) || /\s(and|with|or|the|including)\s*$/i.test(trimmed) || !/[.!?]$/.test(trimmed);
+      };
+      const isStaleLog = (l: any) => l && (FAILED_SUMMARY_MARKERS.some(m => l.summary?.includes(m)) || isTruncated(l.summary || ""));
+      const isCurrentWeek = weekStartStr === currentWeekStartStr;
+
+      if (!log || isStaleLog(log) || isCurrentWeek) {
+        try {
+          const weekEnd = endOfWeek(weekDate, { weekStartsOn: 1 });
+          const since = new Date(weekStart.getTime() - (6 * 60 * 60 * 1000)).toISOString();
+          const until = weekEnd.toISOString();
+          
+          const commitData = await getRepoCommits(installationId, owner, repo, { since, until });
+          const commits = commitData.commits;
+
+          if (commits.length > 0) {
+            const summary = await generateWeeklySummary(commits);
+            const commitsByMember: Record<string, number> = {};
+            commits.forEach((c: any) => {
+              const author = (c.author?.login || c.author?.name || 'Unknown').trim();
+              commitsByMember[author] = (commitsByMember[author] || 0) + 1;
+            });
+
+            return await prisma.weeklyLog.upsert({
+              where: { teamId_weekStart: { teamId, weekStart } },
+              update: { summary, commits: commitsByMember as any, updatedAt: new Date() },
+              create: { teamId, weekStart, summary, commits: commitsByMember as any, notes: "" }
+            });
+          } else if (!log) {
+            return { id: `empty-${i}-${teamId}`, weekStart, summary: "No activity recorded this week.", commits: {}, notes: "" } as any;
+          }
+        } catch (error) {
+          if (!log) return { id: `error-${i}-${teamId}`, weekStart, summary: "Failed to fetch activity.", commits: {}, notes: "" } as any;
+        }
+      }
+      return log;
+    });
+
+    const results = await Promise.allSettled(logPromises);
+    const logs = results.map(r => r.status === 'fulfilled' ? r.value : null).filter(Boolean);
+
+    res.json({ githubConnected: true, logs });
+  } catch (error) {
+    console.error('Get Project Weekly Logs Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
   }
 };

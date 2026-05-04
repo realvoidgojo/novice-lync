@@ -23,7 +23,7 @@ const AuthForm = () => {
   const { toast } = useToast();
   
   const [isLoading, setIsLoading] = useState(false);
-  const [loginType, setLoginType] = useState<"student" | "staff" | "admin">("student");
+  const [loginType, setLoginType] = useState<"student" | "staff">("student");
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   
   const [email, setEmail] = useState('');
@@ -51,18 +51,14 @@ const AuthForm = () => {
       const userRole = response.user.role;
       
       const isStudentRole = userRole === 'STUDENT';
-      const isStaffRole = userRole === 'STAFF' || userRole === 'MENTOR';
-      const isAdminRole = userRole === 'ADMIN' || userRole === 'INSTITUTION';
+      const isStaffOrAdminRole = ['STAFF', 'MENTOR', 'ADMIN', 'INSTITUTION'].includes(userRole);
 
       // Enforce tab restrictions
       if (loginType === 'student' && !isStudentRole) {
-        throw new Error('Please use the correct tab for your account type.');
+        throw new Error('Please use the Staff tab for your account type.');
       }
-      if (loginType === 'staff' && !isStaffRole) {
-        throw new Error('Please use the correct tab for your account type.');
-      }
-      if (loginType === 'admin' && !isAdminRole) {
-        throw new Error('Please use the correct tab for your account type.');
+      if (loginType === 'staff' && !isStaffOrAdminRole) {
+        throw new Error('Please use the Student tab for your account type.');
       }
 
       login(response.token, response.user);
@@ -97,11 +93,10 @@ const AuthForm = () => {
       <form onSubmit={handleSubmit}>
         <CardContent className="grid gap-4">
           {!isForgotPassword && (
-            <Tabs value={loginType} onValueChange={(value) => setLoginType(value as "student" | "staff" | "admin")}>
-              <TabsList className="grid w-full grid-cols-3 mb-4">
+            <Tabs value={loginType} onValueChange={(value) => setLoginType(value as "student" | "staff")}>
+              <TabsList className="grid w-full grid-cols-2 mb-4">
                 <TabsTrigger value="student">Student</TabsTrigger>
                 <TabsTrigger value="staff">Staff</TabsTrigger>
-                <TabsTrigger value="admin">Admin</TabsTrigger>
               </TabsList>
               
               <TabsContent value="student" className="space-y-4">
@@ -156,7 +151,7 @@ const AuthForm = () => {
               
               <TabsContent value="staff" className="space-y-4">
                 <div className="grid gap-2">
-                  <Label htmlFor="staff-email">Staff Email</Label>
+                  <Label htmlFor="staff-email">Official Email</Label>
                   <Input 
                     id="staff-email" 
                     type="email" 
@@ -181,55 +176,6 @@ const AuthForm = () => {
                   <div className="relative">
                     <Input 
                       id="staff-password" 
-                      type={showPassword ? "text" : "password"} 
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="bg-background/50 border-primary/20 focus:border-primary"
-                      required
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                      onClick={() => setShowPassword(!showPassword)}
-                    >
-                      {showPassword ? (
-                        <EyeOff className="h-4 w-4 text-muted-foreground" />
-                      ) : (
-                        <Eye className="h-4 w-4 text-muted-foreground" />
-                      )}
-                    </Button>
-                  </div>
-                </div>
-              </TabsContent>
-              <TabsContent value="admin" className="space-y-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="admin-email">Admin Email</Label>
-                  <Input 
-                    id="admin-email" 
-                    type="email" 
-                    placeholder="admin@university.edu" 
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="bg-background/50 border-primary/20 focus:border-primary"
-                    required
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="admin-password">Password</Label>
-                    <button 
-                      type="button" 
-                      onClick={() => setIsForgotPassword(true)}
-                      className="text-xs text-primary hover:underline font-medium"
-                    >
-                      Forgot password?
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <Input 
-                      id="admin-password" 
                       type={showPassword ? "text" : "password"} 
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}

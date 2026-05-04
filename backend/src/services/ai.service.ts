@@ -11,7 +11,7 @@ async function callGemini(prompt: string, systemPrompt?: string): Promise<string
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: {
       temperature: 0.7,
-      maxOutputTokens: 512,
+      maxOutputTokens: 1024,
     }
   };
 
@@ -51,7 +51,7 @@ export async function generateWeeklySummary(commits: any[]): Promise<string> {
 
     const summary = await callGemini(
       `Here are the Git commit messages from this week:\n\n${commitMessages}`,
-      `You are a technical team mentor. Summarize the provided Git commit messages into a concise 2-3 sentence progress report. Focus on what was built, fixed, or improved. Be direct and avoid filler phrases.`
+      `You are a technical team mentor. Summarize the provided Git commit messages into a crisp, clear, and professional progress report of 3-5 bullet points. Focus only on the most significant technical achievements and features. Be direct and concise. Do not use filler introductory phrases.`
     );
 
     console.log('[AI] Weekly summary generated successfully.');

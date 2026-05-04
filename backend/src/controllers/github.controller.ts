@@ -7,50 +7,46 @@ import { App } from 'octokit';
 const getInstallationIdForRepo = async (user: any, repoUrl: string, projectId?: string): Promise<string | null> => {
   const userId = user.id;
   const role = user.role;
-  let project = null;
 
-  // Primary lookup: by Project ID (most accurate)
-  if (projectId) {
-    project = await prisma.project.findUnique({
-      where: { id: projectId },
-      include: { team: { include: { lead: true, members: true } } }
-    });
-  }
+  if (!repoUrl || typeof repoUrl !== 'string') return null;
 
-  // Secondary lookup: by Repo URL (if Project ID is missing or not found)
-  if (!project && repoUrl) {
-    const match = repoUrl.match(/github\.com\/([^/]+)\/([^/.]+)/);
-    
-    if (match) {
-      const [, owner, repo] = match;
-      if (!repo) return null;
-      const cleanRepo = repo.replace(/\.git$/, '');
-      
-      project = await prisma.project.findFirst({
-        where: { 
-          githubRepo: {
-            contains: `${owner}/${cleanRepo}`,
-            mode: 'insensitive'
-          }
-        },
-        orderBy: { createdAt: 'desc' },
-        include: { team: { include: { lead: true, members: true } } }
-      });
+  // Extract owner/repo from URL
+  const match = repoUrl.match(/github\.com\/([^/]+)\/([^/.]+)/);
+  if (!match) return null;
+  const [, owner, repo] = match;
+  if (!repo) return null;
+  const cleanRepo = repo.replace(/\.git$/, '');
+
+  // Phase 1: Robust Owner Search
+  const repoOwner = await prisma.user.findFirst({
+    where: { 
+      githubUsername: { equals: owner, mode: 'insensitive' },
+      githubInstallationId: { not: null }
     }
+  });
+
+  if (repoOwner?.githubInstallationId) {
+    console.log(`[GitHub Auth] Using strict owner credentials for @${owner} (${repoOwner.fullName})`);
+    return repoOwner.githubInstallationId;
   }
+
+  // Phase 2: Project-based Lead lookup
+  const project = await prisma.project.findFirst({
+    where: { 
+      githubRepo: {
+        contains: `${owner}/${cleanRepo}`,
+        mode: 'insensitive'
+      }
+    },
+    include: { team: { include: { lead: true } } }
+  });
 
   if (project?.team?.lead?.githubInstallationId) {
-    // Authorized if: Lead, Mentor, Accepted Member, or Admin
-    const isAuthorized = 
-      role === 'ADMIN' || 
-      role === 'INSTITUTION' ||
-      project.team.leadId === userId || 
-      project.team.mentorId === userId || 
-      project.team.members.some((m: any) => m.userId === userId && m.status === 'ACCEPTED');
-
-    if (isAuthorized) return project.team.lead.githubInstallationId;
+    console.log(`[GitHub Auth] Using Team Lead credentials for project: ${project.title}`);
+    return project.team.lead.githubInstallationId;
   }
-  
+
+  console.warn(`[GitHub Auth] No authorized installation found for ${owner}/${cleanRepo}`);
   return null;
 };
 

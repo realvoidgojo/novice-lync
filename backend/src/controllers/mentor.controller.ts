@@ -399,15 +399,18 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
 
     console.log(`Fetching logs for team ${teamId}, current date: ${new Date().toISOString()}`);
 
+    const currentWeekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
+    const currentWeekStartStr = format(currentWeekStart, 'yyyy-MM-dd');
+
     const weekOffsets = [0, 1, 2, 3];
     const logPromises = weekOffsets.map(async (i) => {
       const weekDate = subWeeks(new Date(), i);
       const tempStart = startOfWeek(weekDate, { weekStartsOn: 1 });
       const weekStart = new Date(Date.UTC(tempStart.getFullYear(), tempStart.getMonth(), tempStart.getDate()));
-      const weekEnd = endOfWeek(weekDate, { weekStartsOn: 1 });
+      const weekStartStr = format(tempStart, 'yyyy-MM-dd'); // Use local date for matching
 
       let log = (team.weeklyLogs as any[]).find(l => 
-        new Date(l.weekStart).toISOString().split('T')[0] === weekStart.toISOString().split('T')[0]
+        format(new Date(l.weekStart), 'yyyy-MM-dd') === weekStartStr
       );
 
       const FAILED_SUMMARY_MARKERS = [
@@ -415,32 +418,55 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
         "Failed to fetch activity from GitHub.",
       ];
 
-      const isStaleLog = (l: any) => l && FAILED_SUMMARY_MARKERS.some(m => l.summary?.includes(m));
+      const isTruncated = (s: string) => {
+        if (!s) return true;
+        const trimmed = s.trim();
+        // Detect if summary ends abruptly or is just a comma
+        return /[,]\s*$/.test(trimmed) || /\s(and|with|or|the|including)\s*$/i.test(trimmed) || !/[.!?]$/.test(trimmed);
+      };
 
-      if (!log || isStaleLog(log)) {
+      const isStaleLog = (l: any) => l && (FAILED_SUMMARY_MARKERS.some(m => l.summary?.includes(m)) || isTruncated(l.summary || ""));
+      const isCurrentWeek = weekStartStr === currentWeekStartStr;
+
+      if (!log || isStaleLog(log) || isCurrentWeek) {
         try {
-          const commitData = await getRepoCommits(installationId, owner, repo, {
-            since: weekStart.toISOString(),
-            until: weekEnd.toISOString()
-          });
-
+          const weekEnd = endOfWeek(weekDate, { weekStartsOn: 1 });
+          // For since/until, we use ISO strings but make since slightly earlier just in case of TZ shifts
+          const since = new Date(weekStart.getTime() - (6 * 60 * 60 * 1000)).toISOString(); // -6 hours
+          const until = weekEnd.toISOString();
+          
+          console.log(`[Weekly Log] Syncing ${owner}/${repo} for week starting ${weekStartStr} (${isCurrentWeek ? 'CURRENT' : 'HISTORICAL'})`);
+          console.log(`[Weekly Log] Range: since ${since} until ${until}`);
+          
+          const commitData = await getRepoCommits(installationId, owner, repo, { since, until });
           const commits = commitData.commits;
 
           if (commits.length > 0) {
+            console.log(`[Weekly Log] Found ${commits.length} commits for ${weekStartStr}.`);
             const summary = await generateWeeklySummary(commits);
             
             const commitsByMember: Record<string, number> = {};
             commits.forEach((c: any) => {
-              const author = c.author?.login || 'Unknown';
+              const author = (c.author?.login || c.author?.name || 'Unknown').trim();
               commitsByMember[author] = (commitsByMember[author] || 0) + 1;
             });
 
             return await prisma.weeklyLog.upsert({
               where: { teamId_weekStart: { teamId, weekStart } },
-              update: { summary, commits: commitsByMember as any },
-              create: { teamId, weekStart, summary, commits: commitsByMember as any }
+              update: { 
+                summary, 
+                commits: commitsByMember as any,
+                updatedAt: new Date()
+              },
+              create: { 
+                teamId, 
+                weekStart, 
+                summary, 
+                commits: commitsByMember as any,
+                notes: "" 
+              }
             });
-          } else {
+          } else if (!log) {
             return {
               id: `empty-${i}-${teamId}`,
               weekStart,
@@ -450,13 +476,16 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
             } as any;
           }
         } catch (githubError: any) {
-          return {
-            id: `error-${i}-${teamId}`,
-            weekStart,
-            summary: "Failed to fetch activity from GitHub.",
-            commits: {},
-            notes: "Error: " + githubError.message
-          } as any;
+          console.error(`[Weekly Log] Sync failed for ${weekStartStr}:`, githubError.message);
+          if (!log) {
+            return {
+              id: `error-${i}-${teamId}`,
+              weekStart,
+              summary: "Failed to fetch activity from GitHub.",
+              commits: {},
+              notes: "Error: " + githubError.message
+            } as any;
+          }
         }
       }
       return log;
