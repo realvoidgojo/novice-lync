@@ -33,6 +33,7 @@ interface AuthContextType {
   login: (token: string, user: User, password?: string) => void;
   logout: () => void;
   updateUser: (updatedUser: Partial<User>) => void;
+  migrateE2EBackup: (newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -160,6 +161,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const migrateE2EBackup = async (newPassword: string) => {
+    if (!user) return;
+    try {
+      const { getIdentityPrivateKey, exportPrivateKey, encryptBackup, getOrGenerateIdentityKey } = await import('@/utils/crypto');
+      const privKey = await getIdentityPrivateKey(user.id);
+      if (!privKey) return; // No key to migrate
+
+      const pkcs8 = await exportPrivateKey(privKey);
+      const backup = await encryptBackup(pkcs8, newPassword);
+      const publicKeyStr = await getOrGenerateIdentityKey(user.id);
+
+      await api.post('/e2e/backup', {
+        publicKey: publicKeyStr,
+        encryptedPrivateKey: backup.ciphertext,
+        kdfSalt: backup.salt,
+        kdfIv: backup.iv,
+        kdfIterations: backup.iterations
+      });
+      
+      // Update the temporary session password as well
+      sessionStorage.setItem('temp_auth_pwd', newPassword);
+    } catch (err) {
+      console.error('Failed to migrate E2E backup during password change:', err);
+    }
+  };
+
   const login = async (newToken: string, newUser: User, password?: string) => {
     if (password) {
       sessionStorage.setItem('temp_auth_pwd', password);
@@ -189,7 +216,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isLoading: isLoading && !!token, 
       login, 
       logout,
-      updateUser
+      updateUser,
+      migrateE2EBackup
     }}>
       {children}
     </AuthContext.Provider>

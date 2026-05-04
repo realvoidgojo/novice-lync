@@ -52,7 +52,7 @@ const DOMAINS = [
 ];
 
 const SettingsPage = () => {
-  const { user, login } = useAuth();
+  const { user, login, migrateE2EBackup } = useAuth();
   const [name, setName] = useState(user?.fullName || "");
   const [email, setEmail] = useState(user?.email || "");
   const [major, setMajor] = useState(user?.primarySkill || "Computer Science");
@@ -166,7 +166,12 @@ const SettingsPage = () => {
 
   const updatePasswordMutation = useMutation({
     mutationFn: (data: any) => api.post("/users/change-password", data),
-    onSuccess: () => {
+    onSuccess: async (_, variables) => {
+      // Re-encrypt E2E backup with the NEW password
+      if (variables.newPassword) {
+        await migrateE2EBackup(variables.newPassword);
+      }
+      
       toast.success("Password updated successfully");
       setCurrentPassword("");
       setNewPassword("");
