@@ -72,15 +72,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (!privateKey) {
             // No local key, check for backup on server
             try {
-              const backup = await api.get('/e2e/backup');
-              setE2eModal({ open: true, mode: 'restore', backupData: backup });
-            } catch (err: any) {
-              if (err.response?.status === 404) {
+              const { status, data: backup } = await api.raw.get('/e2e/backup');
+              if (status === 200) {
+                setE2eModal({ open: true, mode: 'restore', backupData: backup });
+              } else if (status === 404) {
                 // No backup exists, must setup a new one
                 setE2eModal({ open: true, mode: 'setup' });
               } else {
-                console.error('Failed to fetch backup:', err);
+                console.error('Failed to fetch backup, status:', status);
               }
+            } catch (err: any) {
+              console.error('Failed to fetch backup:', err);
             }
           } else {
             // Local key exists, ensure this device is registered with the server
