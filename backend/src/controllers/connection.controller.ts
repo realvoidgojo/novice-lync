@@ -428,9 +428,9 @@ export const getMessages = async (req: any, res: Response) => {
       orderBy: { createdAt: 'asc' }
     });
     
-    const formattedMessages = messages.map(msg => ({
+    const formattedMessages = messages.map((msg: any) => ({
       ...msg,
-      senderPublicKey: msg.senderPublicKeyAtSend || msg.sender.publicKey
+      senderPublicKey: msg.senderPublicKeyAtSend || msg.sender?.publicKey
     }));
     
     res.json(formattedMessages);
@@ -472,14 +472,14 @@ export const sendMessage = async (req: any, res: Response) => {
     let receiverPublicKeyAtSend = null;
 
     if (senderDeviceId) {
-      const sDevice = await prisma.userDeviceKey.findUnique({
+      const sDevice = await (prisma as any).userDeviceKey.findUnique({
         where: { userId_deviceId: { userId, deviceId: senderDeviceId } }
       });
       senderPublicKeyAtSend = sDevice?.publicKey;
     }
 
     if (receiverDeviceId) {
-      const rDevice = await prisma.userDeviceKey.findUnique({
+      const rDevice = await (prisma as any).userDeviceKey.findUnique({
         where: { userId_deviceId: { userId: friendId, deviceId: receiverDeviceId } }
       });
       receiverPublicKeyAtSend = rDevice?.publicKey;
@@ -496,7 +496,7 @@ export const sendMessage = async (req: any, res: Response) => {
         senderPublicKeyAtSend,
         receiverPublicKeyAtSend,
         encryptionVersion: 2 // Upgraded version for multi-device
-      },
+      } as any,
       include: {
         sender: {
           select: { publicKey: true }
@@ -505,8 +505,8 @@ export const sendMessage = async (req: any, res: Response) => {
     });
 
     const formattedMessage = {
-      ...message,
-      senderPublicKey: message.senderPublicKeyAtSend || message.sender.publicKey
+      ...(message as any),
+      senderPublicKey: (message as any).senderPublicKeyAtSend || (message as any).sender?.publicKey
     };
 
     // Emit via Socket.io if the receiver is connected
