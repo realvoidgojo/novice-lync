@@ -91,7 +91,7 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
               </div>
 
               {/* Stats Grid */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="p-3 rounded-xl bg-slate-900/50 border border-slate-800 text-center">
                   <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Achievements</div>
                   <div className="text-xl font-bold text-amber-500">{student._count.achievements}</div>
@@ -103,10 +103,6 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
                 <div className="p-3 rounded-xl bg-slate-900/50 border border-slate-800 text-center">
                   <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Teams</div>
                   <div className="text-xl font-bold text-emerald-500">{student._count.teams}</div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-900/50 border border-slate-800 text-center">
-                  <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Points</div>
-                  <div className="text-xl font-bold text-primary">{student.points}</div>
                 </div>
               </div>
 
@@ -155,9 +151,6 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
                           <div className="font-medium text-sm">{achievement.eventName}</div>
                           <div className="text-xs text-muted-foreground">{achievement.organizationName}</div>
                         </div>
-                        <Badge variant="outline" className="text-[10px] border-amber-500/20 text-amber-500/80">
-                          {achievement.points} pts
-                        </Badge>
                       </div>
                     ))
                   ) : (

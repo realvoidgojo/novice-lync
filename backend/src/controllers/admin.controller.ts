@@ -677,10 +677,26 @@ export const getStudentDetails = async (req: Request, res: Response) => {
           orderBy: { createdAt: 'desc' }
         },
         teams: {
+          where: {
+            team: {
+              type: 'ACADEMIC'
+            }
+          },
           include: {
             team: {
               include: {
-                projects: true
+                projects: {
+                  include: {
+                    milestones: {
+                      include: {
+                        subTasks: true
+                      }
+                    }
+                  }
+                },
+                weeklyLogs: {
+                  select: { commits: true }
+                }
               }
             }
           }
@@ -700,7 +716,50 @@ export const getStudentDetails = async (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Student not found' });
     }
 
-    res.json(student);
+    // Process projects to calculate real-time progress and status
+    const processedTeams = student.teams.map((t: any) => {
+      const team = t.team;
+      const project = team.projects;
+      if (!project) return t;
+
+      const milestones = project.milestones || [];
+      const progress = calculateProjectProgress(milestones);
+      
+      let totalCommits = 0;
+      team.weeklyLogs?.forEach((log: any) => {
+        if (log.commits && typeof log.commits === 'object') {
+          Object.values(log.commits).forEach((count: any) => {
+            if (typeof count === 'number') totalCommits += count;
+          });
+        }
+      });
+
+      let status = project.status;
+      if (progress === 100) {
+        status = "Completed";
+      } else if (progress > 0) {
+        status = "In Progress";
+      } else if (totalCommits > 0 && (status === "Not Started" || status === "Started")) {
+        status = "In Progress"; // If there are commits, it's definitely in progress
+      }
+
+      return {
+        ...t,
+        team: {
+          ...team,
+          projects: {
+            ...project,
+            progress,
+            status
+          }
+        }
+      };
+    });
+
+    res.json({
+      ...student,
+      teams: processedTeams
+    });
   } catch (error: any) {
     console.error('Error fetching student details:', error);
     res.status(500).json({ error: `Failed to fetch student details: ${error.message}` });
