@@ -30,7 +30,7 @@ interface User {
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  login: (token: string, user: User) => void;
+  login: (token: string, user: User, password?: string) => void;
   logout: () => void;
   updateUser: (updatedUser: Partial<User>) => void;
 }
@@ -63,46 +63,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Ensure E2E keys are generated and synced whenever the user session is active
   useEffect(() => {
     if (user && token) {
-      const syncKeys = async () => {
+      const autoSync = async () => {
+        const storedPassword = sessionStorage.getItem('temp_auth_pwd');
+        if (!storedPassword) return; // Wait for login/setup to provide password
+
         try {
           const { getOrGenerateIdentityKey, getIdentityPrivateKey, getDeviceId } = await import('@/utils/crypto');
           const deviceId = getDeviceId();
           const privateKey = await getIdentityPrivateKey(user.id);
 
           if (!privateKey) {
-            // No local key, check for backup on server
-            try {
-              const { status, data: backup } = await api.raw.get('/e2e/backup');
-              if (status === 200) {
-                setE2eModal({ open: true, mode: 'restore', backupData: backup });
-              } else if (status === 404) {
-                // No backup exists, must setup a new one
-                setE2eModal({ open: true, mode: 'setup' });
-              } else {
-                console.error('Failed to fetch backup, status:', status);
-              }
-            } catch (err: any) {
-              console.error('Failed to fetch backup:', err);
+            // No local key, try to restore or setup using the temporary password
+            const { status, data: backup } = await api.raw.get('/e2e/backup');
+            if (status === 200) {
+              await handleE2ESubmit(storedPassword, 'restore', backup);
+            } else if (status === 404) {
+              await handleE2ESubmit(storedPassword, 'setup');
             }
           } else {
-            // Local key exists, ensure this device is registered with the server
+            // Local key exists, ensure this device is registered
             const publicKey = await getOrGenerateIdentityKey(user.id);
             await api.post('/e2e/device/register', { deviceId, publicKey });
-            
-            // Legacy fallback: keep the main profile publicKey updated for backward compatibility
             if (user.publicKey !== publicKey) {
               await api.patch('/users/public-key', { publicKey });
             }
           }
         } catch (err) {
-          console.error('Auto-key sync failed:', err);
+          console.error('Seamless E2E sync failed:', err);
         }
       };
-      syncKeys();
+      autoSync();
     }
   }, [user, token]);
 
-  const handleE2ESubmit = async (passphrase: string) => {
+  const handleE2ESubmit = async (passphrase: string, mode: 'setup' | 'restore', backupData?: any) => {
     const { 
       getOrGenerateIdentityKey, 
       getIdentityPrivateKey, 
@@ -117,8 +111,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const deviceId = getDeviceId();
 
     try {
-      if (e2eModal.mode === 'setup') {
-        // Generate new keys and upload backup
+      if (mode === 'setup') {
         const publicKeyStr = await getOrGenerateIdentityKey(user!.id);
         const privKey = await getIdentityPrivateKey(user!.id);
         if (!privKey) throw new Error('Key generation failed');
@@ -135,10 +128,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
         
         await api.post('/e2e/device/register', { deviceId, publicKey: publicKeyStr });
-        toast.success('Secure backup enabled successfully');
       } else {
-        // Restore from backup
-        const backup = e2eModal.backupData;
+        const backup = backupData;
         const pkcs8 = await decryptBackup({
           ciphertext: backup.encryptedPrivateKey,
           salt: backup.kdfSalt,
@@ -147,38 +138,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }, passphrase);
 
         const privateKey = await importPrivateKey(pkcs8);
-        
         const { importExternalPublicKey } = await import('@/utils/crypto');
-        // Use the public key that was saved WITH the backup to ensure they match
         const publicKey = await importExternalPublicKey(backup.publicKey);
-        
         await storeKeyPair(user!.id, publicKey, privateKey);
         
         const publicKeyStr = backup.publicKey;
         await api.post('/e2e/device/register', { deviceId, publicKey: publicKeyStr });
         
-        // Update profile publicKey if it's different (syncing the profile to the restored identity)
         if (user?.publicKey !== publicKeyStr) {
           await api.patch('/users/public-key', { publicKey: publicKeyStr });
         }
-        
-        toast.success('Encryption keys restored successfully');
       }
-      setE2eModal({ ...e2eModal, open: false });
     } catch (err: any) {
-      console.error('E2E Submit Error:', err);
-      throw new Error(err.message || 'Action failed');
+      console.error('Seamless E2E Action failed:', err);
     }
   };
 
-  const login = async (newToken: string, newUser: User) => {
+  const login = async (newToken: string, newUser: User, password?: string) => {
+    if (password) {
+      sessionStorage.setItem('temp_auth_pwd', password);
+    }
     localStorage.setItem('token', newToken);
     setToken(newToken);
     queryClient.setQueryData(['auth', 'me'], newUser);
-    // Keys will be handled by the useEffect above
   };
 
   const logout = () => {
+    sessionStorage.removeItem('temp_auth_pwd');
     localStorage.removeItem('token');
     setToken(null);
     queryClient.setQueryData(['auth', 'me'], null);
@@ -200,22 +186,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updateUser
     }}>
       {children}
-      <E2EPassphraseModal
-        isOpen={e2eModal.open}
-        mode={e2eModal.mode}
-        onSubmit={handleE2ESubmit}
-        onClose={() => {
-          if (e2eModal.mode === 'restore') {
-            // If they cancel restore, they won't be able to read old messages,
-            // but we might want to let them in anyway? 
-            // The prompt says "if exists, prompt passphrase and restore key".
-            // We'll just close it for now, but they'll be prompted again on next sync.
-            setE2eModal({ ...e2eModal, open: false });
-          } else {
-            setE2eModal({ ...e2eModal, open: false });
-          }
-        }}
-      />
     </AuthContext.Provider>
   );
 };

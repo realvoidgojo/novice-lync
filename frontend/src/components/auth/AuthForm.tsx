@@ -61,7 +61,7 @@ const AuthForm = () => {
         throw new Error('Please use the Student tab for your account type.');
       }
 
-      login(response.token, response.user);
+      login(response.token, response.user, password);
       toast({ title: 'Login successful!' });
       navigate(
         ['ADMIN', 'INSTITUTION', 'STAFF'].includes(userRole) ? '/admin' : 
