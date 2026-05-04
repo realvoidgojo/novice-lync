@@ -24,9 +24,12 @@ const HeroSection = () => {
   const checkBackendStatus = async () => {
     setIsLoadingStatus(true);
     try {
-      const response = await fetch('https://novice-lync.onrender.com/');
+      const backendUrl = import.meta.env.VITE_BACKEND || 'http://localhost:5000';
+      const response = await fetch(backendUrl);
+      const data = await response.json();
+      
       if (response.ok) {
-        setBackendStatus('200 OK - Fetch Status Good');
+        setBackendStatus(data.message || '200 OK - Backend is active');
       } else {
         setBackendStatus(`${response.status} - ${response.statusText}`);
       }
