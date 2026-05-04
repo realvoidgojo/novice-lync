@@ -13,7 +13,7 @@ import { requestConnection, acceptConnection, declineConnection } from './contro
 import { updateProfile, changePassword, verifyAndUpdateGithub, getPublicProfile, updatePublicKey } from './controllers/user.controller.js';
 import { handleGithubCallback, saveGithubInstallation, deleteGithubInstallation, getStudentInsights, handleGithubWebhook, syncGithubInstallation, getProjectCommits, getProjectBranches, getProjectCollaborators, getProjectContributorStats } from './controllers/github.controller.js';
 import { getMentees, submitReview, getMentorAnalytics, getMentorRecommendations, getTeamProjectOverview, getWeeklyLogs, updateWeeklyLogNote } from './controllers/mentor.controller.js';
-import { changeUserRole, approveCommunity, bulkImportUsers, getDashboardAnalytics, getUserStatistics, getDepartmentDashboard, manageDomains, getDomains, verifyUser, getCertifications, getCommunities, getAchievements as adminGetAchievements, createCommunity, updateCommunity, deleteCommunity, getCommunityMembers, getEventAttendees } from './controllers/admin.controller.js';
+import { changeUserRole, approveCommunity, bulkImportUsers, getDashboardAnalytics, getUserStatistics, getDepartmentDashboard, manageDomains, getDomains, verifyUser, getCertifications, getCommunities, getAchievements as adminGetAchievements, createCommunity, updateCommunity, deleteCommunity, getCommunityMembers, getEventAttendees, getStudentDetails } from './controllers/admin.controller.js';
 import { getMilestones, createMilestone, toggleMilestone, toggleSubMilestone, deleteMilestone } from './controllers/milestone.controller.js';
 import { validateCertificateHandler } from './controllers/certificationValidator.controller.js';
 import { roleMiddleware } from './middleware/role.middleware.js';
@@ -139,5 +139,6 @@ router.delete('/admin/communities/:id', authMiddleware, roleMiddleware(['ADMIN',
 router.get('/admin/events/:id/attendees', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), getEventAttendees);
 router.post('/admin/domains', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), manageDomains);
 router.get('/admin/domains', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), getDomains);
+router.get('/admin/students/:userId', authMiddleware, roleMiddleware(['ADMIN', 'INSTITUTION']), getStudentDetails);
 
 export default router;

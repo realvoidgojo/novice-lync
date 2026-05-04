@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Award, Trophy, Trash2, CheckCircle, XCircle, Clock, Pencil } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import StudentDetailModal from "./StudentDetailModal";
 import {
   Dialog,
   DialogContent,
@@ -102,6 +103,8 @@ const AdminCertifications = () => {
   const [editingItem, setEditingItem] = useState<any>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [urlError, setUrlError] = useState<string | null>(null);
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
 
   const handleEdit = (item: any, type: 'certification' | 'achievement') => {
     setEditingItem({ ...item, type });
@@ -145,6 +148,11 @@ const AdminCertifications = () => {
   const handleDeleteAchievement = (achId: string) => {
     if (!window.confirm("Are you sure?")) return;
     deleteAchMutation.mutate(achId);
+  };
+
+  const handleViewStudent = (studentId: string) => {
+    setSelectedStudentId(studentId);
+    setIsStudentModalOpen(true);
   };
 
   const pendingCerts = certifications.filter(c => c.status === "PENDING").length;
@@ -211,7 +219,10 @@ const AdminCertifications = () => {
                     ) : (
                       certifications.map((cert) => (
                         <TableRow key={cert.id}>
-                          <TableCell className="font-bold">
+                          <TableCell 
+                            className="font-bold cursor-pointer hover:text-primary transition-colors"
+                            onClick={() => handleViewStudent(cert.userId)}
+                          >
                             {cert.user?.fullName || cert.user?.email || "Unknown"}
                           </TableCell>
                           <TableCell>{cert.name}</TableCell>
@@ -298,7 +309,10 @@ const AdminCertifications = () => {
                     ) : (
                       achievements.map((ach) => (
                         <TableRow key={ach.id}>
-                          <TableCell className="font-bold">
+                          <TableCell 
+                            className="font-bold cursor-pointer hover:text-primary transition-colors"
+                            onClick={() => handleViewStudent(ach.userId)}
+                          >
                             {ach.user?.fullName || ach.user?.email || "Unknown"}
                           </TableCell>
                           <TableCell>{ach.eventName}</TableCell>
@@ -454,6 +468,12 @@ const AdminCertifications = () => {
           </form>
         </DialogContent>
       </Dialog>
+
+      <StudentDetailModal 
+        studentId={selectedStudentId} 
+        isOpen={isStudentModalOpen} 
+        onClose={() => setIsStudentModalOpen(false)} 
+      />
     </div>
   );
 };

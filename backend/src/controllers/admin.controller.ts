@@ -645,3 +645,64 @@ export const getEventAttendees = async (req: any, res: Response) => {
     res.status(500).json({ error: `Failed to fetch attendees: ${error.message}` });
   }
 };
+
+export const getStudentDetails = async (req: Request, res: Response) => {
+  try {
+    const { userId } = req.params;
+
+    const student = await prisma.user.findUnique({
+      where: { id: userId as string },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        department: true,
+        year: true,
+        avatar: true,
+        githubUsername: true,
+        bio: true,
+        primarySkill: true,
+        secondarySkills: true,
+        interestedDomain: true,
+        portfolioUrl: true,
+        linkedinUrl: true,
+        twitterUrl: true,
+        points: true,
+        isVerified: true,
+        role: true,
+        certifications: {
+          orderBy: { date: 'desc' }
+        },
+        achievements: {
+          orderBy: { createdAt: 'desc' }
+        },
+        teams: {
+          include: {
+            team: {
+              include: {
+                projects: true
+              }
+            }
+          }
+        },
+        _count: {
+          select: {
+            certifications: true,
+            achievements: true,
+            teams: true,
+            communities: true
+          }
+        }
+      }
+    });
+
+    if (!student) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
+    res.json(student);
+  } catch (error: any) {
+    console.error('Error fetching student details:', error);
+    res.status(500).json({ error: `Failed to fetch student details: ${error.message}` });
+  }
+};

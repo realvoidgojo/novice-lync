@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import StudentDetailModal from "./StudentDetailModal";
 
 interface StudentData {
   id: string;
@@ -38,6 +39,8 @@ const AdminDashboard = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const { data, isLoading } = useQuery<DashboardData>({
     queryKey: ['admin', 'department-dashboard'],
@@ -59,12 +62,9 @@ const AdminDashboard = () => {
     return <div className="p-8 text-center text-muted-foreground">Loading dashboard data...</div>;
   }
 
-  const handleViewProfile = (githubUsername: string | null) => {
-    if (!githubUsername) {
-      toast.error("This student hasn't linked their GitHub account yet.");
-      return;
-    }
-    navigate(`/u/@${githubUsername}`);
+  const handleViewProfile = (studentId: string) => {
+    setSelectedStudentId(studentId);
+    setIsModalOpen(true);
   };
 
   return (
@@ -173,7 +173,11 @@ const AdminDashboard = () => {
                   </TableRow>
                 ) : (
                   filteredStudents.map((student) => (
-                    <TableRow key={student.id}>
+                    <TableRow 
+                      key={student.id} 
+                      className="cursor-pointer hover:bg-muted/50 transition-colors"
+                      onClick={() => handleViewProfile(student.id)}
+                    >
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <Avatar className="h-8 w-8">
@@ -199,8 +203,10 @@ const AdminDashboard = () => {
                           <Button 
                             variant="ghost" 
                             size="sm"
-                            onClick={() => handleViewProfile(student.githubUsername)}
-                            disabled={!student.githubUsername}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleViewProfile(student.id);
+                            }}
                             className="h-8 w-8 p-0"
                           >
                             <Eye className="h-4 w-4" />
@@ -209,7 +215,10 @@ const AdminDashboard = () => {
                             variant="ghost" 
                             size="sm" 
                             className="text-xs text-primary font-bold hover:bg-primary/5 gap-1.5"
-                            onClick={() => navigate(`/admin/projects?studentId=${student.id}`)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/admin/projects?studentId=${student.id}`);
+                            }}
                           >
                             <FolderKanban size={14} />
                             PROJECTS
@@ -225,6 +234,12 @@ const AdminDashboard = () => {
         </Card>
 
       </div>
+
+      <StudentDetailModal 
+        studentId={selectedStudentId} 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+      />
     </div>
   );
 };
