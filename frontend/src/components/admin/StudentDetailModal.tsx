@@ -25,15 +25,16 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col p-0">
-        <DialogHeader className="p-6 pb-2">
-          <DialogTitle>Student Profile</DialogTitle>
-          <DialogDescription>
+      <DialogContent className="max-w-3xl h-[85vh] overflow-hidden flex flex-col p-0 bg-slate-950 border-slate-800">
+        <DialogHeader className="p-6 pb-2 shrink-0">
+          <DialogTitle className="text-xl font-bold">Student Profile</DialogTitle>
+          <DialogDescription className="text-slate-400">
             Detailed information about the student
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 p-6 pt-0">
+        <ScrollArea className="flex-1 w-full">
+          <div className="p-6 pt-0">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-12 space-y-4">
               <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
@@ -235,6 +236,7 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
               Failed to load student data.
             </div>
           )}
+          </div>
         </ScrollArea>
       </DialogContent>
     </Dialog>
