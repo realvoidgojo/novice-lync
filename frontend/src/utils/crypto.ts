@@ -1,6 +1,16 @@
-import { get, set } from 'idb-keyval';
+import { get, set, del } from 'idb-keyval';
 
 const IDENTITY_KEY_NAME = 'e2e-identity-key';
+const DEVICE_ID_KEY = 'e2e-device-id';
+
+export function getDeviceId(): string {
+  let deviceId = localStorage.getItem(DEVICE_ID_KEY);
+  if (!deviceId) {
+    deviceId = crypto.randomUUID();
+    localStorage.setItem(DEVICE_ID_KEY, deviceId);
+  }
+  return deviceId;
+}
 
 /**
  * Standardised Professional E2E Implementation
@@ -46,6 +56,98 @@ export async function getIdentityPrivateKey(): Promise<CryptoKey | null> {
   // Ensure it's the correct type
   if (keyPair.publicKey.algorithm.name !== 'ECDH') return null;
   return keyPair.privateKey;
+}
+
+export async function exportPrivateKey(key: CryptoKey): Promise<string> {
+  const exported = await window.crypto.subtle.exportKey('pkcs8', key);
+  return btoa(String.fromCharCode(...new Uint8Array(exported)));
+}
+
+export async function importPrivateKey(pkcs8Base64: string): Promise<CryptoKey> {
+  const binaryString = atob(pkcs8Base64);
+  const bytes = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+
+  return await window.crypto.subtle.importKey(
+    'pkcs8',
+    bytes.buffer,
+    {
+      name: 'ECDH',
+      namedCurve: 'P-256',
+    },
+    true,
+    ['deriveKey', 'deriveBits']
+  );
+}
+
+export async function storeKeyPair(publicKey: CryptoKey, privateKey: CryptoKey) {
+  await set(IDENTITY_KEY_NAME, { publicKey, privateKey });
+}
+
+export async function deriveKeyFromPassphrase(passphrase: string, salt: Uint8Array, iterations: number): Promise<CryptoKey> {
+  const encoder = new TextEncoder();
+  const passphraseBytes = encoder.encode(passphrase);
+  
+  const baseKey = await window.crypto.subtle.importKey(
+    'raw',
+    passphraseBytes,
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
+
+  return await window.crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: salt as any,
+      iterations,
+      hash: 'SHA-256',
+    },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+export async function encryptBackup(pkcs8: string, passphrase: string): Promise<{ ciphertext: string, salt: string, iv: string, iterations: number }> {
+  const salt = window.crypto.getRandomValues(new Uint8Array(16));
+  const iv = window.crypto.getRandomValues(new Uint8Array(12));
+  const iterations = 250000;
+  
+  const key = await deriveKeyFromPassphrase(passphrase, salt, iterations);
+  const encodedData = new TextEncoder().encode(pkcs8);
+  
+  const encrypted = await window.crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    key,
+    encodedData
+  );
+
+  return {
+    ciphertext: btoa(String.fromCharCode(...new Uint8Array(encrypted))),
+    salt: btoa(String.fromCharCode(...salt)),
+    iv: btoa(String.fromCharCode(...iv)),
+    iterations
+  };
+}
+
+export async function decryptBackup(backup: { ciphertext: string, salt: string, iv: string, iterations: number }, passphrase: string): Promise<string> {
+  const salt = new Uint8Array(atob(backup.salt).split('').map(c => c.charCodeAt(0)));
+  const iv = new Uint8Array(atob(backup.iv).split('').map(c => c.charCodeAt(0)));
+  const ciphertext = new Uint8Array(atob(backup.ciphertext).split('').map(c => c.charCodeAt(0)));
+  
+  const key = await deriveKeyFromPassphrase(passphrase, salt, backup.iterations);
+  
+  const decrypted = await window.crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv },
+    key,
+    ciphertext
+  );
+
+  return new TextDecoder().decode(decrypted);
 }
 
 export function isLikelyRSAKey(base64Key: string): boolean {
@@ -108,8 +210,8 @@ export async function deriveAESKey(privateKey: CryptoKey, publicKey: CryptoKey):
   return await window.crypto.subtle.deriveKey(
     {
       name: 'HKDF',
-      salt,
-      info,
+      salt: salt as any,
+      info: info as any,
       hash: 'SHA-256',
     },
     baseKey,

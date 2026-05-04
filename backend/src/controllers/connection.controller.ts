@@ -430,7 +430,7 @@ export const getMessages = async (req: any, res: Response) => {
     
     const formattedMessages = messages.map(msg => ({
       ...msg,
-      senderPublicKey: msg.sender.publicKey
+      senderPublicKey: msg.senderPublicKeyAtSend || msg.sender.publicKey
     }));
     
     res.json(formattedMessages);
@@ -444,7 +444,7 @@ export const sendMessage = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
     const { friendId } = req.params;
-    const { content, isViewOnce } = req.body;
+    const { content, isViewOnce, senderDeviceId, receiverDeviceId } = req.body;
     
     if (!content) {
       res.status(400).json({ error: "Content is required" });
@@ -467,13 +467,36 @@ export const sendMessage = async (req: any, res: Response) => {
       return;
     }
 
+    // Fetch device public keys at send time
+    let senderPublicKeyAtSend = null;
+    let receiverPublicKeyAtSend = null;
+
+    if (senderDeviceId) {
+      const sDevice = await prisma.userDeviceKey.findUnique({
+        where: { userId_deviceId: { userId, deviceId: senderDeviceId } }
+      });
+      senderPublicKeyAtSend = sDevice?.publicKey;
+    }
+
+    if (receiverDeviceId) {
+      const rDevice = await prisma.userDeviceKey.findUnique({
+        where: { userId_deviceId: { userId: friendId, deviceId: receiverDeviceId } }
+      });
+      receiverPublicKeyAtSend = rDevice?.publicKey;
+    }
+
     const message = await prisma.message.create({
       data: {
         senderId: userId,
         receiverId: friendId,
         content,
-        isViewOnce: isViewOnce === true
-      } as any,
+        isViewOnce: isViewOnce === true,
+        senderDeviceId,
+        receiverDeviceId,
+        senderPublicKeyAtSend,
+        receiverPublicKeyAtSend,
+        encryptionVersion: 2 // Upgraded version for multi-device
+      },
       include: {
         sender: {
           select: { publicKey: true }
@@ -483,7 +506,7 @@ export const sendMessage = async (req: any, res: Response) => {
 
     const formattedMessage = {
       ...message,
-      senderPublicKey: message.sender.publicKey
+      senderPublicKey: message.senderPublicKeyAtSend || message.sender.publicKey
     };
 
     // Emit via Socket.io if the receiver is connected

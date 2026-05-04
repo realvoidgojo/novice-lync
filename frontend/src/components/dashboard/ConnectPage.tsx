@@ -52,7 +52,11 @@ const MessageContent = ({ message, isMe, friendPublicKey }: { message: any, isMe
 
       try {
         const privKey = await getIdentityPrivateKey();
-        const pubKeyStr = isMe ? friendPublicKey : message.senderPublicKey;
+        // If I am the sender, I used the receiver's public key at that time.
+        // If I am the receiver, I use the sender's public key at that time.
+        const pubKeyStr = isMe 
+          ? (message.receiverPublicKeyAtSend || friendPublicKey) 
+          : (message.senderPublicKey);
         
         if (!privKey || !pubKeyStr) {
           setDecrypted(message.content);
@@ -63,17 +67,24 @@ const MessageContent = ({ message, isMe, friendPublicKey }: { message: any, isMe
         const aesKey = await deriveAESKey(privKey, pubKey);
         const text = await decryptE2E(message.content, aesKey);
         setDecrypted(text);
+        setIsError(false);
       } catch (e) {
-        // Fallback for legacy plaintext messages or failed decryption
-        setDecrypted(message.content);
-        if (message.content.length > 50) { // Likely an encrypted blob if it's long and fails
+        // Handle decryption failure
+        if (message.encryptionVersion >= 2) {
+          setDecrypted("Encrypted message cannot be decrypted on this device");
           setIsError(true);
+        } else {
+          // Fallback for legacy plaintext messages
+          setDecrypted(message.content);
+          if (message.content && message.content.length > 50) {
+            setIsError(true);
+          }
         }
       }
     };
 
     decrypt();
-  }, [message.content, isMe, friendPublicKey, message.senderPublicKey]);
+  }, [message.content, isMe, friendPublicKey, message.senderPublicKey, message.receiverPublicKeyAtSend, message.encryptionVersion]);
 
   return (
     <div className={`px-4 py-2.5 rounded-2xl max-w-[85%] text-sm shadow-sm transition-all duration-300 ${
@@ -190,6 +201,9 @@ const ConnectPage = () => {
   const sendMessageMutation = useMutation({
     mutationFn: async (content: string) => {
       let finalContent = content;
+      const { getDeviceId } = await import("@/utils/crypto");
+      const senderDeviceId = getDeviceId();
+
       // Always attempt encryption if public key is available
       if (activeChat?.publicKey) {
         try {
@@ -206,7 +220,11 @@ const ConnectPage = () => {
           throw e;
         }
       }
-      return await api.post(`/dashboard/connections/chat/${activeChat?.id}`, { content: finalContent, isViewOnce });
+      return await api.post(`/dashboard/connections/chat/${activeChat?.id}`, { 
+        content: finalContent, 
+        isViewOnce,
+        senderDeviceId
+      });
     },
     onSuccess: (newMessage) => {
       setMessageText("");

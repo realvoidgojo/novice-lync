@@ -17,6 +17,7 @@ import { changeUserRole, approveCommunity, bulkImportUsers, getDashboardAnalytic
 import { getMilestones, createMilestone, toggleMilestone, toggleSubMilestone, deleteMilestone } from './controllers/milestone.controller.js';
 import { validateCertificateHandler } from './controllers/certificationValidator.controller.js';
 import { roleMiddleware } from './middleware/role.middleware.js';
+import { registerDeviceKey, saveKeyBackup, getKeyBackup } from './controllers/e2e.controller.js';
 
 const router = Router();
 
@@ -90,6 +91,11 @@ router.patch('/users/public-key', authMiddleware, updatePublicKey);
 router.post('/users/change-password', authMiddleware, changePassword);
 router.post('/users/verify-github', authMiddleware, verifyAndUpdateGithub);
 router.get('/users/profile/:githubUsername', getPublicProfile);
+
+// E2E Routes
+router.post('/e2e/device/register', authMiddleware, registerDeviceKey);
+router.post('/e2e/backup', authMiddleware, saveKeyBackup);
+router.get('/e2e/backup', authMiddleware, getKeyBackup);
 
 // Secure the match route with the Auth Middleware
 router.post('/match/projects', authMiddleware, matchProjects);

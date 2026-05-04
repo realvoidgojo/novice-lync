@@ -54,6 +54,8 @@ model User {
   isActive             Boolean             @default(true)
   lastLogin            DateTime?
   publicKey            String?             @db.Text
+  deviceKeys           UserDeviceKey[]
+  keyBackup            UserKeyBackup?
 }
 
 model Team {
@@ -225,8 +227,35 @@ model Message {
   isViewOnce Boolean  @default(false)
   isViewed   Boolean  @default(false)
   createdAt  DateTime @default(now())
+  senderDeviceId        String?
+  receiverDeviceId      String?
+  senderPublicKeyAtSend  String? @db.Text
+  receiverPublicKeyAtSend String? @db.Text
+  encryptionVersion     Int     @default(1)
   receiver   User     @relation("ReceivedMessages", fields: [receiverId], references: [id])
   sender     User     @relation("SentMessages", fields: [senderId], references: [id])
+}
+
+model UserDeviceKey {
+  id         String   @id @default(uuid())
+  userId     String
+  deviceId   String
+  publicKey  String   @db.Text
+  lastSeenAt DateTime @default(now())
+  revokedAt  DateTime?
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@unique([userId, deviceId])
+}
+
+model UserKeyBackup {
+  id                 String @id @default(uuid())
+  userId             String @unique
+  encryptedPrivateKey String @db.Text
+  kdfSalt            String @db.Text
+  kdfIv              String @db.Text
+  kdfIterations      Int
+  user               User   @relation(fields: [userId], references: [id])
 }
 
 model MentorReview {
