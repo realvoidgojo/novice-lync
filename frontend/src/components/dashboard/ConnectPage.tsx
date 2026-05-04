@@ -12,6 +12,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { 
   DropdownMenu, DropdownMenuContent, DropdownMenuTrigger,
   DropdownMenuCheckboxItem
@@ -616,12 +617,18 @@ const ConnectPage = () => {
               >
                 {isViewOnce ? <Eye className="h-4 w-4" /> : <Eye className="h-4 w-4 text-muted-foreground opacity-50" />}
               </Button>
-              <Input 
+              <Textarea 
+                autoResize
                 placeholder={isViewOnce ? "Type a secure message..." : "Type a message..."} 
                 value={messageText}
                 onChange={(e) => setMessageText(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                className={`rounded-full pr-12 py-6 focus-visible:ring-primary shadow-inner ${isViewOnce ? 'bg-amber-500/10 border-amber-500/50 placeholder:text-amber-500/50' : 'bg-muted/40'}`}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                  }
+                }}
+                className={`rounded-2xl pr-12 py-3 focus-visible:ring-primary shadow-inner min-h-[44px] max-h-[120px] resize-none overflow-y-auto ${isViewOnce ? 'bg-amber-500/10 border-amber-500/50 placeholder:text-amber-500/50' : 'bg-muted/40'}`}
               />
               <Button 
                 size="icon" 

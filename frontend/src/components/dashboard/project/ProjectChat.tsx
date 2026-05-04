@@ -1,4 +1,3 @@
-
 import { useState, useRef, useEffect } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -6,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Send, Sparkles, PlusCircle, Image, FileText, Paperclip } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
 
 type Message = {
   id: string;
@@ -29,38 +29,37 @@ interface ProjectChatProps {
 }
 
 const ProjectChat = ({ projectId, team }: ProjectChatProps) => {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "msg-1",
-      text: "Hey team! How's everyone doing with their tasks?",
-      sender: {
-        id: "user-1",
-        name: "Alex Kim",
-        avatar: "/placeholder.svg"
-      },
-      timestamp: new Date(2023, 3, 5, 9, 12)
-    },
-    {
-      id: "msg-2",
-      text: "I've finished the UI design for the homepage. Would love some feedback when you have time!",
-      sender: {
-        id: "user-2",
-        name: "Jordan Lee",
-        avatar: "/placeholder.svg"
-      },
-      timestamp: new Date(2023, 3, 5, 9, 15)
-    },
-    {
-      id: "msg-3",
-      text: "Looking great so far! I'm still working on the backend API, should be done by tomorrow.",
-      sender: {
-        id: "user-3",
-        name: "Taylor Smith",
-        avatar: "/placeholder.svg"
-      },
-      timestamp: new Date(2023, 3, 5, 9, 18)
+  const { user } = useAuth();
+  const [messages, setMessages] = useState<Message[]>([]);
+  
+  // Initialize with some realistic history based on the team
+  useEffect(() => {
+    if (team && team.length > 0 && messages.length === 0) {
+      const initialMessages: Message[] = [
+        {
+          id: "msg-1",
+          text: "Hey team! How's everyone doing with their tasks?",
+          sender: {
+            id: team[0].id,
+            name: team[0].name,
+            avatar: team[0].avatar || "/placeholder.svg"
+          },
+          timestamp: new Date(Date.now() - 3600000 * 2) // 2 hours ago
+        },
+        {
+          id: "msg-2",
+          text: "I've finished the initial documentation. Would love some feedback!",
+          sender: {
+            id: team[1 % team.length].id,
+            name: team[1 % team.length].name,
+            avatar: team[1 % team.length].avatar || "/placeholder.svg"
+          },
+          timestamp: new Date(Date.now() - 3600000) // 1 hour ago
+        }
+      ];
+      setMessages(initialMessages);
     }
-  ]);
+  }, [team]);
   
   const [newMessage, setNewMessage] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -69,18 +68,18 @@ const ProjectChat = ({ projectId, team }: ProjectChatProps) => {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
   
   const handleSendMessage = () => {
-    if (!newMessage.trim()) return;
+    if (!newMessage.trim() || !user) return;
     
-    // In a real app, we would send this to an API
     const message: Message = {
       id: `msg-${Date.now()}`,
       text: newMessage,
       sender: {
-        id: "user-1",  // Assuming current user is Alex
-        name: "Alex Kim",
-        avatar: "/placeholder.svg"
+        id: user.id,
+        name: user.name || user.fullName || "Me",
+        avatar: user.avatar || "/placeholder.svg"
       },
       timestamp: new Date()
     };
@@ -93,6 +92,8 @@ const ProjectChat = ({ projectId, team }: ProjectChatProps) => {
   const formatTime = (date: Date) => {
     return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
+
+  const isMe = (senderId: string) => user?.id === senderId;
 
   return (
     <div className="flex flex-col h-[600px] rounded-xl overflow-hidden border bg-card/40 backdrop-blur-md shadow-lg">
@@ -122,25 +123,25 @@ const ProjectChat = ({ projectId, team }: ProjectChatProps) => {
         {messages.map((message) => (
           <div 
             key={message.id} 
-            className={`flex items-start gap-3 ${message.sender.id === "user-1" ? "justify-end" : ""}`}
+            className={`flex items-start gap-3 ${isMe(message.sender.id) ? "justify-end" : ""}`}
           >
-            {message.sender.id !== "user-1" && (
+            {!isMe(message.sender.id) && (
               <Avatar className="h-8 w-8 mt-1">
                 <AvatarImage src={message.sender.avatar} alt={message.sender.name} />
                 <AvatarFallback>{message.sender.name.split(" ").map(n => n[0]).join("")}</AvatarFallback>
               </Avatar>
             )}
             
-            <div className={`max-w-[80%] ${message.sender.id === "user-1" ? "order-1" : "order-2"}`}>
+            <div className={`max-w-[80%] ${isMe(message.sender.id) ? "order-1" : "order-2"}`}>
               <div className="flex items-center gap-2 mb-1">
-                {message.sender.id !== "user-1" && (
+                {!isMe(message.sender.id) && (
                   <span className="font-medium text-sm">{message.sender.name}</span>
                 )}
                 <span className="text-xs text-muted-foreground">{formatTime(message.timestamp)}</span>
               </div>
               
               <Card className={`p-0 overflow-hidden ${
-                message.sender.id === "user-1" 
+                isMe(message.sender.id) 
                   ? "bg-primary/90 text-primary-foreground border-primary/10" 
                   : "bg-muted/50"
               }`}>
@@ -150,10 +151,10 @@ const ProjectChat = ({ projectId, team }: ProjectChatProps) => {
               </Card>
             </div>
             
-            {message.sender.id === "user-1" && (
+            {isMe(message.sender.id) && (
               <Avatar className="h-8 w-8 mt-1">
                 <AvatarImage src={message.sender.avatar} alt={message.sender.name} />
-                <AvatarFallback>{message.sender.name.split(" ").map(n => n[0]).join("")}</AvatarFallback>
+                <AvatarFallback>{(message.sender.name || "Me").split(" ").map(n => n[0]).join("")}</AvatarFallback>
               </Avatar>
             )}
           </div>
@@ -163,10 +164,11 @@ const ProjectChat = ({ projectId, team }: ProjectChatProps) => {
       
       {/* Message Input */}
       <div className="p-4 border-t bg-card">
-        <div className="flex gap-2">
+        <div className="flex items-end gap-2">
           <Textarea 
+            autoResize
             placeholder="Type your message..." 
-            className="min-h-[60px] resize-none bg-card/50 backdrop-blur-sm"
+            className="min-h-[44px] max-h-[200px] bg-card/50 backdrop-blur-sm overflow-y-auto"
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
             onKeyDown={(e) => {

@@ -124,13 +124,15 @@ export const ViewOnceMessage: React.FC<ViewOnceMessageProps> = ({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="p-4 bg-gray-50 rounded-md min-h-[100px] border border-gray-200 break-words whitespace-pre-wrap">
+          <div className="p-4 bg-muted/30 rounded-xl border border-border/50 break-words whitespace-pre-wrap max-h-[60vh] overflow-y-auto scrollbar-hide">
             {error ? (
-              <span className="text-red-500">{error}</span>
+              <span className="text-destructive font-medium">{error}</span>
             ) : decryptedText ? (
-              <span className="text-gray-800 font-medium">{decryptedText}</span>
+              <span className="text-foreground font-medium leading-relaxed">{decryptedText}</span>
             ) : (
-              <span className="text-gray-400 italic">Decrypting...</span>
+              <span className="text-muted-foreground italic flex items-center gap-2">
+                <Lock className="h-3 w-3 animate-pulse" /> Decrypting sensitive content...
+              </span>
             )}
           </div>
 

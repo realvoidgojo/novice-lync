@@ -623,13 +623,14 @@ const NoteInput = ({ log, onSave, onClear }: { log: any, onSave: (id: string, no
   return (
     <div className="flex flex-col space-y-6">
       <Textarea 
+        autoResize
         placeholder="Input guidance, roadmap adjustments, or technical critiques..."
         value={value}
         onChange={(e) => {
           setValue(e.target.value);
           setIsSaved(false);
         }}
-        className="text-[15px] font-medium leading-relaxed bg-white/[0.03] border-white/10 rounded-2xl focus:ring-primary/40 focus:border-primary/40 placeholder:text-muted-foreground/30 text-white/90 min-h-[180px] resize-none p-5"
+        className="text-[15px] font-medium leading-relaxed bg-white/[0.03] border-white/10 rounded-2xl focus:ring-primary/40 focus:border-primary/40 placeholder:text-muted-foreground/30 text-white/90 min-h-[180px] p-5"
       />
       <div className="flex gap-3">
         <Button 

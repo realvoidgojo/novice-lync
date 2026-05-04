@@ -66,7 +66,7 @@ export const ProjectDataForm = ({ control, teams, isEdit, hideDocumentation }: P
             control={control}
             render={({ field, fieldState }) => (
               <div className="space-y-1.5">
-                <Textarea {...field} placeholder="Detailed description..." className={`min-h-[120px] bg-background/50 border-muted-foreground/20 focus:border-primary/50 transition-all resize-none ${fieldState.error ? "border-destructive/50 ring-destructive/20" : ""}`} />
+                <Textarea {...field} autoResize placeholder="Detailed description..." className={`min-h-[120px] bg-background/50 border-muted-foreground/20 focus:border-primary/50 transition-all ${fieldState.error ? "border-destructive/50 ring-destructive/20" : ""}`} />
                 {fieldState.error && <p className="text-[11px] text-destructive font-semibold px-1">{fieldState.error.message}</p>}
               </div>
             )}

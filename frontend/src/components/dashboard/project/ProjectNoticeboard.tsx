@@ -1,11 +1,11 @@
-
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
 import { PlusCircle, X, Edit, Pin, MessageSquare, ThumbsUp, Calendar, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
 
 type Notice = {
   id: string;
@@ -30,6 +30,7 @@ interface ProjectNoticeboardProps {
 }
 
 const ProjectNoticeboard = ({ projectId }: ProjectNoticeboardProps) => {
+  const { user } = useAuth();
   const [isAddingNotice, setIsAddingNotice] = useState(false);
   const [newNotice, setNewNotice] = useState("");
   
@@ -37,7 +38,7 @@ const ProjectNoticeboard = ({ projectId }: ProjectNoticeboardProps) => {
     {
       id: "notice-1",
       content: "Team meeting tomorrow at 10:00 AM to discuss project milestones. Please be prepared with your progress updates.",
-      author: { id: "user-1", name: "Alex Kim", avatar: "/placeholder.svg" },
+      author: { id: "user-demo-1", name: "David Chen", avatar: "/placeholder.svg" },
       timestamp: new Date(2023, 3, 4),
       isPinned: true,
       comments: 2,
@@ -67,7 +68,7 @@ const ProjectNoticeboard = ({ projectId }: ProjectNoticeboardProps) => {
     {
       id: "notice-4",
       content: "The API server will be down for maintenance tonight from 11 PM to 2 AM. Plan your development work accordingly.",
-      author: { id: "user-1", name: "Alex Kim", avatar: "/placeholder.svg" },
+      author: { id: "user-demo-1", name: "David Chen", avatar: "/placeholder.svg" },
       timestamp: new Date(2023, 3, 1),
       isPinned: false,
       comments: 4,
@@ -77,16 +78,15 @@ const ProjectNoticeboard = ({ projectId }: ProjectNoticeboardProps) => {
   ]);
   
   const handleAddNotice = () => {
-    if (!newNotice.trim()) return;
+    if (!newNotice.trim() || !user) return;
     
-    // In a real app, we would send this to an API
     const notice: Notice = {
       id: `notice-${Date.now()}`,
       content: newNotice,
       author: {
-        id: "user-1",  // Assuming current user is Alex
-        name: "Alex Kim",
-        avatar: "/placeholder.svg"
+        id: user.id,
+        name: user.name || user.fullName || "Me",
+        avatar: user.avatar || "/placeholder.svg"
       },
       timestamp: new Date(),
       isPinned: false,
@@ -170,18 +170,19 @@ const ProjectNoticeboard = ({ projectId }: ProjectNoticeboardProps) => {
           <CardContent className="p-4 space-y-4">
             <div className="flex gap-3 items-start">
               <Avatar className="h-8 w-8">
-                <AvatarImage src="/placeholder.svg" alt="Alex Kim" />
-                <AvatarFallback>AK</AvatarFallback>
+                <AvatarImage src={user?.avatar || "/placeholder.svg"} alt={user?.name || "User"} />
+                <AvatarFallback>{(user?.name || "U").substring(0, 2).toUpperCase()}</AvatarFallback>
               </Avatar>
               <div className="flex-1">
-                <p className="text-sm font-medium">Alex Kim</p>
-                <p className="text-xs text-muted-foreground">Posting as Project Lead</p>
+                <p className="text-sm font-medium">{user?.name || user?.fullName || "Me"}</p>
+                <p className="text-xs text-muted-foreground">Posting as {user?.role || "Team Member"}</p>
               </div>
             </div>
             
             <Textarea 
+              autoResize
               placeholder="What's important for the team to know?" 
-              className="min-h-[100px] bg-background/50"
+              className="min-h-[100px] max-h-[400px] bg-background/50 overflow-y-auto"
               value={newNotice}
               onChange={(e) => setNewNotice(e.target.value)}
             />
