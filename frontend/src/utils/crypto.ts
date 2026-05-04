@@ -1,6 +1,6 @@
 import { get, set, del } from 'idb-keyval';
 
-const IDENTITY_KEY_NAME = 'e2e-identity-key';
+const getIdentityKeyName = (userId: string) => `e2e-identity-key-${userId}`;
 const DEVICE_ID_KEY = 'e2e-device-id';
 
 export function getDeviceId(): string {
@@ -17,8 +17,9 @@ export function getDeviceId(): string {
  * Uses ECDH (P-256) for Key Agreement and AES-256-GCM for Message Encryption.
  */
 
-export async function getOrGenerateIdentityKey(): Promise<string> {
-  let existing = await get(IDENTITY_KEY_NAME);
+export async function getOrGenerateIdentityKey(userId: string): Promise<string> {
+  const keyName = getIdentityKeyName(userId);
+  let existing = await get(keyName);
   
   // If the key exists but is not for ECDH or missing deriveBits usage, clear it
   if (existing && (
@@ -44,14 +45,14 @@ export async function getOrGenerateIdentityKey(): Promise<string> {
     ['deriveKey', 'deriveBits']
   );
 
-  await set(IDENTITY_KEY_NAME, keyPair);
+  await set(keyName, keyPair);
   
   const publicKeyBuffer = await window.crypto.subtle.exportKey('spki', keyPair.publicKey);
   return btoa(String.fromCharCode(...new Uint8Array(publicKeyBuffer)));
 }
 
-export async function getIdentityPrivateKey(): Promise<CryptoKey | null> {
-  const keyPair = await get(IDENTITY_KEY_NAME);
+export async function getIdentityPrivateKey(userId: string): Promise<CryptoKey | null> {
+  const keyPair = await get(getIdentityKeyName(userId));
   if (!keyPair) return null;
   // Ensure it's the correct type
   if (keyPair.publicKey.algorithm.name !== 'ECDH') return null;
@@ -82,8 +83,8 @@ export async function importPrivateKey(pkcs8Base64: string): Promise<CryptoKey> 
   );
 }
 
-export async function storeKeyPair(publicKey: CryptoKey, privateKey: CryptoKey) {
-  await set(IDENTITY_KEY_NAME, { publicKey, privateKey });
+export async function storeKeyPair(userId: string, publicKey: CryptoKey, privateKey: CryptoKey) {
+  await set(getIdentityKeyName(userId), { publicKey, privateKey });
 }
 
 export async function deriveKeyFromPassphrase(passphrase: string, salt: Uint8Array, iterations: number): Promise<CryptoKey> {

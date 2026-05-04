@@ -67,7 +67,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const { getOrGenerateIdentityKey, getIdentityPrivateKey, getDeviceId } = await import('@/utils/crypto');
           const deviceId = getDeviceId();
-          const privateKey = await getIdentityPrivateKey();
+          const privateKey = await getIdentityPrivateKey(user.id);
 
           if (!privateKey) {
             // No local key, check for backup on server
@@ -84,7 +84,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             }
           } else {
             // Local key exists, ensure this device is registered with the server
-            const publicKey = await getOrGenerateIdentityKey();
+            const publicKey = await getOrGenerateIdentityKey(user.id);
             await api.post('/e2e/device/register', { deviceId, publicKey });
             
             // Legacy fallback: keep the main profile publicKey updated for backward compatibility
@@ -117,8 +117,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       if (e2eModal.mode === 'setup') {
         // Generate new keys and upload backup
-        const publicKeyStr = await getOrGenerateIdentityKey();
-        const privKey = await getIdentityPrivateKey();
+        const publicKeyStr = await getOrGenerateIdentityKey(user!.id);
+        const privKey = await getIdentityPrivateKey(user!.id);
         if (!privKey) throw new Error('Key generation failed');
         
         const pkcs8 = await exportPrivateKey(privKey);
@@ -150,7 +150,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Use the public key that was saved WITH the backup to ensure they match
         const publicKey = await importExternalPublicKey(backup.publicKey);
         
-        await storeKeyPair(publicKey, privateKey);
+        await storeKeyPair(user!.id, publicKey, privateKey);
         
         const publicKeyStr = backup.publicKey;
         await api.post('/e2e/device/register', { deviceId, publicKey: publicKeyStr });

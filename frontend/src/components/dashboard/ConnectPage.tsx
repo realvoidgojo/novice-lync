@@ -40,6 +40,7 @@ type Student = {
 type PendingRequest = Student & { type: "incoming" | "outgoing" };
 
 const MessageContent = ({ message, isMe, friendPublicKey }: { message: any, isMe: boolean, friendPublicKey?: string }) => {
+  const { user } = useAuth();
   const [decrypted, setDecrypted] = useState<string | null>(null);
   const [isError, setIsError] = useState(false);
 
@@ -51,7 +52,9 @@ const MessageContent = ({ message, isMe, friendPublicKey }: { message: any, isMe
       }
 
       try {
-        const privKey = await getIdentityPrivateKey();
+        const { getIdentityPrivateKey } = await import('@/utils/crypto');
+        if (!user?.id) return;
+        const privKey = await getIdentityPrivateKey(user.id);
         // If I am the sender, I used the receiver's public key at that time.
         // If I am the receiver, I use the sender's public key at that time.
         const pubKeyStr = isMe 
@@ -207,7 +210,8 @@ const ConnectPage = () => {
       // Always attempt encryption if public key is available
       if (activeChat?.publicKey) {
         try {
-          const privKey = await getIdentityPrivateKey();
+          const { getIdentityPrivateKey } = await import("@/utils/crypto");
+          const privKey = await getIdentityPrivateKey(user!.id);
           if (!privKey) throw new Error("No identity key found. Please re-login.");
 
           const pubKey = await importExternalPublicKey(activeChat.publicKey);
