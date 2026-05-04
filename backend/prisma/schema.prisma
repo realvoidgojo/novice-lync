@@ -251,6 +251,7 @@ model UserDeviceKey {
 model UserKeyBackup {
   id                 String @id @default(uuid())
   userId             String @unique
+  publicKey          String @db.Text
   encryptedPrivateKey String @db.Text
   kdfSalt            String @db.Text
   kdfIv              String @db.Text

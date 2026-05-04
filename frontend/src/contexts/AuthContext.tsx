@@ -125,6 +125,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const backup = await encryptBackup(pkcs8, passphrase);
         
         await api.post('/e2e/backup', {
+          publicKey: publicKeyStr,
           encryptedPrivateKey: backup.ciphertext,
           kdfSalt: backup.salt,
           kdfIv: backup.iv,
@@ -144,26 +145,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }, passphrase);
 
         const privateKey = await importPrivateKey(pkcs8);
-        // We need to re-import the public key from the profile or generate it from private
-        // Simplest: generate a fresh pair or just import the private and derive public
-        // In Web Crypto, we can't easily get public from private directly without exporting/importing
-        // but we can generate a temporary pair and replace the private key? No.
-        // Actually, we can just use the public key from the user object if available, or generate it.
-        // For ECDH, the public key can be derived from private. 
-        // Here we'll just generate a new one and register it as a new device key, 
-        // but using the restored identity.
-        
-        // Wait, IDENTITY_KEY_NAME stores {publicKey, privateKey}.
-        // Let's import the public key too.
-        if (!user?.publicKey) throw new Error("No public key found in profile to match backup");
         
         const { importExternalPublicKey } = await import('@/utils/crypto');
-        const publicKey = await importExternalPublicKey(user.publicKey);
+        // Use the public key that was saved WITH the backup to ensure they match
+        const publicKey = await importExternalPublicKey(backup.publicKey);
         
         await storeKeyPair(publicKey, privateKey);
         
-        const publicKeyStr = user.publicKey;
+        const publicKeyStr = backup.publicKey;
         await api.post('/e2e/device/register', { deviceId, publicKey: publicKeyStr });
+        
+        // Update profile publicKey if it's different (syncing the profile to the restored identity)
+        if (user?.publicKey !== publicKeyStr) {
+          await api.patch('/users/public-key', { publicKey: publicKeyStr });
+        }
+        
         toast.success('Encryption keys restored successfully');
       }
       setE2eModal({ ...e2eModal, open: false });

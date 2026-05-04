@@ -39,15 +39,16 @@ export const registerDeviceKey = async (req: any, res: Response) => {
 export const saveKeyBackup = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
-    const { encryptedPrivateKey, kdfSalt, kdfIv, kdfIterations } = req.body;
+    const { publicKey, encryptedPrivateKey, kdfSalt, kdfIv, kdfIterations } = req.body;
 
-    if (!encryptedPrivateKey || !kdfSalt || !kdfIv || !kdfIterations) {
+    if (!publicKey || !encryptedPrivateKey || !kdfSalt || !kdfIv || !kdfIterations) {
       return res.status(400).json({ error: "Backup data and KDF params are required" });
     }
 
     const backup = await prisma.userKeyBackup.upsert({
       where: { userId },
       update: {
+        publicKey,
         encryptedPrivateKey,
         kdfSalt,
         kdfIv,
@@ -55,6 +56,7 @@ export const saveKeyBackup = async (req: any, res: Response) => {
       },
       create: {
         userId,
+        publicKey,
         encryptedPrivateKey,
         kdfSalt,
         kdfIv,
