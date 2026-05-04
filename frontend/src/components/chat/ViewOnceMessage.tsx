@@ -18,15 +18,20 @@ interface ViewOnceMessageProps {
     receiverId: string;
     isViewOnce?: boolean;
     senderPublicKey?: string;
+    senderPublicKeyAtSend?: string;
+    receiverPublicKeyAtSend?: string;
+    encryptionVersion?: number;
   };
   currentUserId: string;
   onRead: (id: string) => void;
+  friendPublicKey?: string;
 }
 
 export const ViewOnceMessage: React.FC<ViewOnceMessageProps> = ({
   message,
   currentUserId,
   onRead,
+  friendPublicKey,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [decryptedText, setDecryptedText] = useState<string | null>(null);
@@ -42,22 +47,24 @@ export const ViewOnceMessage: React.FC<ViewOnceMessageProps> = ({
     }
     
     setIsProcessing(true);
+    setError(null);
     try {
       const { getIdentityPrivateKey, importExternalPublicKey, deriveAESKey, decryptE2E } = await import('../../utils/crypto');
       
-      const privKey = await getIdentityPrivateKey();
+      const privKey = await getIdentityPrivateKey(currentUserId);
       if (!privKey) throw new Error("No identity key found");
 
-      // We need the sender's public key to decrypt. 
-      // The message object should ideally contain it, or we get it from the friend list.
-      // For now, we assume the friend's public key is passed or available.
-      // Actually, in ConnectPage, we can pass the friend's public key to this component.
+      const isMe = message.senderId === currentUserId;
+      // Mirror the logic from ConnectPage MessageContent
+      const pubKeyStr = isMe 
+        ? (message.receiverPublicKeyAtSend || friendPublicKey) 
+        : (message.senderPublicKeyAtSend || message.senderPublicKey);
       
-      if (!message.senderPublicKey) {
-        throw new Error("Sender public key missing for decryption");
+      if (!pubKeyStr) {
+        throw new Error("Counterparty public key missing for decryption");
       }
 
-      const pubKey = await importExternalPublicKey(message.senderPublicKey);
+      const pubKey = await importExternalPublicKey(pubKeyStr);
       const aesKey = await deriveAESKey(privKey, pubKey);
       
       const text = await decryptE2E(message.content, aesKey);
@@ -65,7 +72,7 @@ export const ViewOnceMessage: React.FC<ViewOnceMessageProps> = ({
       setIsOpen(true);
     } catch (err) {
       console.error(err);
-      setError("Failed to decrypt message. Ensure you are on the same device used to receive it.");
+      setError("Failed to decrypt message. Ensure your E2E identity is synced.");
       setIsOpen(true);
     } finally {
       setIsProcessing(false);

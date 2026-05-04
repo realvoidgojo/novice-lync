@@ -582,6 +582,7 @@ const ConnectPage = () => {
                       message={msg}
                       currentUserId={user?.id || ""}
                       onRead={(id) => markViewOnceReadMutation.mutate(id)}
+                      friendPublicKey={activeChat?.publicKey}
                     />
                   ) : (
                     <MessageContent 
