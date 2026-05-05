@@ -99,6 +99,22 @@ export const createTeam = async (req: any, res: Response) => {
       if (!mentorId) {
         return res.status(400).json({ error: 'Mentor is required for an Academic Team.' });
       }
+
+      // Check if any members are already in an ACADEMIC team
+      if (memberIds && memberIds.length > 0) {
+        const membersInAcademicTeam = await prisma.teamMember.findFirst({
+          where: {
+            userId: { in: memberIds },
+            status: 'ACCEPTED',
+            team: { type: 'ACADEMIC' }
+          },
+          include: { user: true }
+        });
+        
+        if (membersInAcademicTeam) {
+          return res.status(400).json({ error: `${membersInAcademicTeam.user.fullName || 'One of the members'} is already part of an Academic Team.` });
+        }
+      }
     }
     
     // Verify connections

@@ -357,8 +357,24 @@ export const getFriends = async (req: any, res: Response) => {
       ...(cursor ? { cursor: { id: String(cursor) }, skip: 1 } : {}),
       orderBy: { id: 'asc' },
       include: {
-        sender: true,
-        receiver: true
+        sender: {
+          include: {
+            teams: {
+              include: {
+                team: true
+              }
+            }
+          }
+        },
+        receiver: {
+          include: {
+            teams: {
+              include: {
+                team: true
+              }
+            }
+          }
+        }
       }
     });
 
@@ -370,6 +386,10 @@ export const getFriends = async (req: any, res: Response) => {
 
     let friends = requests.map(req => {
       const friend = req.senderId === userId ? req.receiver : req.sender;
+      const hasAcademicTeam = friend.teams?.some((tm: any) => 
+        tm.team.type === 'ACADEMIC' && tm.status === 'ACCEPTED'
+      );
+
       return {
         id: friend.id,
         name: friend.fullName || "Unknown",
@@ -378,7 +398,8 @@ export const getFriends = async (req: any, res: Response) => {
         githubUsername: friend.githubUsername,
         primarySkill: friend.primarySkill || "Student",
         skills: friend.secondarySkills?.map((s: string) => ({ id: s, name: s })) || [],
-        publicKey: (friend as any).publicKey
+        publicKey: (friend as any).publicKey,
+        hasAcademicTeam: !!hasAcademicTeam
       };
     });
 

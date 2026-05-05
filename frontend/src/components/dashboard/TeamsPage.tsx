@@ -9,7 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
-import { Users, Info, Shield, Trash2, UserPlus } from "lucide-react";
+import { Users, Info, Shield, Trash2, UserPlus, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
@@ -23,6 +23,92 @@ const teamSchema = z.object({
   mentorId: z.string().optional(),
   memberIds: z.array(z.string()).default([])
 });
+
+const MemberSelector = ({ allConnections, availableConnections, value, onChange, placeholder = "Search connections..." }: any) => {
+  const [search, setSearch] = useState("");
+  
+  // Use availableConnections for the searchable list
+  const searchableList = availableConnections.filter((c: any) => 
+    c.name.toLowerCase().includes(search.toLowerCase())
+  );
+
+  // Use allConnections for the tags so we can always find the member's name
+  const selectedMembers = allConnections.filter((c: any) => value.includes(c.id));
+
+  const toggleMember = (id: string) => {
+    if (value.includes(id)) {
+      onChange(value.filter((val: string) => val !== id));
+    } else {
+      onChange([...value, id]);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Selected Tags */}
+      {selectedMembers.length > 0 && (
+        <div className="flex flex-wrap gap-2 p-2 bg-muted/20 rounded-lg border border-primary/10 min-h-[42px] items-center">
+          {selectedMembers.map((m: any) => (
+            <Badge key={m.id} variant="secondary" className="gap-1 pr-1 bg-primary/10 hover:bg-primary/20 text-primary border-primary/20 animate-in zoom-in-95 duration-200">
+              {m.name}
+              <Button 
+                type="button" 
+                variant="ghost" 
+                size="icon" 
+                className="h-4 w-4 p-0 hover:bg-transparent text-primary/70 hover:text-primary" 
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleMember(m.id);
+                }}
+              >
+                <X className="h-3 w-3" />
+              </Button>
+            </Badge>
+          ))}
+        </div>
+      )}
+
+      <div className="relative">
+        <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+        <Input 
+          placeholder={placeholder} 
+          value={search} 
+          onChange={(e) => setSearch(e.target.value)}
+          className="pl-9 bg-muted/10 border-primary/10 focus-visible:ring-primary/20"
+        />
+      </div>
+
+      <div className="flex flex-col gap-1 p-2 border border-primary/10 rounded-lg max-h-48 overflow-y-auto bg-muted/5 custom-scrollbar">
+        {searchableList.map((c: any) => {
+          const isSelected = value.includes(c.id);
+          return (
+            <div 
+              key={c.id} 
+              className={`flex items-center space-x-3 p-2 rounded-md transition-all cursor-pointer ${isSelected ? 'bg-primary/5 border border-primary/20' : 'hover:bg-muted/50 border border-transparent'}`}
+              onClick={() => toggleMember(c.id)}
+            >
+              <Checkbox
+                checked={isSelected}
+                onCheckedChange={() => toggleMember(c.id)}
+                onClick={(e) => e.stopPropagation()}
+                className="data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+              />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium leading-none truncate">{c.name || "Unknown User"}</p>
+                <p className="text-[10px] text-muted-foreground mt-1 truncate">{c.primarySkill || "Student"}</p>
+              </div>
+            </div>
+          );
+        })}
+        {searchableList.length === 0 && (
+          <div className="py-8 text-center">
+            <p className="text-xs text-muted-foreground">No available connections found.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
 
 const TeamsPage = () => {
   const queryClient = useQueryClient();
@@ -227,21 +313,13 @@ const TeamsPage = () => {
                       name="memberIds"
                       control={academicControl}
                       render={({ field }) => (
-                        <div className="flex flex-col gap-2 p-4 border rounded-md max-h-40 overflow-y-auto">
-                          {Array.isArray(connections) && connections.map((c: any) => (
-                            <div key={c.id} className="flex items-center space-x-2">
-                              <Checkbox
-                                checked={field.value.includes(c.id)}
-                                onCheckedChange={(checked) => {
-                                  if (checked) field.onChange([...field.value, c.id]);
-                                  else field.onChange(field.value.filter((id: string) => id !== c.id));
-                                }}
-                              />
-                              <Label>{c.name || "Unknown User"}</Label>
-                            </div>
-                          ))}
-                          {(!connections || connections.length === 0) && <p className="text-xs text-muted-foreground">No connections found.</p>}
-                        </div>
+                        <MemberSelector 
+                          allConnections={connections}
+                          availableConnections={connections.filter((c: any) => !c.hasAcademicTeam)}
+                          value={field.value}
+                          onChange={field.onChange}
+                          placeholder="Search connections for your academic project..."
+                        />
                       )}
                     />
                   </div>
@@ -285,21 +363,13 @@ const TeamsPage = () => {
                     name="memberIds"
                     control={tempControl}
                     render={({ field }) => (
-                      <div className="flex flex-col gap-2 p-4 border rounded-md max-h-40 overflow-y-auto">
-                        {Array.isArray(connections) && connections.map((c: any) => (
-                          <div key={c.id} className="flex items-center space-x-2">
-                            <Checkbox
-                              checked={field.value.includes(c.id)}
-                              onCheckedChange={(checked) => {
-                                if (checked) field.onChange([...field.value, c.id]);
-                                else field.onChange(field.value.filter((id: string) => id !== c.id));
-                              }}
-                            />
-                            <Label>{c.name || "Unknown User"}</Label>
-                          </div>
-                        ))}
-                        {(!connections || connections.length === 0) && <p className="text-xs text-muted-foreground">No connections found.</p>}
-                      </div>
+                      <MemberSelector 
+                        allConnections={connections}
+                        availableConnections={connections}
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder="Search for hackathon members..."
+                      />
                     )}
                   />
                 </div>
