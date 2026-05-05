@@ -15,6 +15,7 @@ import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -93,14 +94,27 @@ const MemberSelector = ({ allConnections, availableConnections, value, onChange,
                 onClick={(e) => e.stopPropagation()}
                 className="data-[state=checked]:bg-primary data-[state=checked]:border-primary"
               />
+              <Avatar className="h-8 w-8 border border-primary/10 shrink-0">
+                <AvatarImage src={c.avatar} />
+                <AvatarFallback className="text-[10px] bg-primary/5 text-primary font-bold">
+                  {(c.name || "UN").substring(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-medium leading-none truncate">{c.name || "Unknown User"}</p>
                   {c.githubUsername && (
-                    <div className="flex items-center gap-1 text-[10px] text-primary/70 bg-primary/5 px-1.5 py-0.5 rounded-full border border-primary/10">
+                    <a 
+                      href={`https://github.com/${c.githubUsername}`} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1 text-[10px] text-primary/70 bg-primary/5 px-1.5 py-0.5 rounded-full border border-primary/10 hover:bg-primary/10 transition-colors z-10"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <Github className="h-2.5 w-2.5" />
                       <span className="truncate">@{c.githubUsername}</span>
-                    </div>
+                    </a>
                   )}
                 </div>
                 <div className="flex flex-col gap-0.5 mt-1">
