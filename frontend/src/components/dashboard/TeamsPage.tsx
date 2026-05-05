@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, memo, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,10 +25,56 @@ const teamSchema = z.object({
   memberIds: z.array(z.string()).default([])
 });
 
+const MemberItem = memo(({ connection, isSelected, toggle }: any) => {
+  return (
+    <div 
+      className={`flex items-center space-x-3 p-2 rounded-md transition-all cursor-pointer border ${
+        isSelected ? 'bg-primary/5 border-primary/20 shadow-sm' : 'hover:bg-muted/50 border-transparent'
+      }`}
+      onClick={() => toggle(connection.id)}
+    >
+      <Checkbox
+        checked={isSelected}
+        onCheckedChange={() => toggle(connection.id)}
+        onClick={(e) => e.stopPropagation()}
+        className="data-[state=checked]:bg-primary data-[state=checked]:border-primary shrink-0"
+      />
+      
+      <Avatar className="h-8 w-8 border border-primary/10 shrink-0">
+        <AvatarImage src={connection.avatar} />
+        <AvatarFallback className="text-[10px] bg-primary/5 text-primary font-bold">
+          {(connection.name || "UN").substring(0, 2).toUpperCase()}
+        </AvatarFallback>
+      </Avatar>
+
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-medium leading-none truncate">{connection.name || "Unknown User"}</p>
+          {connection.githubUsername && (
+            <a 
+              href={`https://github.com/${connection.githubUsername}`} 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 text-[10px] text-primary/70 bg-primary/5 px-1.5 py-0.5 rounded-full border border-primary/10 hover:bg-primary/10 transition-colors z-10"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Github className="h-2.5 w-2.5" />
+              <span className="truncate">@{connection.githubUsername}</span>
+            </a>
+          )}
+        </div>
+        <div className="flex flex-col gap-0.5 mt-1">
+          <p className="text-[10px] text-muted-foreground truncate font-medium">{connection.primarySkill || "Student"}</p>
+          {connection.email && <p className="text-[9px] text-muted-foreground/60 truncate">{connection.email}</p>}
+        </div>
+      </div>
+    </div>
+  );
+});
+
 const MemberSelector = ({ allConnections, availableConnections, value, onChange, placeholder = "Search connections..." }: any) => {
   const [search, setSearch] = useState("");
   
-  // Use availableConnections for the searchable list
   const searchableList = useMemo(() => 
     availableConnections.filter((c: any) => 
       c.name.toLowerCase().includes(search.toLowerCase())
@@ -36,20 +82,19 @@ const MemberSelector = ({ allConnections, availableConnections, value, onChange,
     [availableConnections, search]
   );
 
-  // Use allConnections for the tags so we can always find the member's name
   const selectedMembers = useMemo(() => 
     allConnections.filter((c: any) => (value || []).includes(c.id)),
     [allConnections, value]
   );
 
-  const toggleMember = (id: string) => {
+  const toggleMember = useCallback((id: string) => {
     const currentValues = Array.isArray(value) ? value : [];
     if (currentValues.includes(id)) {
       onChange(currentValues.filter((val: string) => val !== id));
     } else {
       onChange([...currentValues, id]);
     }
-  };
+  }, [value, onChange]);
 
   return (
     <div className="space-y-4">
@@ -87,54 +132,14 @@ const MemberSelector = ({ allConnections, availableConnections, value, onChange,
       </div>
 
       <div className="flex flex-col gap-1 p-2 border border-primary/10 rounded-lg max-h-48 overflow-y-auto bg-muted/5 custom-scrollbar">
-        {searchableList.map((c: any) => {
-          const isSelected = value.includes(c.id);
-          return (
-            <div 
-              key={c.id} 
-              className={`flex items-center space-x-3 p-2 rounded-md transition-all cursor-pointer ${isSelected ? 'bg-primary/5 border border-primary/20 shadow-sm' : 'hover:bg-muted/50 border border-transparent'}`}
-              onClick={(e) => {
-                // Ignore clicks on links or within the checkbox itself to avoid double-firing
-                if ((e.target as HTMLElement).closest('a') || (e.target as HTMLElement).closest('button')) return;
-                toggleMember(c.id);
-              }}
-            >
-              <Checkbox
-                checked={isSelected}
-                onCheckedChange={() => toggleMember(c.id)}
-                className="data-[state=checked]:bg-primary data-[state=checked]:border-primary shrink-0"
-              />
-              <Avatar className="h-8 w-8 border border-primary/10 shrink-0">
-                <AvatarImage src={c.avatar} />
-                <AvatarFallback className="text-[10px] bg-primary/5 text-primary font-bold">
-                  {(c.name || "UN").substring(0, 2).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium leading-none truncate">{c.name || "Unknown User"}</p>
-                  {c.githubUsername && (
-                    <a 
-                      href={`https://github.com/${c.githubUsername}`} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1 text-[10px] text-primary/70 bg-primary/5 px-1.5 py-0.5 rounded-full border border-primary/10 hover:bg-primary/10 transition-colors z-10"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Github className="h-2.5 w-2.5" />
-                      <span className="truncate">@{c.githubUsername}</span>
-                    </a>
-                  )}
-                </div>
-                <div className="flex flex-col gap-0.5 mt-1">
-                  <p className="text-[10px] text-muted-foreground truncate font-medium">{c.primarySkill || "Student"}</p>
-                  {c.email && <p className="text-[9px] text-muted-foreground/60 truncate">{c.email}</p>}
-                </div>
-              </div>
-            </div>
-          );
-        })}
+        {searchableList.map((c: any) => (
+          <MemberItem
+            key={c.id}
+            connection={c}
+            isSelected={(value || []).includes(c.id)}
+            toggle={toggleMember}
+          />
+        ))}
         {searchableList.length === 0 && (
           <div className="py-8 text-center">
             <p className="text-xs text-muted-foreground">No available connections found.</p>
