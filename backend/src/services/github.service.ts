@@ -65,17 +65,12 @@ function handleGithubError(err: any, owner: string, repo: string, installationId
   throw err;
 }
 
-/**
- * Fetch insights with TTL caching and deduplication
- */
 export async function getRepoInsights(installationId: string, owner: string, repo: string) {
   const cacheKey = `${owner}/${repo}`;
   
-  // 1. Check TTL Cache
   const cached = insightsCache.get(cacheKey);
   if (cached) return cached;
 
-  // 2. Check Active Requests (Deduplication)
   if (activeInsightsRequests.has(cacheKey)) {
     return activeInsightsRequests.get(cacheKey);
   }
@@ -85,7 +80,6 @@ export async function getRepoInsights(installationId: string, owner: string, rep
     const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
 
     try {
-      // 1. Fetch Repository Metadata
       let repoMetadata = { stars: 0, forks: 0, openIssues: 0, description: "" };
       try {
         const repoData = await octokit.rest.repos.get({ owner, repo });
@@ -95,32 +89,21 @@ export async function getRepoInsights(installationId: string, owner: string, rep
           openIssues: repoData.data.open_issues_count,
           description: repoData.data.description || ""
         };
-      } catch (err: any) { 
-        console.warn(`[GitHub Insights] Metadata failed for ${owner}/${repo}: ${err.message}`);
-      }
+      } catch (err: any) { }
 
-      // 2. Fetch Languages
       let languages: Record<string, number> = {};
       try {
         const langData = await octokit.rest.repos.listLanguages({ owner, repo });
         languages = langData.data;
-      } catch (err: any) { 
-        console.warn(`[GitHub Insights] Languages failed for ${owner}/${repo}: ${err.message}`);
-      }
+      } catch (err: any) { }
 
-      // 3. Fetch Commits
       let commitCount = 0;
       let latestCommit = null;
       let activityData: { date: string, count: number }[] = [];
       let dateGroups: Record<string, number> = {};
       
       try {
-        const commitsHeader = await octokit.rest.repos.listCommits({
-          owner,
-          repo,
-          per_page: 1,
-        });
-        
+        const commitsHeader = await octokit.rest.repos.listCommits({ owner, repo, per_page: 1 });
         const link = commitsHeader.headers["link"];
         if (link) {
           const match = link.match(/page=(\d+)>; rel="last"/);
@@ -131,41 +114,23 @@ export async function getRepoInsights(installationId: string, owner: string, rep
 
         if (commitCount > 0) {
           latestCommit = commitsHeader.data[0]?.commit?.message || "Latest commit";
-          
-          const recentCommits = await octokit.rest.repos.listCommits({
-            owner,
-            repo,
-            per_page: 30,
-          });
-
+          const recentCommits = await octokit.rest.repos.listCommits({ owner, repo, per_page: 30 });
           dateGroups = {};
           recentCommits.data.forEach((c: any) => {
             const date = c.commit.author?.date?.split('T')[0];
-            if (date) {
-              dateGroups[date] = (dateGroups[date] || 0) + 1;
-            }
+            if (date) dateGroups[date] = (dateGroups[date] || 0) + 1;
           });
-          
           activityData = Object.entries(dateGroups)
             .map(([date, count]) => ({ date, count }))
             .sort((a, b) => a.date.localeCompare(b.date))
             .slice(-14); 
         }
-      } catch (err: any) {
-        if (err.status !== 409) console.warn(`[GitHub Insights] Commits failed: ${err.message}`);
-      }
+      } catch (err: any) { }
 
-      // 4. Fetch PRs
       let pullRequestsCount = 0;
       let recentPRs: any[] = [];
       try {
-        const prsHeader = await octokit.rest.pulls.list({
-          owner,
-          repo,
-          state: 'all',
-          per_page: 1,
-        });
-
+        const prsHeader = await octokit.rest.pulls.list({ owner, repo, state: 'all', per_page: 1 });
         const link = prsHeader.headers["link"];
         if (link) {
           const match = link.match(/page=(\d+)>; rel="last"/);
@@ -173,14 +138,8 @@ export async function getRepoInsights(installationId: string, owner: string, rep
         } else {
           pullRequestsCount = prsHeader.data.length;
         }
-
         if (pullRequestsCount > 0) {
-          const recentPRsRes = await octokit.rest.pulls.list({
-            owner,
-            repo,
-            state: 'all',
-            per_page: 5,
-          });
+          const recentPRsRes = await octokit.rest.pulls.list({ owner, repo, state: 'all', per_page: 5 });
           recentPRs = recentPRsRes.data.map((pr: any) => ({
             title: pr.title,
             state: pr.state,
@@ -189,17 +148,13 @@ export async function getRepoInsights(installationId: string, owner: string, rep
             number: pr.number
           }));
         }
-      } catch (err: any) {
-        if (err.status !== 409) console.warn(`[GitHub Insights] PRs failed: ${err.message}`);
-      }
+      } catch (err: any) { }
 
-      // Scoring
       let integrityScore = 30;
       const integrityChecks = [{ label: "Repository Initialized", status: "PASS", value: "+30%" }];
       if (commitCount > 50) { integrityScore += 20; integrityChecks.push({ label: "High Commit Volume", status: "PASS", value: "+20%" }); }
       else if (commitCount > 10) { integrityScore += 10; integrityChecks.push({ label: "Steady Commit Activity", status: "PASS", value: "+10%" }); }
-      const activeDays = Object.keys(dateGroups).length;
-      if (activeDays >= 5) { integrityScore += 15; integrityChecks.push({ label: "Multi-day Development", status: "PASS", value: "+15%" }); }
+      if (Object.keys(dateGroups).length >= 5) { integrityScore += 15; integrityChecks.push({ label: "Multi-day Development", status: "PASS", value: "+15%" }); }
       if (pullRequestsCount > 0) { integrityScore += 10; integrityChecks.push({ label: "Basic PR Usage", status: "PASS", value: "+10%" }); }
       if (Object.keys(languages).length >= 3) { integrityScore += 15; integrityChecks.push({ label: "Tech Stack Diversity", status: "PASS", value: "+15%" }); }
 
@@ -229,39 +184,12 @@ export async function getRepoInsights(installationId: string, owner: string, rep
   return requestPromise;
 }
 
-export async function getRepoCommits(
-  installationId: string, 
-  owner: string, 
-  repo: string, 
-  filters: { sha?: string, author?: string, since?: string, until?: string } = {}, 
-  perPage = 30,
-  page = 1
-) {
+export async function getRepoCommits(installationId: string, owner: string, repo: string, filters: any = {}, perPage = 30, page = 1) {
   const githubApp = getGithubApp();
   const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
-
   try {
-    const commits = await octokit.rest.repos.listCommits({
-      owner,
-      repo,
-      sha: filters.sha,
-      author: filters.author,
-      since: filters.since,
-      until: filters.until,
-      per_page: perPage,
-      page
-    });
-
-    const countRes = await octokit.rest.repos.listCommits({
-      owner,
-      repo,
-      sha: filters.sha,
-      author: filters.author,
-      since: filters.since,
-      until: filters.until,
-      per_page: 1,
-    });
-    
+    const commits = await octokit.rest.repos.listCommits({ owner, repo, ...filters, per_page: perPage, page });
+    const countRes = await octokit.rest.repos.listCommits({ owner, repo, ...filters, per_page: 1 });
     let total = 0;
     const link = countRes.headers["link"];
     if (link) {
@@ -270,7 +198,6 @@ export async function getRepoCommits(
     } else {
       total = countRes.data.length;
     }
-
     return {
       commits: commits.data.map((c: any) => ({
         sha: c.sha,
@@ -293,7 +220,6 @@ export async function getRepoCommits(
 export async function getRepoBranches(installationId: string, owner: string, repo: string) {
   const githubApp = getGithubApp();
   const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
-
   try {
     const branches = await octokit.rest.repos.listBranches({ owner, repo });
     return branches.data.map((b: any) => b.name);
@@ -305,7 +231,6 @@ export async function getRepoBranches(installationId: string, owner: string, rep
 export async function getRepoCollaborators(installationId: string, owner: string, repo: string) {
   const githubApp = getGithubApp();
   const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
-
   try {
     const contributors = await octokit.rest.repos.listContributors({ owner, repo });
     return contributors.data.map((c: any) => ({
@@ -318,16 +243,14 @@ export async function getRepoCollaborators(installationId: string, owner: string
 }
 
 /**
- * Robust fetch for contributor statistics with aggressive retries and TTL caching
+ * Optimized fetch for contributor statistics. 
+ * Reduced wait time to avoid frontend timeouts, relying on frontend polling for 202 status.
  */
-export async function getRepoContributorStats(installationId: string, owner: string, repo: string, retries = 8) {
+export async function getRepoContributorStats(installationId: string, owner: string, repo: string, retries = 1) {
   const cacheKey = `${owner}/${repo}`;
-  
-  // 1. Check TTL Cache
   const cached = contributorStatsCache.get(cacheKey);
   if (cached) return cached;
 
-  // 2. Check Active Requests
   if (activeStatsRequests.has(cacheKey)) {
     return activeStatsRequests.get(cacheKey);
   }
@@ -340,11 +263,11 @@ export async function getRepoContributorStats(installationId: string, owner: str
       let response = await octokit.rest.repos.getContributorsStats({ owner, repo });
       
       let currentRetry = 0;
-      // Aggressive retry: 8 attempts * 4s delay = 32 seconds total wait window
+      // Small wait only (2 seconds). If still 202, return 202 and let frontend poll.
       while (response.status === 202 && currentRetry < retries) {
         currentRetry++;
-        console.log(`[GitHub Service] 202 Accepted for ${owner}/${repo}. Retrying in 4s... (${currentRetry}/${retries})`);
-        await new Promise(resolve => setTimeout(resolve, 4000));
+        console.log(`[GitHub Service] 202 Accepted for ${owner}/${repo}. Waiting 2s... (${currentRetry}/${retries})`);
+        await new Promise(resolve => setTimeout(resolve, 2000));
         response = await octokit.rest.repos.getContributorsStats({ owner, repo });
       }
       
@@ -353,18 +276,14 @@ export async function getRepoContributorStats(installationId: string, owner: str
         data: Array.isArray(response.data) ? response.data : []
       };
 
-      // Cache all results (even empty ones to prevent thundering herd, but with shorter TTL if 202)
       if (result.status === 200) {
         contributorStatsCache.set(cacheKey, result);
       }
       
       return result;
     } catch (error: any) {
-      console.warn(`GITHUB CONTRIBUTOR STATS WARNING: ${error.message} (owner: ${owner}, repo: ${repo})`);
-      return {
-        status: error.status || 500,
-        data: []
-      };
+      console.warn(`GITHUB CONTRIBUTOR STATS WARNING: ${error.message}`);
+      return { status: error.status || 500, data: [] };
     } finally {
       activeStatsRequests.delete(cacheKey);
     }

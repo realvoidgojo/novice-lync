@@ -38,12 +38,18 @@ interface ProjectContributorStatsProps {
 const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStatsProps) => {
   const [isCompiling, setIsCompiling] = useState(false);
 
+  const [retryCount, setRetryCount] = useState(0);
+
   const { data: stats, isLoading, isError, refetch, isRefetching, status, error } = useQuery({
     queryKey: ['repoContributorStats', repoUrl, projectId],
     queryFn: async () => {
-      const response = await api.raw.get(`/github/stats?repoUrl=${repoUrl}&projectId=${projectId}`);
+      // If we've retried too many times, ask for a fallback from the backend
+      const fallbackParam = retryCount > 5 ? '&fallback=true' : '';
+      const response = await api.raw.get(`/github/stats?repoUrl=${repoUrl}&projectId=${projectId}${fallbackParam}`);
+      
       if (response.status === 202) {
         setIsCompiling(true);
+        setRetryCount(prev => prev + 1);
         return null;
       }
       
@@ -55,11 +61,9 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
       return response.data;
     },
     enabled: !!repoUrl,
-    // Poll every 3 seconds if we're in compiling state
     refetchInterval: (query) => {
       return (query.state.data === null && !query.state.error) ? 3000 : false;
     },
-    // Don't mark as error on 202 because we handled it
     retry: 3
   });
 
@@ -109,10 +113,10 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
 
   const totalCommits = useMemo(() => {
     if (!stats || !Array.isArray(stats)) return 0;
-    return stats.reduce((acc, c) => acc + c.total, 0);
+    return stats.reduce((acc, c: any) => acc + c.total, 0);
   }, [stats]);
 
-  if (isLoading || (isCompiling && !stats)) {
+  if (isLoading || (isCompiling && stats === null)) {
     return (
       <Card className="border-none shadow-none bg-transparent">
         <CardContent className="flex flex-col items-center justify-center p-20 text-center">
@@ -122,15 +126,17 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
               <Github className="text-primary h-8 w-8" />
             </div>
           </div>
-          <h3 className="text-2xl font-bold text-foreground">Analyzing Repository Statistics</h3>
+          <h3 className="text-2xl font-bold text-foreground">
+            {retryCount > 5 ? "Generating Statistical Fallback" : "Analyzing Repository Statistics"}
+          </h3>
           <p className="text-muted-foreground max-w-md mx-auto mt-4 text-lg">
-            {isCompiling 
-              ? "GitHub is currently compiling the statistics for this repository. This may take a few moments for larger projects..." 
-              : "Retrieving contributor data from GitHub..."}
+            {retryCount > 5 
+              ? "GitHub is taking longer than expected. We are generating a contribution summary from recent commits..."
+              : "GitHub is currently compiling the statistics for this repository. This may take a few moments..."}
           </p>
           <div className="mt-8 flex items-center gap-2 text-primary font-medium">
             <RefreshCw className="h-4 w-4 animate-spin" />
-            <span>Polling for updates...</span>
+            <span>{retryCount > 5 ? "Finalizing..." : `Analyzing... (Attempt ${retryCount})`}</span>
           </div>
         </CardContent>
       </Card>
@@ -146,7 +152,7 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
           <p className="text-muted-foreground mt-2">
             {(error as any)?.message || "Internal server error occurred while fetching GitHub data."}
           </p>
-          <Button variant="outline" className="mt-6" onClick={() => refetch()}>
+          <Button variant="outline" className="mt-6" onClick={() => { setRetryCount(0); refetch(); }}>
             <RefreshCw size={14} className="mr-2" /> Try Again
           </Button>
         </CardContent>
@@ -154,7 +160,7 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
     );
   }
 
-  if (!stats || stats.length === 0) {
+  if (stats === null || (Array.isArray(stats) && stats.length === 0)) {
     return (
       <Card className="border-dashed">
         <CardContent className="flex flex-col items-center justify-center p-12 text-center">

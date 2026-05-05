@@ -91,9 +91,14 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
     try {
       const stats = await getRepoContributorStats(installationId as string, owner as string, repo as string);
       
-      // Fallback Algorithm for GitHub Stats
-      if (stats.status === 202 || !stats.data || !Array.isArray(stats.data)) {
-        console.log(`[Project Service] GitHub returning 202 or invalid data for ${owner}/${repo}, triggering fallback to /commits`);
+      // If GitHub is still compiling (202), return 202 so frontend can show "Analyzing" and poll
+      if (stats.status === 202) {
+        return res.status(202).json({ members: [] });
+      }
+
+      // Fallback Algorithm: Only if GitHub explicitly returns 200 but with empty or invalid data
+      if (!stats.data || !Array.isArray(stats.data) || stats.data.length === 0) {
+        console.log(`[Project Service] Empty or invalid data for ${owner}/${repo}, triggering fallback to /commits`);
         const { getRepoCommits } = await import('../services/github.service.js');
         const commitData = await getRepoCommits(installationId as string, owner as string, repo as string, {}, 100, 1);
         

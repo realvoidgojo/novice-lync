@@ -499,6 +499,7 @@ export const getProjectContributorStats = async (req: Request, res: Response): P
   }
 
   try {
+    const { fallback } = req.query;
     const installationId = await getInstallationIdForRepo((req as any).user, repoUrl as string, projectId as string);
     if (!installationId) {
       res.status(400).json({ error: "No GitHub App installation found for this repository." });
@@ -512,9 +513,54 @@ export const getProjectContributorStats = async (req: Request, res: Response): P
     }
 
     const [, owner, repo] = match;
-    const stats = await getRepoContributorStats(installationId, owner as string, repo as string);
+    
+    // If not forcing fallback, try to get real stats first
+    let stats = { status: 202, data: [] };
+    if (fallback !== 'true') {
+      stats = await getRepoContributorStats(installationId, owner as string, repo as string);
+      
+      // If we got real data (200 OK), return it immediately
+      if (stats.status === 200 && Array.isArray(stats.data) && stats.data.length > 0) {
+        res.status(200).json(stats.data);
+        return;
+      }
 
-    // Forward the status code from GitHub (e.g., 202)
+      // If GitHub is still compiling (202), return 202 unless we want to fallback
+      if (stats.status === 202 && fallback !== 'true') {
+        res.status(202).json([]);
+        return;
+      }
+    }
+
+    // Fallback logic (triggered if fallback=true, or if GitHub returned empty 200, or if we gave up on 202)
+    console.log(`[GitHub Controller] Triggering fallback for ${owner}/${repo} (forced: ${fallback === 'true'})...`);
+    
+    try {
+      const commitData = await getRepoCommits(installationId, owner as string, repo as string, {}, 100, 1);
+      const collaborators = await getRepoCollaborators(installationId, owner as string, repo as string);
+      
+      const commitsByLogin: Record<string, number> = {};
+      commitData.commits.forEach((c: any) => {
+        const login = c.author?.login;
+        if (login) commitsByLogin[login] = (commitsByLogin[login] || 0) + 1;
+      });
+
+      const fallbackStats = collaborators.map((collab: any) => ({
+        author: { login: collab.login, avatar_url: collab.avatar },
+        total: commitsByLogin[collab.login] || 0,
+        weeks: [
+          { w: Math.floor(Date.now() / 1000), a: 0, d: 0, c: commitsByLogin[collab.login] || 0 }
+        ]
+      })).filter((c: any) => c.total > 0);
+
+      if (fallbackStats.length > 0) {
+        res.status(200).json(fallbackStats);
+        return;
+      }
+    } catch (fallbackError) {
+      console.error("[GitHub Controller] Fallback generation failed:", fallbackError);
+    }
+
     res.status(stats.status).json(stats.data);
   } catch (error: any) {
     console.error(error);

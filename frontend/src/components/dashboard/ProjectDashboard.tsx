@@ -281,8 +281,14 @@ const ProjectDashboard = () => {
   const { data: githubStats, error: githubStatsError } = useQuery({
     queryKey: ['repoContributorStats', projectRepository, projectId],
     queryFn: async () => {
-      const response = await api.raw.get(`/github/stats?repoUrl=${projectRepository}&projectId=${projectId}`);
-      if (response.status === 202) return null;
+      const fallbackParam = githubStatsRetries >= 8 ? '&fallback=true' : '';
+      const response = await api.raw.get(`/github/stats?repoUrl=${projectRepository}&projectId=${projectId}${fallbackParam}`);
+      
+      if (response.status === 202) {
+        setGithubStatsRetries(prev => prev + 1);
+        return null;
+      }
+      
       if (response.status >= 400) {
         throw new Error(response.data?.message || `GitHub API error (${response.status})`);
       }
@@ -291,11 +297,8 @@ const ProjectDashboard = () => {
     enabled: !!projectRepository && isGithubAppConnected,
     refetchInterval: (query) => {
       const shouldPoll = query.state.data === null && !query.state.error;
-      if (shouldPoll && githubStatsRetries < 15) {
-        setGithubStatsRetries(prev => prev + 1);
-        return 3000;
-      }
-      return false;
+      // Continue polling until we get data or hit the fallback limit (8 attempts = 24s)
+      return shouldPoll ? 3000 : false;
     },
     retry: 3
   });
