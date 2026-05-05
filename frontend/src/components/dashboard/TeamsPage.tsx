@@ -9,7 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
-import { Users, Info, Shield, Trash2, UserPlus, Search, X } from "lucide-react";
+import { Users, Info, Shield, Trash2, UserPlus, Search, X, Github } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
@@ -94,8 +94,19 @@ const MemberSelector = ({ allConnections, availableConnections, value, onChange,
                 className="data-[state=checked]:bg-primary data-[state=checked]:border-primary"
               />
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium leading-none truncate">{c.name || "Unknown User"}</p>
-                <p className="text-[10px] text-muted-foreground mt-1 truncate">{c.primarySkill || "Student"}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium leading-none truncate">{c.name || "Unknown User"}</p>
+                  {c.githubUsername && (
+                    <div className="flex items-center gap-1 text-[10px] text-primary/70 bg-primary/5 px-1.5 py-0.5 rounded-full border border-primary/10">
+                      <Github className="h-2.5 w-2.5" />
+                      <span className="truncate">@{c.githubUsername}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-0.5 mt-1">
+                  <p className="text-[10px] text-muted-foreground truncate font-medium">{c.primarySkill || "Student"}</p>
+                  {c.email && <p className="text-[9px] text-muted-foreground/60 truncate">{c.email}</p>}
+                </div>
               </div>
             </div>
           );

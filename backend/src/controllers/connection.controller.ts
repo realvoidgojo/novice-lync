@@ -393,6 +393,7 @@ export const getFriends = async (req: any, res: Response) => {
       return {
         id: friend.id,
         name: friend.fullName || "Unknown",
+        email: friend.email,
         avatar: friend.avatar,
         location: friend.department || "Unknown Location",
         githubUsername: friend.githubUsername,
