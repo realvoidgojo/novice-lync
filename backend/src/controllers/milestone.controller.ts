@@ -92,7 +92,9 @@ export const createMilestone = async (req: any, res: Response) => {
         title,
         targetDate: new Date(targetDate),
         subTasks: {
-          create: subTasks.map((st: { title: string }) => ({ title: st.title }))
+          create: subTasks.map((st: any) => ({ 
+            title: typeof st === 'string' ? st : st.title 
+          }))
         }
       },
       include: {

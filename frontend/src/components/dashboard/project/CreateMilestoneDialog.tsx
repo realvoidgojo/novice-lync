@@ -51,11 +51,7 @@ export function CreateMilestoneDialog({ projectId, children }: CreateMilestoneDi
   });
 
   const createMilestoneMutation = useMutation({
-    mutationFn: (data: MilestoneFormValues) => 
-      api.post(`/projects/${projectId}/milestones`, {
-        ...data,
-        subTasks: data.subTasks.map(st => st.title)
-      }),
+    mutationFn: (data: MilestoneFormValues) => api.post(`/projects/${projectId}/milestones`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['project-milestones', projectId] });
       toast.success("Milestone created successfully!");
