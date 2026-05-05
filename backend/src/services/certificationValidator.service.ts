@@ -164,31 +164,53 @@ async function matchNamesLLM(extracted: string | null, claimed: string): Promise
 }
 
 /**
- * Screenshot via Browserless
+ * Screenshot via Browserless Unblock API (More robust against bot detection)
  */
-async function screenshotViaBrowserless(url: string): Promise<string | null> {
+async function screenshotViaBrowserless(
+  url: string, 
+  attempt: number = 1, 
+  maxRetries: number = 2
+): Promise<string | null> {
   const token = process.env.BROWSERLESS_API_KEY;
   if (!token) return null;
 
   try {
-    console.log(`[DEBUG] Taking screenshot via Browserless: ${url}`);
+    console.log(`[DEBUG] Taking screenshot via Browserless (Attempt ${attempt}/${maxRetries}): ${url}`);
+    
     const response = await axios.post(
-      `https://chrome.browserless.io/screenshot?token=${token}`,
+      `https://chrome.browserless.io/unblock?token=${token}`,
       {
         url,
-        options: { 
-          type: 'png', 
-          fullPage: true
-        },
-        gotoOptions: { waitUntil: "networkidle0", timeout: 30000 },
-        waitFor: 5000,
-        viewport: { width: 1280, height: 1600 }
+        screenshot: true,
+        content: false,
+        cookies: false,
+        browserWSEndpoint: false,
       },
-      { responseType: 'arraybuffer', timeout: 30000 }
+      { 
+        responseType: 'json', 
+        timeout: 60000 // Increased timeout for heavy pages
+      }
     );
-    return Buffer.from(response.data).toString('base64');
-  } catch (err) {
-    console.error(`[DEBUG] Browserless screenshot failed: ${err}`);
+
+    const screenshot = response.data?.screenshot;
+    if (screenshot) return screenshot;
+    
+    console.warn(`[DEBUG] Browserless returned no screenshot for ${url}`);
+    return null;
+  } catch (err: any) {
+    const statusCode = err.response?.status;
+    const message = err.message || String(err);
+    
+    console.error(`[DEBUG] Browserless screenshot failed (Attempt ${attempt}): ${message} (Status: ${statusCode})`);
+
+    // Retry on transient errors (408, 429, 5xx or timeouts)
+    if (attempt < maxRetries && (statusCode >= 500 || statusCode === 429 || statusCode === 408 || message.includes('timeout'))) {
+      const delay = attempt * 2000;
+      console.log(`[DEBUG] Retrying in ${delay}ms...`);
+      await new Promise(resolve => setTimeout(resolve, delay));
+      return screenshotViaBrowserless(url, attempt + 1, maxRetries);
+    }
+
     return null;
   }
 }
