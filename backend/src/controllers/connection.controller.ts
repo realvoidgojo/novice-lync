@@ -180,8 +180,8 @@ export const declineConnection = async (req: any, res: Response) => {
       return;
     }
 
-    if (request.receiverId !== userId) {
-      res.status(403).json({ error: 'You are not authorized to decline this request' });
+    if (request.receiverId !== userId && request.senderId !== userId) {
+      res.status(403).json({ error: 'You are not authorized to manage this request' });
       return;
     }
 
