@@ -12,7 +12,7 @@ export const useChatSocket = (userId: string | undefined) => {
 
     const baseUrl = import.meta.env.VITE_API_URL 
       ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') 
-      : 'http://localhost:5000';
+      : import.meta.env.VITE_BACKEND || 'http://localhost:5000';
 
     // Connect to the socket server
     const newSocket = io(baseUrl, {

@@ -202,7 +202,7 @@ const ProjectDashboard = () => {
 
     const baseUrl = import.meta.env.VITE_API_URL 
       ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') 
-      : 'http://localhost:5000';
+      : import.meta.env.VITE_BACKEND || 'http://localhost:5000';
 
     const socket = io(baseUrl, {
       query: { userId: user.id },

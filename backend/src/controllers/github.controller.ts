@@ -52,13 +52,7 @@ const getInstallationIdForRepo = async (user: any, repoUrl: string, projectId?: 
 
 export const handleGithubCallback = async (req: Request, res: Response) => {
   const { installation_id, setup_action, code, state } = req.query;
-  const frontendUrl = process.env.FRONTEND_URL || 'https://lync-spark-connect.vercel.app';
-  const fallbackFrontendUrl = 'http://localhost:5173';
-
-  // Try to use the production URL if available, otherwise localhost
-  const returnUrl = frontendUrl !== 'http://localhost:8080' && !frontendUrl.includes('localhost')
-    ? frontendUrl
-    : fallbackFrontendUrl;
+  const returnUrl = process.env.FRONTEND_URL || 'http://localhost:8080';
 
   try {
     // If this was initiated from the student wizard (standard OAuth flow)
