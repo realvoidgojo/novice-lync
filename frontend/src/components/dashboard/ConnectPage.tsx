@@ -265,6 +265,27 @@ const ConnectPage = () => {
 
   const acceptMutation = useMutation({
     mutationFn: (requestId: string) => api.post('/dashboard/connections/accept', { requestId }),
+    onMutate: async (requestId) => {
+      await queryClient.cancelQueries({ queryKey: ['pendingConnections'] });
+      await queryClient.cancelQueries({ queryKey: ['friendsConnections'] });
+      
+      const previousPending = queryClient.getQueryData(['pendingConnections']);
+      const previousFriends = queryClient.getQueryData(['friendsConnections']);
+
+      // Optimistically remove from pending and move to friends if possible
+      // (Friend list update is harder due to pagination, so we mostly focus on hiding from pending)
+      queryClient.setQueryData(['pendingConnections'], (old: any) => {
+        if (!old) return old;
+        return old.filter((req: any) => req.id !== requestId);
+      });
+
+      return { previousPending, previousFriends };
+    },
+    onError: (err, requestId, context) => {
+      queryClient.setQueryData(['pendingConnections'], context?.previousPending);
+      queryClient.setQueryData(['friendsConnections'], context?.previousFriends);
+      toast.error("Failed to accept request");
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pendingConnections'] });
       queryClient.invalidateQueries({ queryKey: ['friendsConnections'] });
@@ -274,6 +295,21 @@ const ConnectPage = () => {
 
   const declineMutation = useMutation({
     mutationFn: (requestId: string) => api.post('/dashboard/connections/decline', { requestId }),
+    onMutate: async (requestId) => {
+      await queryClient.cancelQueries({ queryKey: ['pendingConnections'] });
+      const previousPending = queryClient.getQueryData(['pendingConnections']);
+
+      queryClient.setQueryData(['pendingConnections'], (old: any) => {
+        if (!old) return old;
+        return old.filter((req: any) => req.id !== requestId);
+      });
+
+      return { previousPending };
+    },
+    onError: (err, requestId, context) => {
+      queryClient.setQueryData(['pendingConnections'], context?.previousPending);
+      toast.error("Failed to decline request");
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pendingConnections'] });
       toast.info("Connection request declined.");
@@ -282,13 +318,47 @@ const ConnectPage = () => {
 
   const connectMutation = useMutation({
     mutationFn: (receiverId: string) => api.post('/dashboard/connections/request', { receiverId }),
+    onMutate: async (receiverId) => {
+      await queryClient.cancelQueries({ queryKey: ['allConnections'] });
+      await queryClient.cancelQueries({ queryKey: ['recommendedConnections'] });
+      
+      const previousAllUsers = queryClient.getQueryData(['allConnections']);
+      const previousRecommended = queryClient.getQueryData(['recommendedConnections']);
+      
+      // Update allUsersData (Infinite Query)
+      queryClient.setQueryData(['allConnections'], (old: any) => {
+        if (!old) return old;
+        return {
+          ...old,
+          pages: old.pages.map((page: any) => ({
+            ...page,
+            data: page.data.map((user: any) => 
+              user.id === receiverId ? { ...user, isPending: true } : user
+            )
+          }))
+        };
+      });
+
+      // Update recommended
+      queryClient.setQueryData(['recommendedConnections'], (old: any) => {
+        if (!old) return old;
+        return old.map((user: any) => 
+          user.id === receiverId ? { ...user, isPending: true } : user
+        );
+      });
+      
+      return { previousAllUsers, previousRecommended };
+    },
+    onError: (error: any, receiverId, context) => {
+      queryClient.setQueryData(['allConnections'], context?.previousAllUsers);
+      queryClient.setQueryData(['recommendedConnections'], context?.previousRecommended);
+      toast.error(error.message || "Failed to send connection request");
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pendingConnections'] });
       queryClient.invalidateQueries({ queryKey: ['recommendedConnections'] });
+      queryClient.invalidateQueries({ queryKey: ['allConnections'] });
       toast.success("Connection request sent!");
-    },
-    onError: (error: any) => {
-      toast.error(error.message || "Failed to send connection request");
     }
   });
 

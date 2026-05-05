@@ -217,6 +217,13 @@ const ProjectDashboard = () => {
       }
     });
 
+    socket.on('tasksUpdated', (data) => {
+      if (data.projectId === projectId) {
+        console.log('[Socket] Tasks updated by team member, refreshing...');
+        queryClient.invalidateQueries({ queryKey: ['projectDetails', projectId] });
+      }
+    });
+
     return () => {
       socket.disconnect();
     };
@@ -331,18 +338,85 @@ const ProjectDashboard = () => {
 
   const toggleMilestoneMutation = useMutation({
     mutationFn: (id: string) => api.patch(`/milestones/${id}/toggle`, {}),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['project-milestones', projectId] })
+    onMutate: async (milestoneId) => {
+      // Cancel outgoing refetches
+      await queryClient.cancelQueries({ queryKey: ['project-milestones', projectId] });
+      
+      // Snapshot the previous value
+      const previousMilestones = queryClient.getQueryData(['project-milestones', projectId]);
+      
+      // Optimistically update to the new value
+      queryClient.setQueryData(['project-milestones', projectId], (old: any) => {
+        if (!old) return old;
+        return old.map((m: any) => 
+          m.id === milestoneId ? { ...m, isCompleted: !m.isCompleted } : m
+        );
+      });
+      
+      return { previousMilestones };
+    },
+    onError: (err, milestoneId, context) => {
+      // Rollback on error
+      queryClient.setQueryData(['project-milestones', projectId], context?.previousMilestones);
+      toast.error("Failed to update milestone");
+    },
+    onSettled: () => {
+      // Refetch after error or success:
+      queryClient.invalidateQueries({ queryKey: ['project-milestones', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['projectDetails', projectId] });
+    }
   });
 
   const toggleSubMilestoneMutation = useMutation({
     mutationFn: (id: string) => api.patch(`/submilestones/${id}/toggle`, {}),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['project-milestones', projectId] })
+    onMutate: async (subTaskId) => {
+      await queryClient.cancelQueries({ queryKey: ['project-milestones', projectId] });
+      const previousMilestones = queryClient.getQueryData(['project-milestones', projectId]);
+      
+      queryClient.setQueryData(['project-milestones', projectId], (old: any) => {
+        if (!old) return old;
+        return old.map((m: any) => ({
+          ...m,
+          subTasks: m.subTasks?.map((st: any) => 
+            st.id === subTaskId ? { ...st, isCompleted: !st.isCompleted } : st
+          )
+        }));
+      });
+      
+      return { previousMilestones };
+    },
+    onError: (err, subTaskId, context) => {
+      queryClient.setQueryData(['project-milestones', projectId], context?.previousMilestones);
+      toast.error("Failed to update sub-task");
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['project-milestones', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['projectDetails', projectId] });
+    }
   });
 
   const deleteMilestoneMutation = useMutation({
     mutationFn: (id: string) => api.delete(`/milestones/${id}`),
-    onSuccess: () => {
+    onMutate: async (milestoneId) => {
+      await queryClient.cancelQueries({ queryKey: ['project-milestones', projectId] });
+      const previousMilestones = queryClient.getQueryData(['project-milestones', projectId]);
+      
+      queryClient.setQueryData(['project-milestones', projectId], (old: any) => {
+        if (!old) return old;
+        return old.filter((m: any) => m.id !== milestoneId);
+      });
+      
+      return { previousMilestones };
+    },
+    onError: (err, milestoneId, context) => {
+      queryClient.setQueryData(['project-milestones', projectId], context?.previousMilestones);
+      toast.error("Failed to delete milestone");
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['project-milestones', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['projectDetails', projectId] });
+    },
+    onSuccess: () => {
       toast.success("Milestone deleted");
     }
   });
@@ -402,12 +476,32 @@ const ProjectDashboard = () => {
 
   const updateTasksMutation = useMutation({
     mutationFn: (data: { tasks: any[] }) => api.patch(`/dashboard/projects/${projectId}/tasks`, data),
+    onMutate: async (newData) => {
+      await queryClient.cancelQueries({ queryKey: ['projectDetails', projectId] });
+      const previousProject = queryClient.getQueryData(['projectDetails', projectId]);
+      
+      queryClient.setQueryData(['projectDetails', projectId], (old: any) => {
+        if (!old) return old;
+        return {
+          ...old,
+          analytics: {
+            ...old.analytics,
+            tasks: newData.tasks
+          }
+        };
+      });
+      
+      return { previousProject };
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['projectDetails', projectId] });
       toast.success("Tasks updated");
     },
-    onError: (error: any) => {
-      toast.error(`Task Update Error: ${error.message}`);
+    onError: (err, newData, context) => {
+      queryClient.setQueryData(['projectDetails', projectId], context?.previousProject);
+      toast.error("Failed to update tasks");
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['projectDetails', projectId] });
     }
   });
 

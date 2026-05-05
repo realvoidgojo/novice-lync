@@ -1,6 +1,5 @@
 import { App } from 'octokit';
 import { LRUCache } from 'lru-cache';
-import { subDays, format, eachDayOfInterval } from 'date-fns';
 
 let app: App | null = null;
 
@@ -121,36 +120,25 @@ export async function getRepoInsights(installationId: string, owner: string, rep
         if (commitCount > 0) {
           latestCommit = commitsHeader.data[0]?.commit?.message || "Latest commit";
           
-          // Group by date for activity chart (Last 14 days)
-          const fourteenDaysAgo = subDays(new Date(), 14);
+          // Group by date for activity chart (last 30 commits for visual activity)
           const recentCommits = await octokit.rest.repos.listCommits({
             owner,
             repo,
-            since: fourteenDaysAgo.toISOString(),
-            per_page: 100,
+            per_page: 30,
           });
 
-          // Initialize with 0 for all 14 days to ensure the chart shows full range
-          const days = eachDayOfInterval({
-            start: fourteenDaysAgo,
-            end: new Date()
-          });
-          
           dateGroups = {};
-          days.forEach(day => {
-            dateGroups[format(day, 'yyyy-MM-dd')] = 0;
-          });
-
           recentCommits.data.forEach((c: any) => {
             const date = c.commit.author?.date?.split('T')[0];
-            if (date && dateGroups[date] !== undefined) {
-              dateGroups[date]++;
+            if (date) {
+              dateGroups[date] = (dateGroups[date] || 0) + 1;
             }
           });
           
           activityData = Object.entries(dateGroups)
             .map(([date, count]) => ({ date, count }))
-            .sort((a, b) => a.date.localeCompare(b.date));
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .slice(-14); 
         }
       } catch (err: any) {
         if (err.status !== 409) throw err;

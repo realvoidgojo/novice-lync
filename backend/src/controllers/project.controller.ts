@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma.js';
 import { supabase } from '../lib/supabase.js';
 import { getRepoContributorStats } from '../services/github.service.js';
 import { LRUCache } from 'lru-cache';
+import { io } from '../index.js';
 
 // Cache for computed team stats (10 minutes)
 const teamStatsCache = new LRUCache<string, any>({
@@ -591,6 +592,9 @@ export const updateProjectTasks = async (req: any, res: Response) => {
       where: { id },
       data: { analytics: updatedAnalytics }
     });
+
+    // Emit socket event for real-time team sync
+    io.emit('tasksUpdated', { projectId: id, tasks });
 
     res.json(updated);
   } catch (error: any) {

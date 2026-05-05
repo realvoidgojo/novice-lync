@@ -192,23 +192,61 @@ const TeamsPage = () => {
 
   const deleteTeamMutation = useMutation({
     mutationFn: (id: string) => api.delete(`/dashboard/teams/${id}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['myTeams'] });
-      toast.success("Team deleted successfully!");
+    onMutate: async (teamId) => {
+      await queryClient.cancelQueries({ queryKey: ['myTeams'] });
+      const previousTeams = queryClient.getQueryData(['myTeams']);
+      
+      queryClient.setQueryData(['myTeams'], (old: any) => {
+        if (!old) return old;
+        return old.filter((team: any) => team.id !== teamId);
+      });
+      
+      return { previousTeams };
     },
-    onError: (err: any) => {
+    onError: (err: any, teamId, context) => {
+      queryClient.setQueryData(['myTeams'], context?.previousTeams);
       toast.error(err.response?.data?.error || "Failed to delete team.");
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['myTeams'] });
+    },
+    onSuccess: () => {
+      toast.success("Team deleted successfully!");
     }
   });
 
   const acceptInviteMutation = useMutation({
     mutationFn: (teamId: string) => api.post(`/dashboard/teams/${teamId}/accept`, {}),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['myTeams'] });
-      toast.success("Joined team successfully!");
+    onMutate: async (teamId) => {
+      await queryClient.cancelQueries({ queryKey: ['myTeams'] });
+      const previousTeams = queryClient.getQueryData(['myTeams']);
+      
+      queryClient.setQueryData(['myTeams'], (old: any) => {
+        if (!old) return old;
+        return old.map((team: any) => {
+          if (team.id === teamId) {
+            return {
+              ...team,
+              members: team.members.map((m: any) => 
+                m.userId === currentUser?.id ? { ...m, status: 'ACCEPTED' } : m
+              )
+            };
+          }
+          return team;
+        });
+      });
+      
+      return { previousTeams };
     },
-    onError: (err: any) => {
+    onError: (err: any, teamId, context) => {
+      queryClient.setQueryData(['myTeams'], context?.previousTeams);
       toast.error(err.response?.data?.error || "Failed to join team.");
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['myTeams'] });
+    },
+    onSuccess: () => {
+      toast.success("Joined team successfully!");
     }
   });
 
