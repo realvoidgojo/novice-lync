@@ -474,8 +474,8 @@ const TeamReview = () => {
                                 {totalCommits} Commits Captured
                              </span>
                              {isLowActivity && (
-                               <Badge variant="destructive" className="text-[9px] font-black uppercase tracking-widest px-2 ml-2">
-                                 High Risk
+                               <Badge variant="secondary" className="text-[9px] font-black uppercase tracking-widest px-2 ml-2 bg-amber-500/10 text-amber-500 border-amber-500/20">
+                                 Low Velocity
                                </Badge>
                              )}
                           </div>

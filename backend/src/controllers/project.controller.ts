@@ -669,14 +669,27 @@ export const getProjectWeeklyLogs = async (req: any, res: Response) => {
     const owner = match[1]!;
     const repo = match[2]!;
 
-    const { startOfWeek, endOfWeek, subWeeks, format } = await import('date-fns');
-    const { getRepoCommits } = await import('../services/github.service.js');
-    const { generateWeeklySummary } = await import('../services/ai.service.js');
+    const { startOfWeek, endOfWeek, subWeeks, format, differenceInWeeks } = await import('date-fns');
+    const { getRepoCommits, getRepoInfo } = await import('../services/github.service.js');
+
+    // Dynamic week generation: Start from the project's start date, the repo's creation date, or our record's creation date
+    let projectStartDate = project.startDate;
+    if (!projectStartDate) {
+      try {
+        const repoInfo = await getRepoInfo(installationId, owner, repo);
+        projectStartDate = new Date(repoInfo.created_at);
+      } catch (e) {
+        projectStartDate = project.createdAt;
+      }
+    }
 
     const currentWeekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
-    const currentWeekStartStr = format(currentWeekStart, 'yyyy-MM-dd');
+    const projectWeekStart = startOfWeek(new Date(projectStartDate!), { weekStartsOn: 1 });
+    
+    // Calculate total weeks since project started. Capped at 156 weeks (3 years) for extreme safety.
+    const totalWeeks = Math.min(Math.max(differenceInWeeks(currentWeekStart, projectWeekStart), 0), 156);
+    const weekOffsets = Array.from({ length: totalWeeks + 1 }, (_, i) => i);
 
-    const weekOffsets = [0, 1, 2, 3];
     const logPromises = weekOffsets.map(async (i) => {
       const weekDate = subWeeks(new Date(), i);
       const tempStart = startOfWeek(weekDate, { weekStartsOn: 1 });
@@ -687,14 +700,16 @@ export const getProjectWeeklyLogs = async (req: any, res: Response) => {
         format(new Date(l.weekStart), 'yyyy-MM-dd') === weekStartStr
       );
 
-      const FAILED_SUMMARY_MARKERS = ["Summary generation failed", "Failed to fetch activity from GitHub."];
-      const isTruncated = (s: string | null | undefined) => {
-        if (!s) return false;
-        const trimmed = s.trim();
-        return /[,]\s*$/.test(trimmed) || /\s(and|with|or|the|including)\s*$/i.test(trimmed) || !/[.!?]$/.test(trimmed);
+      const isCurrentWeek = weekStartStr === format(currentWeekStart, 'yyyy-MM-dd');
+      
+      const isStaleLog = (l: any) => {
+        if (!l) return true;
+        const s = l.summary || "";
+        const isFailed = s.includes("Summary generation failed") || s.includes("Failed to fetch activity from GitHub.");
+        const isFallback = s.includes("Auto-generated fallback due to AI service unavailability");
+        const isTruncated = /[,]\s*$/.test(s.trim()) || /\s(and|with|or|the|including)\s*$/i.test(s.trim()) || (s.length > 0 && !/[.!?]$/.test(s.trim()));
+        return isFailed || isFallback || isTruncated;
       };
-      const isStaleLog = (l: any) => l && (l.summary?.includes("Auto-generated fallback due to AI service unavailability") || FAILED_SUMMARY_MARKERS.some(m => l.summary?.includes(m)) || isTruncated(l.summary || ""));
-      const isCurrentWeek = weekStartStr === currentWeekStartStr;
 
       if (!log || isStaleLog(log) || isCurrentWeek) {
         try {
@@ -722,20 +737,31 @@ export const getProjectWeeklyLogs = async (req: any, res: Response) => {
               update: { summary: existingSummary, commits: commitsByMember as any, updatedAt: new Date() },
               create: { teamId, weekStart, summary: existingSummary, commits: commitsByMember as any, notes: "" }
             });
-          } else if (!log) {
-            return { id: `empty-${i}-${teamId}`, weekStart, summary: "No activity recorded this week.", commits: {}, notes: "" } as any;
+          } else {
+            if (log && (log.notes || log.summary)) {
+              return log;
+            }
+            return null;
           }
-        } catch (error) {
-          if (!log) return { id: `error-${i}-${teamId}`, weekStart, summary: "Failed to fetch activity.", commits: {}, notes: "" } as any;
+        } catch (error: any) {
+           console.error(`[Weekly Logs] Sync error for week ${weekStartStr}:`, error.message);
         }
       }
+      
+      if (log && Object.keys(log.commits || {}).length === 0 && !log.notes) {
+        return null;
+      }
+
       return log;
     });
 
     const results = await Promise.allSettled(logPromises);
     const logs = results.map(r => r.status === 'fulfilled' ? r.value : null).filter(Boolean);
 
-    res.json({ githubConnected: true, logs });
+    res.json({
+      githubConnected: true,
+      logs
+    });
   } catch (error) {
     console.error('Get Project Weekly Logs Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });

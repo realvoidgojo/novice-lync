@@ -124,28 +124,32 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
 
     const activeProjects = teamsWithProgress.filter(t => t.projects && t.projects.status !== 'Completed').length;
     const completedProjects = teamsWithProgress.filter(t => t.projects && t.projects.status === 'Completed').length;
-    const totalReviews = teams.reduce((acc, t) => acc + t.mentorReviews.length, 0);
-
-    const pendingReviews = await prisma.weeklyLog.count({
+    
+    const totalReviews = await prisma.weeklyLog.count({
       where: {
-        team: {
-          mentorId,
-          projects: {
-            status: { not: 'Completed' }
-          }
-        },
-        OR: [
-          { notes: null },
-          { notes: "" }
-        ],
-        summary: { not: null }
+        team: { mentorId },
+        NOT: {
+          OR: [
+            { notes: null },
+            { notes: "" }
+          ]
+        }
       }
     });
 
-    const allRatings = teams.flatMap(t => t.mentorReviews.map(r => r.rating).filter(r => r !== null) as number[]);
-    const studentSatisfaction = allRatings.length > 0 
-      ? Number((allRatings.reduce((acc, curr) => acc + curr, 0) / allRatings.length).toFixed(1))
-      : 5.0;
+    const pendingReviews = await prisma.weeklyLog.count({
+      where: {
+        team: { mentorId },
+        OR: [
+          { notes: null },
+          { notes: "" }
+        ]
+      }
+    });
+
+    const averageProgress = teamsWithProgress.length > 0 
+      ? Math.round(teamsWithProgress.reduce((acc, t) => acc + (t.calculatedProgress || 0), 0) / teamsWithProgress.length) 
+      : 0;
 
     const allMembers = teams.flatMap(t => t.members);
     const acceptedMembers = allMembers.filter(m => m.status === 'ACCEPTED').length;
@@ -153,12 +157,11 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
       ? Math.round((acceptedMembers / allMembers.length) * 100) 
       : 100;
 
-    const teamPerformance = teamsWithProgress.map(t => ({
-      name: t.name,
-      score: t.calculatedProgress
-    }));
-
-    const averageProgress = teamsWithProgress.reduce((acc, t) => acc + t.calculatedProgress, 0) / (totalTeams || 1);
+    // Use the mentorReviews relation we included earlier
+    const allRatings = teams.flatMap(t => t.mentorReviews?.map(r => r.rating).filter(r => r !== null) || []) as number[];
+    const studentSatisfaction = allRatings.length > 0 
+      ? Number((allRatings.reduce((acc, curr) => acc + curr, 0) / allRatings.length).toFixed(1))
+      : 5.0;
 
     const now = new Date();
     const sixMonthsAgo = subMonths(now, 6);
@@ -190,7 +193,7 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
       if (monthSnapshots.length > 0) {
         avgProg = Math.round(monthSnapshots.reduce((acc: number, s: any) => acc + s.progress, 0) / monthSnapshots.length);
       } else if (i === 0) {
-        avgProg = Math.round(averageProgress);
+        avgProg = averageProgress;
       } else {
         avgProg = Math.max(0, Math.round(averageProgress - (i * 10)));
       }
@@ -207,11 +210,10 @@ export const getMentorAnalytics = async (req: any, res: Response): Promise<void>
       completedProjects,
       totalReviews,
       pendingReviews,
-      averageProgress: Math.round(averageProgress),
-      teamPerformance,
+      averageProgress,
       monthlyProgress,
       retentionRate,
-      studentSatisfaction,
+      studentSatisfaction
     });
   } catch (error) {
     console.error('Get mentor analytics error:', error);
