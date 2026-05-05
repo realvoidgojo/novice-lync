@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,18 +29,25 @@ const MemberSelector = ({ allConnections, availableConnections, value, onChange,
   const [search, setSearch] = useState("");
   
   // Use availableConnections for the searchable list
-  const searchableList = availableConnections.filter((c: any) => 
-    c.name.toLowerCase().includes(search.toLowerCase())
+  const searchableList = useMemo(() => 
+    availableConnections.filter((c: any) => 
+      c.name.toLowerCase().includes(search.toLowerCase())
+    ),
+    [availableConnections, search]
   );
 
   // Use allConnections for the tags so we can always find the member's name
-  const selectedMembers = allConnections.filter((c: any) => value.includes(c.id));
+  const selectedMembers = useMemo(() => 
+    allConnections.filter((c: any) => (value || []).includes(c.id)),
+    [allConnections, value]
+  );
 
   const toggleMember = (id: string) => {
-    if (value.includes(id)) {
-      onChange(value.filter((val: string) => val !== id));
+    const currentValues = Array.isArray(value) ? value : [];
+    if (currentValues.includes(id)) {
+      onChange(currentValues.filter((val: string) => val !== id));
     } else {
-      onChange([...value, id]);
+      onChange([...currentValues, id]);
     }
   };
 
@@ -85,14 +92,17 @@ const MemberSelector = ({ allConnections, availableConnections, value, onChange,
           return (
             <div 
               key={c.id} 
-              className={`flex items-center space-x-3 p-2 rounded-md transition-all cursor-pointer ${isSelected ? 'bg-primary/5 border border-primary/20' : 'hover:bg-muted/50 border border-transparent'}`}
-              onClick={() => toggleMember(c.id)}
+              className={`flex items-center space-x-3 p-2 rounded-md transition-all cursor-pointer ${isSelected ? 'bg-primary/5 border border-primary/20 shadow-sm' : 'hover:bg-muted/50 border border-transparent'}`}
+              onClick={(e) => {
+                // Ignore clicks on links or within the checkbox itself to avoid double-firing
+                if ((e.target as HTMLElement).closest('a') || (e.target as HTMLElement).closest('button')) return;
+                toggleMember(c.id);
+              }}
             >
               <Checkbox
                 checked={isSelected}
                 onCheckedChange={() => toggleMember(c.id)}
-                onClick={(e) => e.stopPropagation()}
-                className="data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                className="data-[state=checked]:bg-primary data-[state=checked]:border-primary shrink-0"
               />
               <Avatar className="h-8 w-8 border border-primary/10 shrink-0">
                 <AvatarImage src={c.avatar} />
@@ -192,6 +202,11 @@ const TeamsPage = () => {
 
   const academicTeams = myTeams.filter((t: any) => t.type === 'ACADEMIC');
   const tempTeams = myTeams.filter((t: any) => t.type === 'TEMPORARY');
+
+  const availableAcademic = useMemo(() => 
+    connections.filter((c: any) => !c.hasAcademicTeam),
+    [connections]
+  );
 
   const hasAcademicTeam = academicTeams.some((t: any) => 
     t.leadId === currentUser?.id || 
@@ -340,7 +355,7 @@ const TeamsPage = () => {
                       render={({ field }) => (
                         <MemberSelector 
                           allConnections={connections}
-                          availableConnections={connections.filter((c: any) => !c.hasAcademicTeam)}
+                          availableConnections={availableAcademic}
                           value={field.value}
                           onChange={field.onChange}
                           placeholder="Search connections for your academic project..."
