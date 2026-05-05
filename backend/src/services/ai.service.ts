@@ -60,7 +60,7 @@ export async function generateWeeklySummary(commits: any[]): Promise<string> {
     console.error('[AI] Error generating weekly summary:', {
       message: error.message,
     });
-    return `The team completed ${commits.length} commits this week, focusing on ongoing development and fixes. (Auto-generated fallback due to AI service unavailability).`;
+    throw error;
   }
 }
 

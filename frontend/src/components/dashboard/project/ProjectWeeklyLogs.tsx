@@ -1,16 +1,22 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Activity, GitCommit, CalendarClock, MessageSquare, Star, Clock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Activity, GitCommit, CalendarClock, MessageSquare, Star, Clock, FileText } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 
 interface ProjectWeeklyLogsProps {
   projectId: string;
+  isLead?: boolean;
 }
 
-const ProjectWeeklyLogs = ({ projectId }: ProjectWeeklyLogsProps) => {
+const ProjectWeeklyLogs = ({ projectId, isLead }: ProjectWeeklyLogsProps) => {
+  const queryClient = useQueryClient();
+  const [generatingWeek, setGeneratingWeek] = useState<string | null>(null);
+
   const { data: logsData, isLoading } = useQuery({
     queryKey: ['project', projectId, 'weekly-logs'],
     queryFn: async () => await api.get(`/dashboard/projects/${projectId}/weekly-logs`),
@@ -19,8 +25,21 @@ const ProjectWeeklyLogs = ({ projectId }: ProjectWeeklyLogsProps) => {
 
   const logs = logsData?.logs || [];
   
-  // Filter only reviewed logs (those with mentor notes) for students
-  const reviewedLogs = logs.filter((log: any) => log.notes && log.notes.trim() !== "");
+  // Show all logs for Team Leads, filter only reviewed logs for regular members
+  const displayLogs = isLead ? logs : logs.filter((log: any) => log.notes && log.notes.trim() !== "");
+
+  const generateSummaryMutation = useMutation({
+    mutationFn: async (weekStart: string) => {
+      setGeneratingWeek(weekStart);
+      return await api.post(`/dashboard/projects/${projectId}/weekly-logs/generate`, { weekStart });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['project', projectId, 'weekly-logs'] });
+    },
+    onSettled: () => {
+      setGeneratingWeek(null);
+    }
+  });
 
   if (isLoading) {
     return (
@@ -35,7 +54,7 @@ const ProjectWeeklyLogs = ({ projectId }: ProjectWeeklyLogsProps) => {
     );
   }
 
-  if (reviewedLogs.length === 0) {
+  if (displayLogs.length === 0) {
     return (
       <Card className="border-dashed bg-card/20 backdrop-blur-sm">
         <CardContent className="flex flex-col items-center justify-center p-16 text-center">
@@ -59,7 +78,7 @@ const ProjectWeeklyLogs = ({ projectId }: ProjectWeeklyLogsProps) => {
       </div>
 
       <div className="grid gap-8">
-        {reviewedLogs.map((log: any) => {
+        {displayLogs.map((log: any) => {
           const totalCommits = Object.values(log.commits || {}).reduce((a: any, b: any) => a + b, 0) as number;
           
           return (
@@ -79,8 +98,8 @@ const ProjectWeeklyLogs = ({ projectId }: ProjectWeeklyLogsProps) => {
                         <span className="text-primary/60 ml-3 font-medium tracking-normal">— {format(new Date(log.weekStart), 'yyyy')}</span>
                       </h3>
                       <div className="flex items-center gap-3 mt-1.5">
-                        <Badge variant="outline" className="text-[10px] uppercase tracking-[0.2em] font-black bg-primary/10 text-primary border-primary/20 px-3 py-0.5">
-                          Verified Log
+                        <Badge variant={log.summary ? "outline" : "secondary"} className={cn("text-[10px] uppercase tracking-[0.2em] font-black px-3 py-0.5", log.summary ? "bg-primary/10 text-primary border-primary/20" : "bg-muted text-muted-foreground border-white/10")}>
+                          {log.summary ? "Verified Log" : "Pending Generation"}
                         </Badge>
                         <div className="h-1 w-1 rounded-full bg-white/20" />
                         <span className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] flex items-center gap-1.5">
@@ -103,22 +122,42 @@ const ProjectWeeklyLogs = ({ projectId }: ProjectWeeklyLogsProps) => {
                         Technical Velocity
                       </h4>
                       <div className="bg-white/[0.03] rounded-[2rem] p-8 border border-white/5 ring-1 ring-white/[0.02] shadow-inner max-h-[400px] overflow-y-auto custom-scrollbar">
-                        <div className="text-[15px] text-white/80 leading-[1.8] space-y-4 font-medium">
-                          {log.summary.split('\n').map((line: string, i: number) => {
-                            const isBullet = line.trim().startsWith('*') || line.trim().startsWith('-');
-                            return (
-                              <p key={i} className={cn(
-                                "relative transition-all duration-300",
-                                isBullet ? "pl-7" : ""
-                              )}>
-                                {isBullet && (
-                                  <span className="absolute left-0 top-[0.6em] h-2 w-2 rounded-full bg-gradient-to-br from-primary to-cyan-500 shadow-[0_0_10px_rgba(139,92,246,0.5)]" />
+                        {log.summary ? (
+                          <div className="text-[15px] text-white/80 leading-[1.8] space-y-4 font-medium">
+                            {log.summary.split('\n').map((line: string, i: number) => {
+                              const isBullet = line.trim().startsWith('*') || line.trim().startsWith('-');
+                              return (
+                                <p key={i} className={cn(
+                                  "relative transition-all duration-300",
+                                  isBullet ? "pl-7" : ""
+                                )}>
+                                  {isBullet && (
+                                    <span className="absolute left-0 top-[0.6em] h-2 w-2 rounded-full bg-gradient-to-br from-primary to-cyan-500 shadow-[0_0_10px_rgba(139,92,246,0.5)]" />
+                                  )}
+                                  {line.trim().replace(/^[* -]\s*/, '')}
+                                </p>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center py-6 text-center space-y-4">
+                            <FileText size={32} className="text-muted-foreground opacity-50 mb-2" />
+                            <p className="text-white/60 text-sm font-medium">AI Summary pending generation.</p>
+                            {isLead && (
+                              <Button 
+                                onClick={() => generateSummaryMutation.mutate(log.weekStart)}
+                                disabled={generatingWeek === log.weekStart}
+                                className="bg-primary hover:bg-primary/90 text-white shadow-xl shadow-primary/20 transition-all font-bold tracking-tight px-6"
+                              >
+                                {generatingWeek === log.weekStart ? (
+                                  <><Activity className="mr-2 h-4 w-4 animate-spin" /> Generating AI Summary...</>
+                                ) : (
+                                  <><Activity className="mr-2 h-4 w-4" /> Generate AI Summary</>
                                 )}
-                                {line.trim().replace(/^[* -]\s*/, '')}
-                              </p>
-                            );
-                          })}
-                        </div>
+                              </Button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                     

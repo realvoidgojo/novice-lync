@@ -340,7 +340,7 @@ export async function getRepoCollaborators(installationId: string, owner: string
     return handleGithubError(error, owner, repo, installationId, "Collaborators");
   }
 }
-export async function getRepoContributorStats(installationId: string, owner: string, repo: string, retries = 3) {
+export async function getRepoContributorStats(installationId: string, owner: string, repo: string, retries = 2) {
   const cacheKey = `${owner}/${repo}`;
   
   // 1. Check if we have a fresh cached result
@@ -362,8 +362,8 @@ export async function getRepoContributorStats(installationId: string, owner: str
       // GitHub returns 202 Accepted if it's still compiling stats. We wait and retry.
       let currentRetry = 0;
       while (response.status === 202 && currentRetry < retries) {
-        console.log(`[GitHub Service] 202 Accepted for ${owner}/${repo}. Retrying in 3s... (${currentRetry + 1}/${retries})`);
-        await new Promise(resolve => setTimeout(resolve, 3000)); // Increased to 3s
+        console.log(`[GitHub Service] 202 Accepted for ${owner}/${repo}. Retrying in 2s... (${currentRetry + 1}/${retries})`);
+        await new Promise(resolve => setTimeout(resolve, 2000)); // Reduced to 2s to avoid infinite loop
         response = await octokit.rest.repos.getContributorsStats({ owner, repo });
         currentRetry++;
       }

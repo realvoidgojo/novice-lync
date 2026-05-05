@@ -90,23 +90,39 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
     try {
       const stats = await getRepoContributorStats(installationId as string, owner as string, repo as string);
       
-      // If GitHub is still compiling, return 202 to trigger frontend polling
-      if (stats.status === 202) {
-        console.log(`[Project Service] GitHub still compiling stats for ${owner}/${repo}, returning 202`);
-        return res.status(202).json({ message: 'GitHub is still compiling statistics' });
-      }
+      // Fallback Algorithm for GitHub Stats
+      if (stats.status === 202 || !stats.data || !Array.isArray(stats.data)) {
+        console.log(`[Project Service] GitHub returning 202 or invalid data for ${owner}/${repo}, triggering fallback to /commits`);
+        const { getRepoCommits } = await import('../services/github.service.js');
+        const commitData = await getRepoCommits(installationId as string, owner as string, repo as string, {}, 100, 1);
+        
+        const commitsByUsername: Record<string, number> = {};
+        commitData.commits.forEach((c: any) => {
+          const username = (c.author?.login || '').trim().toLowerCase();
+          if (username) {
+            commitsByUsername[username] = (commitsByUsername[username] || 0) + 1;
+          }
+        });
 
-      if (!stats.data || !Array.isArray(stats.data)) {
-        console.warn(`[Project Stats] No data returned from GitHub for ${owner}/${repo}`);
-        return res.json({ members: allTeamMembers.map(m => ({
-          name: m.user.fullName,
-          githubUsername: m.user.githubUsername,
-          avatar: m.user.avatar,
-          contribPercentage: 0,
-          additions: 0,
-          deletions: 0,
-          commits: 0
-        })) });
+        const totalCommits = commitData.commits.length;
+
+        const members = allTeamMembers.map((m: any) => {
+          const dbUsername = (m.user.githubUsername || "").trim().toLowerCase().replace(/^@/, '');
+          const commits = commitsByUsername[dbUsername] || 0;
+          return {
+            name: m.user.fullName,
+            githubUsername: m.user.githubUsername,
+            avatar: m.user.avatar,
+            contribPercentage: totalCommits > 0 ? Math.round((commits / totalCommits) * 100) : 0,
+            additions: 0,
+            deletions: 0,
+            commits
+          };
+        });
+
+        const result = { members };
+        teamStatsCache.set(cacheKey, result);
+        return res.json(result);
       }
 
       // Calculate total LOC (Lines of Code) for all members across the repo
@@ -152,9 +168,38 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
       teamStatsCache.set(cacheKey, result);
       res.json(result);
     } catch (err: any) {
-      if (err.message?.includes('compiling stats')) {
-        console.log(`[Project Service] GitHub still compiling stats for ${owner}/${repo}, returning 202`);
-        return res.status(202).json({ message: 'GitHub is still compiling statistics' });
+      if (err.message?.includes('compiling stats') || err.message?.includes('202')) {
+        console.log(`[Project Service] GitHub still compiling stats for ${owner}/${repo}, triggering fallback to /commits`);
+        const { getRepoCommits } = await import('../services/github.service.js');
+        const commitData = await getRepoCommits(installationId as string, owner as string, repo as string, {}, 100, 1);
+        
+        const commitsByUsername: Record<string, number> = {};
+        commitData.commits.forEach((c: any) => {
+          const username = (c.author?.login || '').trim().toLowerCase();
+          if (username) {
+            commitsByUsername[username] = (commitsByUsername[username] || 0) + 1;
+          }
+        });
+
+        const totalCommits = commitData.commits.length;
+
+        const members = allTeamMembers.map((m: any) => {
+          const dbUsername = (m.user.githubUsername || "").trim().toLowerCase().replace(/^@/, '');
+          const commits = commitsByUsername[dbUsername] || 0;
+          return {
+            name: m.user.fullName,
+            githubUsername: m.user.githubUsername,
+            avatar: m.user.avatar,
+            contribPercentage: totalCommits > 0 ? Math.round((commits / totalCommits) * 100) : 0,
+            additions: 0,
+            deletions: 0,
+            commits
+          };
+        });
+
+        const result = { members };
+        teamStatsCache.set(cacheKey, result);
+        return res.json(result);
       }
       throw err;
     }
@@ -618,12 +663,12 @@ export const getProjectWeeklyLogs = async (req: any, res: Response) => {
       );
 
       const FAILED_SUMMARY_MARKERS = ["Summary generation failed", "Failed to fetch activity from GitHub."];
-      const isTruncated = (s: string) => {
-        if (!s) return true;
+      const isTruncated = (s: string | null | undefined) => {
+        if (!s) return false;
         const trimmed = s.trim();
         return /[,]\s*$/.test(trimmed) || /\s(and|with|or|the|including)\s*$/i.test(trimmed) || !/[.!?]$/.test(trimmed);
       };
-      const isStaleLog = (l: any) => l && (FAILED_SUMMARY_MARKERS.some(m => l.summary?.includes(m)) || isTruncated(l.summary || ""));
+      const isStaleLog = (l: any) => l && (l.summary?.includes("Auto-generated fallback due to AI service unavailability") || FAILED_SUMMARY_MARKERS.some(m => l.summary?.includes(m)) || isTruncated(l.summary || ""));
       const isCurrentWeek = weekStartStr === currentWeekStartStr;
 
       if (!log || isStaleLog(log) || isCurrentWeek) {
@@ -636,17 +681,21 @@ export const getProjectWeeklyLogs = async (req: any, res: Response) => {
           const commits = commitData.commits;
 
           if (commits.length > 0) {
-            const summary = await generateWeeklySummary(commits);
             const commitsByMember: Record<string, number> = {};
             commits.forEach((c: any) => {
               const author = (c.author?.login || c.author?.name || 'Unknown').trim();
               commitsByMember[author] = (commitsByMember[author] || 0) + 1;
             });
 
+            let existingSummary = log ? log.summary : null;
+            if (existingSummary && existingSummary.includes("Auto-generated fallback due to AI service unavailability")) {
+              existingSummary = null;
+            }
+
             return await prisma.weeklyLog.upsert({
               where: { teamId_weekStart: { teamId, weekStart } },
-              update: { summary, commits: commitsByMember as any, updatedAt: new Date() },
-              create: { teamId, weekStart, summary, commits: commitsByMember as any, notes: "" }
+              update: { summary: existingSummary, commits: commitsByMember as any, updatedAt: new Date() },
+              create: { teamId, weekStart, summary: existingSummary, commits: commitsByMember as any, notes: "" }
             });
           } else if (!log) {
             return { id: `empty-${i}-${teamId}`, weekStart, summary: "No activity recorded this week.", commits: {}, notes: "" } as any;
@@ -664,6 +713,86 @@ export const getProjectWeeklyLogs = async (req: any, res: Response) => {
     res.json({ githubConnected: true, logs });
   } catch (error) {
     console.error('Get Project Weekly Logs Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+export const generateProjectWeeklySummary = async (req: any, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { weekStart } = req.body;
+    const userId = req.user.id;
+    
+    const project = await prisma.project.findUnique({
+      where: { id },
+      include: { 
+        team: { 
+          include: { 
+            lead: true,
+            weeklyLogs: true
+          } 
+        } 
+      }
+    });
+
+    if (!project) return res.status(404).json({ error: 'Project not found' });
+    
+    // Only Team Lead can generate
+    if (project.team.leadId !== userId) {
+      return res.status(403).json({ error: 'Only the Team Lead can generate the AI summary.' });
+    }
+
+    const teamId = project.team.id;
+    const repoUrl = project.githubRepo;
+    const match = repoUrl?.match(/github\.com\/([^/]+)\/([^/.]+)/);
+    const installationId = project.team.lead.githubInstallationId;
+
+    if (!installationId || !match) {
+      return res.status(400).json({ error: 'GitHub is not connected' });
+    }
+
+    const owner = match[1]!;
+    const repo = match[2]!;
+
+    const { endOfWeek } = await import('date-fns');
+    const targetWeekStart = new Date(weekStart);
+    const weekEnd = endOfWeek(targetWeekStart, { weekStartsOn: 1 });
+    const since = new Date(targetWeekStart.getTime() - (6 * 60 * 60 * 1000)).toISOString();
+    const until = weekEnd.toISOString();
+    
+    const { getRepoCommits } = await import('../services/github.service.js');
+    const commitData = await getRepoCommits(installationId, owner, repo, { since, until });
+    const commits = commitData.commits;
+
+    if (commits.length === 0) {
+      return res.status(400).json({ error: 'No commits found for this week' });
+    }
+
+    const { generateWeeklySummary } = await import('../services/ai.service.js');
+    try {
+      const summary = await generateWeeklySummary(commits);
+      
+      const commitsByMember: Record<string, number> = {};
+      commits.forEach((c: any) => {
+        const author = (c.author?.login || c.author?.name || 'Unknown').trim();
+        commitsByMember[author] = (commitsByMember[author] || 0) + 1;
+      });
+
+      const updatedLog = await prisma.weeklyLog.upsert({
+        where: { teamId_weekStart: { teamId, weekStart: targetWeekStart } },
+        update: { summary, commits: commitsByMember as any, updatedAt: new Date() },
+        create: { teamId, weekStart: targetWeekStart, summary, commits: commitsByMember as any, notes: "" }
+      });
+
+      res.json(updatedLog);
+    } catch (error: any) {
+      if (error.status === 503 || error.message?.includes('503') || error.message?.toLowerCase().includes('busy') || error.message?.toLowerCase().includes('unavailable')) {
+        return res.status(503).json({ error: "AI service is currently busy. Please try again in a few minutes." });
+      }
+      throw error;
+    }
+  } catch (error: any) {
+    console.error('Generate Weekly Summary Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
