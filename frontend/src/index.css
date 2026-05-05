@@ -212,4 +212,95 @@
     filter: invert(1) brightness(1.5);
     cursor: pointer;
   }
+
+  @keyframes gemini-gradient {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  .animate-gemini-gradient {
+    background: linear-gradient(-45deg, #4285f4, #9b72cb, #d96570, #4285f4);
+    background-size: 400% 400%;
+    animation: gemini-gradient 3s ease infinite;
+  }
+
+  @keyframes gemini-scan {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+
+  .gemini-input-scan {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      hsla(var(--primary) / 0.1) 25%,
+      hsla(var(--secondary) / 0.2) 50%,
+      hsla(var(--primary) / 0.1) 75%,
+      transparent 100%
+    );
+    background-size: 200% 100%;
+    animation: gemini-scan 2s linear infinite;
+  }
+
+  @keyframes field-sparkle {
+    0% { 
+      box-shadow: 0 0 0px hsla(var(--primary) / 0);
+      background-color: transparent;
+    }
+    30% {
+      background-color: hsla(var(--primary) / 0.1);
+    }
+    50% { 
+      box-shadow: 0 0 15px hsla(var(--primary) / 0.6), 0 0 30px hsla(var(--secondary) / 0.4);
+      background-color: hsla(var(--primary) / 0.2);
+    }
+    100% { 
+      box-shadow: 0 0 0px hsla(var(--primary) / 0);
+      background-color: transparent;
+    }
+  }
+
+  .gemini-field-glow {
+    animation: field-sparkle 1.5s ease-out forwards;
+    border-color: hsla(var(--primary) / 0.5) !important;
+  }
+
+  @keyframes text-reveal {
+    from { opacity: 0; transform: translateY(4px); filter: blur(4px); }
+    to { opacity: 1; transform: translateY(0); filter: blur(0); }
+  }
+
+  .animate-text-reveal {
+    animation: text-reveal 0.5s ease-out forwards;
+  }
+
+  .gemini-loader {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .gemini-loader::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: conic-gradient(
+      from 0deg,
+      transparent 0%,
+      hsla(var(--primary) / 0.3) 25%,
+      hsla(var(--secondary) / 0.3) 50%,
+      hsla(var(--accent) / 0.3) 75%,
+      transparent 100%
+    );
+    animation: rotate 4s linear infinite;
+    z-index: -1;
+  }
+
+  @keyframes rotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
 }

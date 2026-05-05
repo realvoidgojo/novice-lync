@@ -32,8 +32,9 @@ import {
 import { api } from "@/lib/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
-import { Sparkles } from "lucide-react";
+import { Sparkles, CheckCircle2, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useState, useEffect } from "react";
 
 const formSchema = z.object({
   name: z.string().min(2, {
@@ -73,6 +74,11 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
     },
   });
 
+  const [isValidating, setIsValidating] = useState(false);
+  const [isAnimating, setIsAnimating] = useState(false);
+  const [animatingFields, setAnimatingFields] = useState<Set<string>>(new Set());
+  const [aiValidated, setAiValidated] = useState(false);
+
   const mutation = useMutation({
     mutationFn: (values: CertificationFormValues) => 
       api.post('/dashboard/achievements/certifications', {
@@ -97,8 +103,82 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
     }
   });
 
+  const handleAIValidation = async (values: CertificationFormValues) => {
+    if (!values.verificationUrl) {
+      mutation.mutate(values);
+      return;
+    }
+
+    setIsValidating(true);
+    try {
+      const response = await api.post('/dashboard/achievements/certifications/validate', {
+        certificateUrl: values.verificationUrl,
+        claimedName: user?.fullName || "User"
+      });
+
+      const { isValid, certificateData, errorMessage } = response;
+
+      if (!isValid) {
+        toast.error(errorMessage || "AI could not validate this certificate. Please check the name or URL.");
+        setIsValidating(false);
+        return;
+      }
+
+      setIsValidating(false);
+      setIsAnimating(true);
+      setAiValidated(true);
+
+      // Animation sequence
+      const fieldsToAnimate = [
+        { key: 'name', value: certificateData.courseTitle },
+        { key: 'issuer', value: certificateData.issuingOrganization },
+        { key: 'issueDate', value: new Date(certificateData.issueDate) },
+        { key: 'credentialId', value: certificateData.credentialId },
+      ];
+
+      for (let i = 0; i < fieldsToAnimate.length; i++) {
+        const field = fieldsToAnimate[i];
+        if (field.value) {
+          setAnimatingFields(prev => new Set(prev).add(field.key));
+          
+          // Small delay for staggered effect
+          await new Promise(resolve => setTimeout(resolve, 600));
+          
+          form.setValue(field.key as any, field.value);
+          
+          // Keep the glow for a bit
+          setTimeout(() => {
+            setAnimatingFields(prev => {
+              const next = new Set(prev);
+              next.delete(field.key);
+              return next;
+            });
+          }, 1500);
+        }
+      }
+
+      // Wait for final glow to fade slightly before auto-submitting
+      await new Promise(resolve => setTimeout(resolve, 800));
+      
+      // Final submission with the updated AI data
+      const updatedValues = form.getValues();
+      mutation.mutate(updatedValues);
+      
+    } catch (error: any) {
+      console.error("AI Validation Error:", error);
+      toast.error(error.response?.data?.error || "AI validation service is currently unavailable.");
+      setIsValidating(false);
+    } finally {
+      setIsAnimating(false);
+    }
+  };
+
   const onSubmit = (values: CertificationFormValues) => {
-    mutation.mutate(values);
+    if (aiValidated) {
+      mutation.mutate(values);
+    } else {
+      handleAIValidation(values);
+    }
   };
 
   return (
@@ -117,7 +197,16 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
                   <FormItem>
                     <FormLabel>Certificate Name</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. Web Development Bootcamp" {...field} />
+                      <Input 
+                        placeholder="e.g. Web Development Bootcamp" 
+                        {...field} 
+                        disabled={mutation.isPending || isValidating || isAnimating}
+                        className={cn(
+                          "transition-all duration-300",
+                          isValidating && "gemini-input-scan border-primary/30",
+                          animatingFields.has('name') && "gemini-field-glow scale-[1.02] border-primary"
+                        )}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -131,7 +220,16 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
                   <FormItem>
                     <FormLabel>Issuing Organization</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. Udemy, Google, NPTEL" {...field} />
+                      <Input 
+                        placeholder="e.g. Udemy, Google, NPTEL" 
+                        {...field} 
+                        disabled={mutation.isPending || isValidating || isAnimating}
+                        className={cn(
+                          "transition-all duration-300",
+                          isValidating && "gemini-input-scan border-primary/30",
+                          animatingFields.has('issuer') && "gemini-field-glow scale-[1.02] border-primary"
+                        )}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -149,6 +247,12 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
                     <Input 
                       placeholder="Paste your public certificate link here" 
                       {...field} 
+                      disabled={mutation.isPending || isValidating || isAnimating}
+                      className={cn(
+                        "transition-all duration-300",
+                        isValidating && "gemini-input-scan border-primary/50 ring-2 ring-primary/20",
+                        isAnimating && "border-primary/20"
+                      )}
                     />
                   </FormControl>
                   <div className="text-[11px] text-muted-foreground mt-1">
@@ -182,9 +286,13 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
                         <FormControl>
                           <Button
                             variant={"outline"}
-                            className={`w-full justify-start text-left font-normal ${
-                              !field.value && "text-muted-foreground"
-                            }`}
+                            disabled={mutation.isPending || isValidating || isAnimating}
+                            className={cn(
+                              "w-full justify-start text-left font-normal transition-all duration-300",
+                              !field.value && "text-muted-foreground",
+                              isValidating && "gemini-input-scan border-primary/30",
+                              animatingFields.has('issueDate') && "gemini-field-glow scale-[1.02] border-primary"
+                            )}
                           >
                             <Calendar className="mr-2 h-4 w-4" />
                             {field.value ? (
@@ -216,7 +324,16 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
                   <FormItem>
                     <FormLabel>Credential ID (Optional)</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. CERT-123-456" {...field} />
+                      <Input 
+                        placeholder="e.g. CERT-123-456" 
+                        {...field} 
+                        disabled={mutation.isPending || isValidating || isAnimating}
+                        className={cn(
+                          "transition-all duration-300",
+                          isValidating && "gemini-input-scan border-primary/30",
+                          animatingFields.has('credentialId') && "gemini-field-glow scale-[1.02] border-primary"
+                        )}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -231,9 +348,13 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Domain</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} defaultValue={field.value} disabled={mutation.isPending || isValidating || isAnimating}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className={cn(
+                          "transition-all duration-300",
+                          isValidating && "gemini-input-scan border-primary/30",
+                          animatingFields.has('domain') && "gemini-field-glow scale-[1.02] border-primary"
+                        )}>
                           <SelectValue placeholder="Select domain" />
                         </SelectTrigger>
                       </FormControl>
@@ -260,15 +381,38 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
                 type="button" 
                 variant="outline" 
                 onClick={onCancel} 
-                disabled={mutation.isPending}
+                disabled={mutation.isPending || isValidating || isAnimating}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={mutation.isPending} className="min-w-[160px]">
-                {mutation.isPending ? (
+              <Button 
+                type="submit" 
+                disabled={mutation.isPending || isValidating || isAnimating} 
+                className={cn(
+                  "min-w-[180px] transition-all duration-500",
+                  isValidating && "animate-gemini-gradient border-transparent",
+                  isAnimating && "bg-primary/20 text-primary border-primary/50"
+                )}
+              >
+                {isValidating ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    AI System is reviewing...
+                    AI Analyzing...
+                  </>
+                ) : isAnimating ? (
+                  <>
+                    <Sparkles className="mr-2 h-4 w-4 animate-pulse text-yellow-400" />
+                    Applying AI Magic...
+                  </>
+                ) : mutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : aiValidated ? (
+                  <>
+                    <CheckCircle2 className="mr-2 h-4 w-4 text-green-400" />
+                    Validated & Saving
                   </>
                 ) : (
                   <>

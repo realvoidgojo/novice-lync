@@ -286,6 +286,16 @@ function buildUdemyCertificateImageUrl(url: string): string | null {
 }
 
 /**
+ * Converts Google Drive 'view' links to direct 'uc' links
+ */
+function buildGoogleDriveDirectLink(url: string): string | null {
+  const match = url.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i);
+  if (!match) return null;
+  // Using the thumbnail endpoint is often more reliable than 'uc' for direct image access
+  return `https://drive.google.com/thumbnail?id=${match[1]}&sz=w2500`;
+}
+
+/**
  * Extract og:image URL from HTML
  */
 function extractOgImageUrl(html: string): string | null {
@@ -332,15 +342,24 @@ async function fetchAsImage(url: string): Promise<string | null> {
       responseType: 'arraybuffer',
       timeout: 10000,
       headers: { 'User-Agent': 'Mozilla/5.0' },
+      maxRedirects: 5
     });
 
     const contentType = String(response.headers['content-type'] || '');
+    console.log(`[DEBUG] fetchAsImage for ${url.substring(0, 50)}... - Status: ${response.status}, Content-Type: ${contentType}`);
+
     if (contentType.startsWith('image/')) {
       return Buffer.from(response.data).toString('base64');
     }
+    
+    // If it's a PDF, we'd need to convert it, but for now we just log it
+    if (contentType.includes('pdf')) {
+      console.warn(`[DEBUG] fetchAsImage got a PDF for ${url}. Current system requires an image for Vision.`);
+    }
+
     return null;
-  } catch (err) {
-    console.warn(`[warn]: fetchAsImage failed for ${url}: ${err}`);
+  } catch (err: any) {
+    console.warn(`[warn]: fetchAsImage failed for ${url.substring(0, 50)}...: ${err.message}`);
     return null;
   }
 }
@@ -370,6 +389,31 @@ export async function validateCertificate(url: string, claimedName: string): Pro
           certificateData: visionData,
           processingTimeMs: Date.now() - startTime
         };
+      }
+    }
+
+    // ── Tier 1.1: Google Drive Direct Link ──────────────────────────────────────
+    const driveLink = buildGoogleDriveDirectLink(url);
+    if (driveLink) {
+      console.log(`[info]: Tier 1.1: Google Drive direct link fallback for ${url}`);
+      const driveImageBase64 = await fetchAsImage(driveLink);
+      if (driveImageBase64) {
+        const visionData = await extractWithVision(driveImageBase64);
+        if (visionData && visionData.recipientName) {
+          console.log(`[info]: Tier 1.1 Success: Extracted recipient from Google Drive image.`);
+          const match = await matchNamesLLM(visionData.recipientName, claimedName);
+          return {
+            requestId,
+            timestamp: new Date().toISOString(),
+            certificateUrl: url,
+            claimedName,
+            isValid: match.isMatch,
+            ownershipConfidence: match.confidence,
+            match,
+            certificateData: visionData,
+            processingTimeMs: Date.now() - startTime
+          };
+        }
       }
     }
 
@@ -503,6 +547,7 @@ export async function validateCertificate(url: string, claimedName: string): Pro
         skills: [],
         rawText: 'Validation failed'
       },
+      errorMessage: "AI system could not extract data from this link. Please ensure the link is public and points directly to a certificate image or PDF.",
       processingTimeMs: Date.now() - startTime
     };
 
