@@ -91,8 +91,12 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
     try {
       const stats = await getRepoContributorStats(installationId as string, owner as string, repo as string);
       
-      // If GitHub is still compiling (202), and we have no stale data, inform the frontend
-      if (stats.status === 202 || stats.meta?.pending) {
+      // If GitHub is still compiling (202), and we have NO data (not even reliable fallback), inform the frontend
+      const isPending = stats.status === 202 || stats.meta?.pending;
+      const isReliable = stats.meta?.reliable;
+      const hasData = stats.data && Array.isArray(stats.data) && stats.data.length > 0;
+
+      if (isPending && !isReliable && !hasData) {
         return res.status(202).json({ 
           pending: true,
           stale: stats.meta?.stale || false,

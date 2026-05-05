@@ -296,9 +296,12 @@ const ProjectDashboard = () => {
     },
     enabled: !!projectRepository && isGithubAppConnected,
     refetchInterval: (query) => {
-      const shouldPoll = query.state.data === null && !query.state.error;
-      // Continue polling until we get data or hit the fallback limit (40 attempts = ~7 mins at 10s)
-      return shouldPoll ? 10000 : false;
+      // If we have data but it's still 'pending' full LOC details, poll every 10s
+      const isPending = query.state.data?.meta?.pending;
+      const hasData = (Array.isArray(query.state.data) ? query.state.data : query.state.data?.data)?.length > 0;
+      
+      if (isPending || !hasData) return 10000;
+      return false;
     },
     retry: 3
   });
@@ -455,8 +458,9 @@ const ProjectDashboard = () => {
   const teamMembersList = project?.teamMembers || [];
 
   const codeContributionData = useMemo(() => {
-    if (githubStats && Array.isArray(githubStats)) {
-      return githubStats.map((c: any) => ({
+    const data = Array.isArray(githubStats) ? githubStats : githubStats?.data;
+    if (data && Array.isArray(data)) {
+      return data.map((c: any) => ({
         name: c.author?.login || "Unknown",
         additions: c.weeks?.reduce((acc: number, w: any) => acc + (w.a || 0), 0) || 0,
         deletions: c.weeks?.reduce((acc: number, w: any) => acc + (w.d || 0), 0) || 0,

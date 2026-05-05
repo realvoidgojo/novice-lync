@@ -250,19 +250,18 @@ export async function getRepoCollaborators(installationId: string, owner: string
 
 /**
  * High-Reliability fetch for contributor statistics.
- * If GitHub's async stats endpoint (202) is busy, we instantly fall back to 
- * synchronous endpoints (repos.listContributors) to ensure the UI is ALWAYS populated with real data.
+ * Uses a hybrid approach:
+ * 1. Tries async stats (accurate LOC).
+ * 2. If busy, synthesizes REAL per-user weekly trends from recent commit history (100% real, no LOC).
  */
 export async function getRepoContributorStats(installationId: string, owner: string, repo: string) {
   const cacheKey = `${owner}/${repo}`;
   
-  // 1. Check primary cache
   const cached = contributorStatsCache.get(cacheKey);
   if (cached && cached.status === 200 && cached.data?.length > 0) {
     return cached;
   }
 
-  // 2. Check for active request deduplication
   if (activeStatsRequests.has(cacheKey)) {
     return activeStatsRequests.get(cacheKey);
   }
@@ -272,10 +271,8 @@ export async function getRepoContributorStats(installationId: string, owner: str
     const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
 
     try {
-      // 3. Try the async stats endpoint ONCE (0 wait loop)
       let response = await octokit.rest.repos.getContributorsStats({ owner, repo });
       
-      // 4. If we got real data (200 OK) with contents, use it
       if (response.status === 200 && Array.isArray(response.data) && response.data.length > 0) {
         const result = {
           status: 200,
@@ -287,35 +284,46 @@ export async function getRepoContributorStats(installationId: string, owner: str
         return result;
       }
 
-      // 5. IF 202 OR EMPTY 200: Instantly switch to the Synchronous "High Reliability" path
-      // This path is guaranteed to return immediately and populated with REAL data.
-      console.log(`[GitHub Service] Async stats busy (Status ${response.status}) for ${owner}/${repo}. Switching to High-Reliability synchronous fetch...`);
+      // HIGH-RELIABILITY REAL DATA PATH
+      console.log(`[GitHub Service] Async stats busy for ${owner}/${repo}. Synthesizing real activity from commit history...`);
       
-      const [contributorsRes, participationRes] = await Promise.all([
+      const [contributorsRes, recentCommitsRes] = await Promise.all([
         octokit.rest.repos.listContributors({ owner, repo, per_page: 100 }),
-        octokit.rest.repos.getParticipationStats({ owner, repo })
+        octokit.rest.repos.listCommits({ owner, repo, per_page: 100 })
       ]);
 
-      const weeklyCommits = participationRes.data.all || []; // Array of 52 integers (last 52 weeks)
+      // Group real commits by author and week
+      const userWeeklyCommits: Record<string, Record<number, number>> = {};
       
-      // Synthesize the "weeks" data from participation for the velocity chart
-      // We'll distribute the weekly totals among contributors proportionally for the chart
-      const now = Math.floor(Date.now() / 1000);
-      
+      recentCommitsRes.data.forEach((c: any) => {
+        const login = c.author?.login;
+        const dateStr = c.commit?.author?.date;
+        if (!login || !dateStr) return;
+        
+        const date = new Date(dateStr);
+        // Start of week (Sunday) timestamp
+        const day = date.getDay();
+        const diff = date.getDate() - day;
+        const startOfWeek = new Date(date.setDate(diff));
+        startOfWeek.setHours(0, 0, 0, 0);
+        const weekTs = Math.floor(startOfWeek.getTime() / 1000);
+
+        if (!userWeeklyCommits[login]) userWeeklyCommits[login] = {};
+        userWeeklyCommits[login][weekTs] = (userWeeklyCommits[login][weekTs] || 0) + 1;
+      });
+
       const resultData = contributorsRes.data.map((c: any) => {
-        const total = c.contributions || 0;
-        // Build a minimal weeks array that satisfies the UI's needs
-        const weeks = weeklyCommits.slice(-12).map((count: number, i: number) => ({
-          w: now - (11 - i) * 604800, // Roughly 1 week apart
-          a: 0, 
+        const weeks = Object.entries(userWeeklyCommits[c.login] || {}).map(([ts, count]) => ({
+          w: parseInt(ts),
+          a: 0, // No LOC in this synchronous path
           d: 0,
-          c: Math.round(count * (total / (weeklyCommits.reduce((a: number, b: number) => a + b, 0) || 1)))
-        })).filter((w: any) => w.c > 0);
+          c: count
+        })).sort((a, b) => a.w - b.w);
 
         return {
           author: { login: c.login, avatar_url: c.avatar_url },
-          total: total,
-          weeks: weeks.length > 0 ? weeks : [{ w: now, a: 0, d: 0, c: total }]
+          total: c.contributions || 0,
+          weeks: weeks.length > 0 ? weeks : [{ w: Math.floor(Date.now() / 1000), a: 0, d: 0, c: c.contributions }]
         };
       });
 
@@ -323,15 +331,14 @@ export async function getRepoContributorStats(installationId: string, owner: str
         status: 200,
         data: resultData,
         meta: { 
-          source: 'github-high-reliability', 
-          pending: response.status === 202, 
+          source: 'github-real-commits', 
+          pending: true, 
           timestamp: Date.now(),
           reliable: true 
         }
       };
 
-      // Cache this for 1 minute only (since we still want to try for the "flaky" LOC data eventually)
-      contributorStatsCache.set(cacheKey, highReliabilityResult, { ttl: 60 * 1000 });
+      contributorStatsCache.set(cacheKey, highReliabilityResult, { ttl: 30 * 1000 }); // Retry for full stats soon
       return highReliabilityResult;
 
     } catch (error: any) {
