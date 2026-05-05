@@ -43,8 +43,8 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
   const { data: stats, isLoading, isError, refetch, isRefetching, status, error } = useQuery({
     queryKey: ['repoContributorStats', repoUrl, projectId],
     queryFn: async () => {
-      // If we've retried too many times, ask for a fallback from the backend
-      const fallbackParam = retryCount > 5 ? '&fallback=true' : '';
+      // If we've retried for a very long time (> 2 mins), ask for a fallback
+      const fallbackParam = retryCount > 40 ? '&fallback=true' : '';
       const response = await api.raw.get(`/github/stats?repoUrl=${repoUrl}&projectId=${projectId}${fallbackParam}`);
       
       if (response.status === 202) {
@@ -127,16 +127,16 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
             </div>
           </div>
           <h3 className="text-2xl font-bold text-foreground">
-            {retryCount > 5 ? "Generating Statistical Fallback" : "Analyzing Repository Statistics"}
+            {retryCount > 40 ? "Generating Statistical Fallback" : "Analyzing Repository Statistics"}
           </h3>
           <p className="text-muted-foreground max-w-md mx-auto mt-4 text-lg">
-            {retryCount > 5 
+            {retryCount > 40 
               ? "GitHub is taking longer than expected. We are generating a contribution summary from recent commits..."
               : "GitHub is currently compiling the statistics for this repository. This may take a few moments..."}
           </p>
           <div className="mt-8 flex items-center gap-2 text-primary font-medium">
             <RefreshCw className="h-4 w-4 animate-spin" />
-            <span>{retryCount > 5 ? "Finalizing..." : `Analyzing... (Attempt ${retryCount})`}</span>
+            <span>{retryCount > 40 ? "Finalizing..." : `Analyzing... (Attempt ${retryCount}/40)`}</span>
           </div>
         </CardContent>
       </Card>

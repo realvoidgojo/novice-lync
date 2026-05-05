@@ -281,7 +281,7 @@ const ProjectDashboard = () => {
   const { data: githubStats, error: githubStatsError } = useQuery({
     queryKey: ['repoContributorStats', projectRepository, projectId],
     queryFn: async () => {
-      const fallbackParam = githubStatsRetries >= 8 ? '&fallback=true' : '';
+      const fallbackParam = githubStatsRetries >= 40 ? '&fallback=true' : '';
       const response = await api.raw.get(`/github/stats?repoUrl=${projectRepository}&projectId=${projectId}${fallbackParam}`);
       
       if (response.status === 202) {

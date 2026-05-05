@@ -3,15 +3,21 @@ import { LRUCache } from 'lru-cache';
 
 let app: App | null = null;
 
-// Caching for contributor stats and insights to avoid hitting GitHub too hard
+// Primary cache for contributor stats (15 minutes for SUCCESSFUL 200 OK)
 const contributorStatsCache = new LRUCache<string, any>({
   max: 200,
-  ttl: 15 * 60 * 1000, // 15 minutes
+  ttl: 15 * 60 * 1000, 
+});
+
+// "Last Good" cache to implement Stale-While-Revalidate (24 hours)
+const lastGoodContributorStatsCache = new LRUCache<string, any>({
+  max: 200,
+  ttl: 24 * 60 * 60 * 1000, 
 });
 
 const insightsCache = new LRUCache<string, any>({
   max: 200,
-  ttl: 15 * 60 * 1000, // 15 minutes
+  ttl: 15 * 60 * 1000,
 });
 
 // Deduplication: track active requests so multiple calls for the same repo share one promise
@@ -243,14 +249,20 @@ export async function getRepoCollaborators(installationId: string, owner: string
 }
 
 /**
- * Optimized fetch for contributor statistics. 
- * Reduced wait time to avoid frontend timeouts, relying on frontend polling for 202 status.
+ * Robust fetch for contributor statistics. 
+ * Prevents "Cache Poisoning" by only long-caching non-empty data.
  */
-export async function getRepoContributorStats(installationId: string, owner: string, repo: string, retries = 1) {
+export async function getRepoContributorStats(installationId: string, owner: string, repo: string) {
   const cacheKey = `${owner}/${repo}`;
+  
+  // 1. Check primary cache
   const cached = contributorStatsCache.get(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    console.log(`[GitHub Service] Serving cached stats for ${owner}/${repo} (Status: ${cached.status}, Data: ${cached.data?.length || 0} entries)`);
+    return cached;
+  }
 
+  // 2. Check for active request deduplication
   if (activeStatsRequests.has(cacheKey)) {
     return activeStatsRequests.get(cacheKey);
   }
@@ -260,30 +272,58 @@ export async function getRepoContributorStats(installationId: string, owner: str
     const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
 
     try {
+      // 3. Hit GitHub with a persistent retry loop for the initial calculation
       let response = await octokit.rest.repos.getContributorsStats({ owner, repo });
       
-      let currentRetry = 0;
-      // Small wait only (2 seconds). If still 202, return 202 and let frontend poll.
-      while (response.status === 202 && currentRetry < retries) {
-        currentRetry++;
-        console.log(`[GitHub Service] 202 Accepted for ${owner}/${repo}. Waiting 2s... (${currentRetry}/${retries})`);
-        await new Promise(resolve => setTimeout(resolve, 2000));
+      let attempts = 0;
+      const maxAttempts = 3;
+      while (response.status === 202 && attempts < maxAttempts) {
+        attempts++;
+        console.log(`[GitHub Service] 202 Accepted for ${owner}/${repo}. Waiting for real data... (${attempts}/${maxAttempts})`);
+        await new Promise(resolve => setTimeout(resolve, 3000));
         response = await octokit.rest.repos.getContributorsStats({ owner, repo });
       }
       
       const result = {
         status: response.status,
-        data: Array.isArray(response.data) ? response.data : []
+        data: Array.isArray(response.data) ? response.data : [],
+        meta: {
+          source: 'github',
+          pending: response.status === 202,
+          timestamp: Date.now()
+        }
       };
 
-      if (result.status === 200) {
-        contributorStatsCache.set(cacheKey, result);
+      // 4. Stale-While-Revalidate: If 202 (or empty 200), try stale data
+      const isEmptySuccess = result.status === 200 && result.data.length === 0;
+      if (result.status === 202 || isEmptySuccess) {
+        const lastGood = lastGoodContributorStatsCache.get(cacheKey);
+        if (lastGood) {
+          console.log(`[GitHub Service] Serving stale data for ${owner}/${repo} (Current response was ${result.status} ${result.data.length === 0 ? 'Empty' : 'Pending'}).`);
+          return {
+            ...lastGood,
+            meta: { ...lastGood.meta, stale: true, pending: true, source: 'lastGood' }
+          };
+        }
+      }
+
+      // 5. Intelligent Caching: Only cache non-empty 200 responses for the full duration
+      const isFullSuccess = result.status === 200 && result.data.length > 0;
+      const ttlMs = 
+        isFullSuccess ? 15 * 60 * 1000 : 
+        (result.status === 200 || result.status === 202) ? 15 * 1000 : // Retry empty/pending data after 15s
+        30 * 1000; // Cache errors for 30s
+
+      contributorStatsCache.set(cacheKey, result, { ttl: ttlMs });
+
+      if (isFullSuccess) {
+        lastGoodContributorStatsCache.set(cacheKey, result);
       }
       
       return result;
     } catch (error: any) {
-      console.warn(`GITHUB CONTRIBUTOR STATS WARNING: ${error.message}`);
-      return { status: error.status || 500, data: [] };
+      console.warn(`[GitHub Service] Contributor stats warning for ${owner}/${repo}: ${error.message}`);
+      return { status: error.status || 500, data: [], meta: { source: 'error' } };
     } finally {
       activeStatsRequests.delete(cacheKey);
     }
