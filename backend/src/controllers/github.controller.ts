@@ -19,7 +19,7 @@ const getInstallationIdForRepo = async (user: any, repoUrl: string, projectId?: 
 
   // Phase 1: Robust Owner Search
   const repoOwner = await prisma.user.findFirst({
-    where: { 
+    where: {
       githubUsername: { equals: owner, mode: 'insensitive' },
       githubInstallationId: { not: null }
     }
@@ -32,7 +32,7 @@ const getInstallationIdForRepo = async (user: any, repoUrl: string, projectId?: 
 
   // Phase 2: Project-based Lead lookup
   const project = await prisma.project.findFirst({
-    where: { 
+    where: {
       githubRepo: {
         contains: `${owner}/${cleanRepo}`,
         mode: 'insensitive'
@@ -224,7 +224,7 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
   console.log(`[GitHub Sync] Starting sync for user ${userId}. Manual username: ${manualUsername || 'none'}`);
 
   try {
-    const user = await prisma.user.findUnique({ 
+    const user = await prisma.user.findUnique({
       where: { id: userId },
       include: {
         teams: {
@@ -264,24 +264,24 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
         const installationResponse = await app.octokit.request("GET /app/installations/{installation_id}", {
           installation_id: Number(installationId),
         });
-        
+
         const account = installationResponse.data.account as any;
         console.log(`[GitHub Sync] Success: Existing installation found for account ${account?.login}.`);
-        
+
         // Only update username if we are CERTAIN it matches the user
         if (account?.login && !user.githubUsername) {
-           const usernameTaken = await prisma.user.findUnique({ where: { githubUsername: account.login } });
-           if (!usernameTaken) {
-             await prisma.user.update({
-               where: { id: userId },
-               data: { githubUsername: account.login }
-             });
-           }
+          const usernameTaken = await prisma.user.findUnique({ where: { githubUsername: account.login } });
+          if (!usernameTaken) {
+            await prisma.user.update({
+              where: { id: userId },
+              data: { githubUsername: account.login }
+            });
+          }
         }
 
-        res.status(200).json({ 
+        res.status(200).json({
           success: true,
-          error: "GitHub App connection verified and synced successfully.", 
+          error: "GitHub App connection verified and synced successfully.",
           user: { ...user, githubInstallationId: installationId },
           installation: installationResponse.data
         });
@@ -300,7 +300,7 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
     let searchNames: string[] = [];
     if (user.githubUsername) searchNames.push(user.githubUsername.toLowerCase());
     if (manualUsername) searchNames.push((manualUsername as string).toLowerCase());
-    
+
     // Extract owners from project repositories linked to user's teams
     const projectRepoOwners = user.teams
       .flatMap(tm => tm.team.projects ? [tm.team.projects] : [])
@@ -311,7 +311,7 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
         return (match && match[1]) ? match[1].toLowerCase() : null;
       })
       .filter((owner): owner is string => !!owner);
-    
+
     searchNames = [...new Set([...searchNames, ...projectRepoOwners])];
     console.log(`[GitHub Sync] Searching for installations matching: ${searchNames.join(', ')}`);
 
@@ -319,14 +319,14 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
       const installationsResponse = await app.octokit.request("GET /app/installations", {
         per_page: 100 // Get more to be safe
       });
-      
-      const found = (installationsResponse.data as any[]).find(inst => 
+
+      const found = (installationsResponse.data as any[]).find(inst =>
         searchNames.includes(inst.account.login.toLowerCase())
       );
-      
+
       if (found) {
         console.log(`[GitHub Sync] Found matching installation! ID: ${found.id}, Account: ${found.account.login}`);
-        
+
         // Only update githubUsername if it was provided manually by the user
         const updateData: any = { githubInstallationId: found.id.toString() };
         if (manualUsername) {
@@ -347,10 +347,10 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
             data: { githubInstallationId: found.id.toString() }
           });
         }
-        
-        res.status(200).json({ 
+
+        res.status(200).json({
           success: true,
-          error: `Linked your GitHub installation (${found.account.login}) and updated your profile!`, 
+          error: `Linked your GitHub installation (${found.account.login}) and updated your profile!`,
           user: updatedUser,
           installation: found
         });
@@ -368,18 +368,18 @@ export const syncGithubInstallation = async (req: Request, res: Response): Promi
     }
 
     // Return 200 with success: false to avoid console 404 errors
-    res.status(200).json({ 
+    res.status(200).json({
       success: false,
-      error: manualUsername 
+      error: manualUsername
         ? `We still couldn't find an installation for "${manualUsername}". Please verify the username or install the app first.`
-        : "We couldn't find a GitHub installation for your account automatically. Please enter your GitHub username manually or click 'Connect GitHub'." 
+        : "We couldn't find a GitHub installation for your account automatically. Please enter your GitHub username manually or click 'Connect GitHub'."
     });
 
   } catch (error: any) {
     console.error(`[GitHub Sync] FATAL ERROR:`, error);
-    res.status(500).json({ 
+    res.status(500).json({
       success: false,
-      error: "An internal error occurred during sync: " + error.message 
+      error: "An internal error occurred during sync: " + error.message
     });
   }
 };

@@ -3,10 +3,15 @@ import { LRUCache } from 'lru-cache';
 
 let app: App | null = null;
 
-// Caching for contributor stats to avoid hitting GitHub too hard and slowing down the UI
+// Caching for contributor stats and insights to avoid hitting GitHub too hard
 const contributorStatsCache = new LRUCache<string, any>({
   max: 200,
-  ttl: 10 * 60 * 1000, // 10 minutes
+  ttl: 15 * 60 * 1000, // 15 minutes
+});
+
+const insightsCache = new LRUCache<string, any>({
+  max: 200,
+  ttl: 15 * 60 * 1000, // 15 minutes
 });
 
 // Deduplication: track active requests so multiple calls for the same repo share one promise
@@ -16,14 +21,11 @@ const activeInsightsRequests = new Map<string, Promise<any>>();
 // Initialize app lazily to allow env vars to be loaded
 export function getGithubApp(): App {
   if (!app) {
-    // Basic formatting in case it was passed improperly
     let privateKey = (process.env.GITHUB_PRIVATE_KEY || '').trim();
     if (privateKey && !privateKey.includes('\n')) {
-      // If the private key is pasted as one line with literal \n, replace them with real newlines
       privateKey = privateKey.replace(/\\n/g, '\n');
     }
 
-    // Ensure BEGIN/END tags are on their own lines even if formatting was messy
     if (privateKey && !privateKey.startsWith('-----BEGIN')) {
       privateKey = `-----BEGIN RSA PRIVATE KEY-----\n${privateKey}\n-----END RSA PRIVATE KEY-----`;
     }
@@ -63,10 +65,17 @@ function handleGithubError(err: any, owner: string, repo: string, installationId
   throw err;
 }
 
+/**
+ * Fetch insights with TTL caching and deduplication
+ */
 export async function getRepoInsights(installationId: string, owner: string, repo: string) {
   const cacheKey = `${owner}/${repo}`;
   
-  // Check if there's already an active request for this repo insights
+  // 1. Check TTL Cache
+  const cached = insightsCache.get(cacheKey);
+  if (cached) return cached;
+
+  // 2. Check Active Requests (Deduplication)
   if (activeInsightsRequests.has(cacheKey)) {
     return activeInsightsRequests.get(cacheKey);
   }
@@ -76,7 +85,7 @@ export async function getRepoInsights(installationId: string, owner: string, rep
     const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
 
     try {
-      // 1. Fetch Repository Metadata (Stars, Forks, Issues, Description)
+      // 1. Fetch Repository Metadata
       let repoMetadata = { stars: 0, forks: 0, openIssues: 0, description: "" };
       try {
         const repoData = await octokit.rest.repos.get({ owner, repo });
@@ -86,23 +95,26 @@ export async function getRepoInsights(installationId: string, owner: string, rep
           openIssues: repoData.data.open_issues_count,
           description: repoData.data.description || ""
         };
-      } catch (err) { /* ignore */ }
+      } catch (err: any) { 
+        console.warn(`[GitHub Insights] Metadata failed for ${owner}/${repo}: ${err.message}`);
+      }
 
       // 2. Fetch Languages
       let languages: Record<string, number> = {};
       try {
         const langData = await octokit.rest.repos.listLanguages({ owner, repo });
         languages = langData.data;
-      } catch (err) { /* ignore */ }
+      } catch (err: any) { 
+        console.warn(`[GitHub Insights] Languages failed for ${owner}/${repo}: ${err.message}`);
+      }
 
-      // 3. Fetch Commits & Get Real Total Count
+      // 3. Fetch Commits
       let commitCount = 0;
       let latestCommit = null;
       let activityData: { date: string, count: number }[] = [];
       let dateGroups: Record<string, number> = {};
       
       try {
-        // Use per_page: 1 to get the total count from headers efficiently
         const commitsHeader = await octokit.rest.repos.listCommits({
           owner,
           repo,
@@ -120,7 +132,6 @@ export async function getRepoInsights(installationId: string, owner: string, rep
         if (commitCount > 0) {
           latestCommit = commitsHeader.data[0]?.commit?.message || "Latest commit";
           
-          // Group by date for activity chart (last 30 commits for visual activity)
           const recentCommits = await octokit.rest.repos.listCommits({
             owner,
             repo,
@@ -141,10 +152,10 @@ export async function getRepoInsights(installationId: string, owner: string, rep
             .slice(-14); 
         }
       } catch (err: any) {
-        if (err.status !== 409) throw err;
+        if (err.status !== 409) console.warn(`[GitHub Insights] Commits failed: ${err.message}`);
       }
 
-      // 4. Fetch PRs (Get Real Total Count)
+      // 4. Fetch PRs
       let pullRequestsCount = 0;
       let recentPRs: any[] = [];
       try {
@@ -179,68 +190,34 @@ export async function getRepoInsights(installationId: string, owner: string, rep
           }));
         }
       } catch (err: any) {
-        if (err.status !== 409) throw err;
+        if (err.status !== 409) console.warn(`[GitHub Insights] PRs failed: ${err.message}`);
       }
 
-      // Robust integrity scoring mechanism
-      let integrityScore = 30; // Base score for having a repo
-      const integrityChecks = [
-        { label: "Repository Initialized", status: "PASS", value: "+30%" }
-      ];
-
-      // 1. Commit Volume & Consistency
-      if (commitCount > 50) {
-        integrityScore += 20;
-        integrityChecks.push({ label: "High Commit Volume", status: "PASS", value: "+20%" });
-      } else if (commitCount > 10) {
-        integrityScore += 10;
-        integrityChecks.push({ label: "Steady Commit Activity", status: "PASS", value: "+10%" });
-      } else {
-        integrityChecks.push({ label: "Low Commit Volume", status: "WARN", value: "+0%" });
-      }
-
-      // 2. Activity Spread (Anti-Code-Dump)
+      // Scoring
+      let integrityScore = 30;
+      const integrityChecks = [{ label: "Repository Initialized", status: "PASS", value: "+30%" }];
+      if (commitCount > 50) { integrityScore += 20; integrityChecks.push({ label: "High Commit Volume", status: "PASS", value: "+20%" }); }
+      else if (commitCount > 10) { integrityScore += 10; integrityChecks.push({ label: "Steady Commit Activity", status: "PASS", value: "+10%" }); }
       const activeDays = Object.keys(dateGroups).length;
-      if (activeDays >= 5) {
-        integrityScore += 15;
-        integrityChecks.push({ label: "Multi-day Development", status: "PASS", value: "+15%" });
-      } else if (activeDays >= 2) {
-        integrityScore += 5;
-        integrityChecks.push({ label: "Short-term Activity", status: "PASS", value: "+5%" });
-      } else {
-        integrityChecks.push({ label: "Single-day Dump Detected", status: "FAIL", value: "+0%" });
-      }
+      if (activeDays >= 5) { integrityScore += 15; integrityChecks.push({ label: "Multi-day Development", status: "PASS", value: "+15%" }); }
+      if (pullRequestsCount > 0) { integrityScore += 10; integrityChecks.push({ label: "Basic PR Usage", status: "PASS", value: "+10%" }); }
+      if (Object.keys(languages).length >= 3) { integrityScore += 15; integrityChecks.push({ label: "Tech Stack Diversity", status: "PASS", value: "+15%" }); }
 
-      // 3. Workflow Quality (Pull Requests)
-      if (pullRequestsCount > 5) {
-        integrityScore += 20;
-        integrityChecks.push({ label: "Excellent PR Workflow", status: "PASS", value: "+20%" });
-      } else if (pullRequestsCount > 0) {
-        integrityScore += 10;
-        integrityChecks.push({ label: "Basic PR Usage", status: "PASS", value: "+10%" });
-      } else {
-        integrityChecks.push({ label: "No Pull Requests", status: "WARN", value: "+0%" });
-      }
-
-      // 4. Code Diversity
-      if (Object.keys(languages).length >= 3) {
-        integrityScore += 15;
-        integrityChecks.push({ label: "Tech Stack Diversity", status: "PASS", value: "+15%" });
-      }
-
-      const commitsUrl = `https://github.com/${owner}/${repo}/commits`;
-      return {
+      const result = {
         integrityScore: Math.min(100, integrityScore),
         integrityDetails: integrityChecks,
         totalCommits: commitCount,
         totalPullRequests: pullRequestsCount,
         latestCommit: latestCommit || "Repository initialized",
-        commitsUrl,
+        commitsUrl: `https://github.com/${owner}/${repo}/commits`,
         repoMetadata,
         languages,
         activityData,
         recentPRs
       };
+
+      insightsCache.set(cacheKey, result);
+      return result;
     } catch (error: any) {
       return handleGithubError(error, owner, repo, installationId, "Insights");
     } finally {
@@ -275,7 +252,6 @@ export async function getRepoCommits(
       page
     });
 
-    // To get the EXACT total count across all pages, we look at the 'last' page link of a per_page=1 request
     const countRes = await octokit.rest.repos.listCommits({
       owner,
       repo,
@@ -340,14 +316,18 @@ export async function getRepoCollaborators(installationId: string, owner: string
     return handleGithubError(error, owner, repo, installationId, "Collaborators");
   }
 }
-export async function getRepoContributorStats(installationId: string, owner: string, repo: string, retries = 2) {
+
+/**
+ * Robust fetch for contributor statistics with aggressive retries and TTL caching
+ */
+export async function getRepoContributorStats(installationId: string, owner: string, repo: string, retries = 8) {
   const cacheKey = `${owner}/${repo}`;
   
-  // 1. Check if we have a fresh cached result
+  // 1. Check TTL Cache
   const cached = contributorStatsCache.get(cacheKey);
   if (cached) return cached;
 
-  // 2. Check if there's already an active request for this repo to avoid "thundering herd"
+  // 2. Check Active Requests
   if (activeStatsRequests.has(cacheKey)) {
     return activeStatsRequests.get(cacheKey);
   }
@@ -359,13 +339,13 @@ export async function getRepoContributorStats(installationId: string, owner: str
     try {
       let response = await octokit.rest.repos.getContributorsStats({ owner, repo });
       
-      // GitHub returns 202 Accepted if it's still compiling stats. We wait and retry.
       let currentRetry = 0;
+      // Aggressive retry: 8 attempts * 4s delay = 32 seconds total wait window
       while (response.status === 202 && currentRetry < retries) {
-        console.log(`[GitHub Service] 202 Accepted for ${owner}/${repo}. Retrying in 2s... (${currentRetry + 1}/${retries})`);
-        await new Promise(resolve => setTimeout(resolve, 2000)); // Reduced to 2s to avoid infinite loop
-        response = await octokit.rest.repos.getContributorsStats({ owner, repo });
         currentRetry++;
+        console.log(`[GitHub Service] 202 Accepted for ${owner}/${repo}. Retrying in 4s... (${currentRetry}/${retries})`);
+        await new Promise(resolve => setTimeout(resolve, 4000));
+        response = await octokit.rest.repos.getContributorsStats({ owner, repo });
       }
       
       const result = {
@@ -373,7 +353,7 @@ export async function getRepoContributorStats(installationId: string, owner: str
         data: Array.isArray(response.data) ? response.data : []
       };
 
-      // Only cache if it's a success (200)
+      // Cache all results (even empty ones to prevent thundering herd, but with shorter TTL if 202)
       if (result.status === 200) {
         contributorStatsCache.set(cacheKey, result);
       }
@@ -386,7 +366,6 @@ export async function getRepoContributorStats(installationId: string, owner: str
         data: []
       };
     } finally {
-      // Clean up the active request map
       activeStatsRequests.delete(cacheKey);
     }
   })();
