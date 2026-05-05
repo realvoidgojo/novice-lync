@@ -65,6 +65,30 @@ export async function generateWeeklySummary(commits: any[]): Promise<string> {
 }
 
 /**
+ * Service to generate a mentor-style evaluative review from commit messages
+ */
+export async function generateMentorReview(commits: any[]): Promise<string> {
+  try {
+    const commitMessages = commits.map(c => `- ${c.message}`).join('\n');
+
+    console.log(`[AI] Generating mentor review for ${commits.length} commits via Gemini...`);
+
+    const review = await callGemini(
+      `Here are the Git commit messages from a team this week:\n\n${commitMessages}`,
+      `You are a senior technical mentor. Provide a professional, encouraging, yet critical evaluation of the team's progress based on these commits. 
+      Address the team directly. Highlight what they did well, point out potential areas for technical improvement or roadmap adjustments, and give 1-2 pieces of actionable advice for next week. 
+      Keep the tone professional, mentorship-focused, and concise (max 150 words). Do not use filler introductory phrases.`
+    );
+
+    console.log('[AI] Mentor review generated successfully.');
+    return review;
+  } catch (error: any) {
+    console.error('[AI] Error generating mentor review:', error.message);
+    throw error;
+  }
+}
+
+/**
  * Service to analyze a project description
  */
 export async function analyzeProjectIdea(description: string): Promise<any> {

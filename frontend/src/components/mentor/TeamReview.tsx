@@ -116,6 +116,23 @@ const TeamReview = () => {
     }
   };
 
+  const generateReviewMutation = useMutation({
+    mutationFn: async (weekStart: string) => {
+      return await api.post(`/mentor/team/${teamId}/weekly-logs/generate-review`, { weekStart });
+    },
+    onSuccess: (data, variables) => {
+      toast({ title: "AI Review drafted!" });
+      // The NoteInput will handle updating its own state via this mutation
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Generation Failed",
+        description: error.response?.data?.error || "Failed to generate AI review.",
+        variant: "destructive"
+      });
+    }
+  });
+
   const handleClearNote = async (logId: string) => {
     try {
       await api.patch(`/mentor/weekly-logs/${logId}/notes`, { notes: "" });
@@ -414,7 +431,7 @@ const TeamReview = () => {
           </div>
 
           <div className="grid gap-12">
-            {weeklyLogs.filter((log: any) => (Object.values(log.commits || {}).reduce((a: any, b: any) => a + b, 0) as number) > 0).map((log, index) => {
+            {weeklyLogs.filter(log => Object.keys(log.commits || {}).length > 0 || (log.notes && log.notes.trim() !== "")).map((log, index) => {
               const totalCommits = Object.values(log.commits || {}).reduce((a: any, b: any) => a + b, 0) as number;
               const isReviewed = log.notes && log.notes.trim() !== "";
               const isLowActivity = totalCommits < 2 && index < 2;
@@ -550,6 +567,7 @@ const TeamReview = () => {
                                   log={log} 
                                   onSave={handleSaveNote} 
                                   onClear={handleClearNote}
+                                  generateReviewMutation={generateReviewMutation}
                                 />
                               </div>
                               
@@ -627,7 +645,17 @@ const TeamReview = () => {
 };
 
 // Sub-component to manage note state
-const NoteInput = ({ log, onSave, onClear }: { log: any, onSave: (id: string, note: string) => Promise<void>, onClear: (id: string) => Promise<void> }) => {
+const NoteInput = ({ 
+  log, 
+  onSave, 
+  onClear,
+  generateReviewMutation
+}: { 
+  log: any, 
+  onSave: (id: string, note: string) => Promise<void>, 
+  onClear: (id: string) => Promise<void>,
+  generateReviewMutation: any
+}) => {
   const [value, setValue] = useState(log.notes || "");
   const [isSaved, setIsSaved] = useState(!!(log.notes && log.notes.trim() !== ""));
   const [isSaving, setIsSaving] = useState(false);
@@ -666,8 +694,36 @@ const NoteInput = ({ log, onSave, onClear }: { log: any, onSave: (id: string, no
     }
   };
 
+  const handleGenerateAIReview = async () => {
+    try {
+      const result = await generateReviewMutation.mutateAsync(log.weekStart);
+      if (result.review) {
+        setValue(result.review);
+        setIsSaved(false);
+      }
+    } catch (err) {
+      // Error handled by mutation
+    }
+  };
+
   return (
     <div className="flex flex-col space-y-6">
+      <div className="flex items-center justify-between">
+         <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Critique & Guidance</h4>
+         <Button 
+            variant="ghost" 
+            size="sm" 
+            onClick={handleGenerateAIReview}
+            disabled={generateReviewMutation.isPending || isSaving}
+            className="h-8 text-[10px] font-black uppercase tracking-widest text-primary hover:text-primary hover:bg-primary/10 gap-2 border border-primary/20 rounded-xl"
+         >
+           {generateReviewMutation.isPending ? (
+             <><Activity className="h-3 w-3 animate-spin" /> Analyzing...</>
+           ) : (
+             <><Activity className="h-3 w-3" /> Use AI to draft review</>
+           )}
+         </Button>
+      </div>
       <Textarea 
         autoResize
         placeholder="Input guidance, roadmap adjustments, or technical critiques..."

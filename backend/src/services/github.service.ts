@@ -71,6 +71,13 @@ function handleGithubError(err: any, owner: string, repo: string, installationId
   throw err;
 }
 
+export async function getRepoInfo(installationId: string, owner: string, repo: string) {
+  const githubApp = getGithubApp();
+  const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
+  const repoData = await octokit.rest.repos.get({ owner, repo });
+  return repoData.data;
+}
+
 export async function getRepoInsights(installationId: string, owner: string, repo: string) {
   const cacheKey = `${owner}/${repo}`;
   
