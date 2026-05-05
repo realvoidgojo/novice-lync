@@ -62,18 +62,26 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
     },
     enabled: !!repoUrl,
     refetchInterval: (query) => {
-      return (query.state.data === null && !query.state.error) ? 10000 : false;
+      // If we have high-reliability data but it's still 'pending' full LOC details, poll every 5s
+      const isPending = query.state.data?.meta?.pending;
+      const hasData = query.state.data?.data?.length > 0;
+      
+      if (isPending && hasData) return 5000;
+      if (!hasData && !query.state.error) return 3000;
+      return false;
     },
     retry: 3
   });
 
   // Calculate aggregated weekly data
   const aggregatedWeeklyData = useMemo(() => {
-    if (!stats || !Array.isArray(stats)) return [];
+    // Check both stats (old shape) and stats.data (new robust shape)
+    const data = Array.isArray(stats) ? stats : stats?.data;
+    if (!data || !Array.isArray(data)) return [];
 
     const weeklyMap: Record<number, { date: string, additions: number, deletions: number, commits: number }> = {};
 
-    stats.forEach((contributor: any) => {
+    data.forEach((contributor: any) => {
       contributor.weeks.forEach((week: any) => {
         if (!weeklyMap[week.w]) {
           weeklyMap[week.w] = { 
@@ -83,9 +91,9 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
             commits: 0 
           };
         }
-        weeklyMap[week.w].additions += week.a;
-        weeklyMap[week.w].deletions += week.d;
-        weeklyMap[week.w].commits += week.c;
+        weeklyMap[week.w].additions += (week.a || 0);
+        weeklyMap[week.w].deletions += (week.d || 0);
+        weeklyMap[week.w].commits += (week.c || 0);
       });
     });
 
@@ -97,9 +105,10 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
 
   // Top contributors data
   const topContributors = useMemo(() => {
-    if (!stats || !Array.isArray(stats)) return [];
+    const data = Array.isArray(stats) ? stats : stats?.data;
+    if (!data || !Array.isArray(data)) return [];
     
-    return stats
+    return data
       .map((c: any) => ({
         name: c.author.login,
         commits: c.total,
@@ -112,11 +121,15 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
   }, [stats]);
 
   const totalCommits = useMemo(() => {
-    if (!stats || !Array.isArray(stats)) return 0;
-    return stats.reduce((acc, c: any) => acc + c.total, 0);
+    const data = Array.isArray(stats) ? stats : stats?.data;
+    if (!data || !Array.isArray(data)) return 0;
+    return data.reduce((acc, c: any) => acc + c.total, 0);
   }, [stats]);
 
-  if (isLoading || (isCompiling && stats === null)) {
+  const isActuallyLoading = isLoading || (stats === null && !isError);
+  const isHighReliabilityData = stats && !Array.isArray(stats) && stats.meta?.reliable;
+
+  if (isActuallyLoading) {
     return (
       <Card className="border-none shadow-none bg-transparent">
         <CardContent className="flex flex-col items-center justify-center p-20 text-center">
