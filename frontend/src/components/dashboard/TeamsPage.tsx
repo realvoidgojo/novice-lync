@@ -26,48 +26,55 @@ const teamSchema = z.object({
 });
 
 const MemberItem = memo(({ connection, isSelected, toggle }: any) => {
+  const id = `member-${connection.id}`;
   return (
-    <div 
-      className={`flex items-center space-x-3 p-2 rounded-md transition-all cursor-pointer border ${
-        isSelected ? 'bg-primary/5 border-primary/20 shadow-sm' : 'hover:bg-muted/50 border-transparent'
-      }`}
-      onClick={() => toggle(connection.id)}
-    >
-      <Checkbox
-        checked={isSelected}
-        onCheckedChange={() => toggle(connection.id)}
-        onClick={(e) => e.stopPropagation()}
-        className="data-[state=checked]:bg-primary data-[state=checked]:border-primary shrink-0"
-      />
-      
-      <Avatar className="h-8 w-8 border border-primary/10 shrink-0">
-        <AvatarImage src={connection.avatar} />
-        <AvatarFallback className="text-[10px] bg-primary/5 text-primary font-bold">
-          {(connection.name || "UN").substring(0, 2).toUpperCase()}
-        </AvatarFallback>
-      </Avatar>
+    <div className="group relative">
+      <Label 
+        htmlFor={id}
+        className={`flex items-center space-x-3 p-2 rounded-md transition-all cursor-pointer border ${
+          isSelected ? 'bg-primary/5 border-primary/20 shadow-sm' : 'hover:bg-muted/50 border-transparent'
+        }`}
+      >
+        <Checkbox
+          id={id}
+          checked={isSelected}
+          onCheckedChange={() => toggle(connection.id)}
+          className="data-[state=checked]:bg-primary data-[state=checked]:border-primary shrink-0"
+        />
+        
+        <Avatar className="h-8 w-8 border border-primary/10 shrink-0 pointer-events-none">
+          <AvatarImage src={connection.avatar} />
+          <AvatarFallback className="text-[10px] bg-primary/5 text-primary font-bold">
+            {(connection.name || "UN").substring(0, 2).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
 
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium leading-none truncate">{connection.name || "Unknown User"}</p>
-          {connection.githubUsername && (
-            <a 
-              href={`https://github.com/${connection.githubUsername}`} 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="flex items-center gap-1 text-[10px] text-primary/70 bg-primary/5 px-1.5 py-0.5 rounded-full border border-primary/10 hover:bg-primary/10 transition-colors z-10"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <Github className="h-2.5 w-2.5" />
-              <span className="truncate">@{connection.githubUsername}</span>
-            </a>
-          )}
+        <div className="flex-1 min-w-0 pointer-events-none">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium leading-none truncate group-hover:text-primary transition-colors">
+              {connection.name || "Unknown User"}
+            </p>
+          </div>
+          <div className="flex flex-col gap-0.5 mt-1">
+            <p className="text-[10px] text-muted-foreground truncate font-medium">{connection.primarySkill || "Student"}</p>
+            {connection.email && <p className="text-[9px] text-muted-foreground/60 truncate">{connection.email}</p>}
+          </div>
         </div>
-        <div className="flex flex-col gap-0.5 mt-1">
-          <p className="text-[10px] text-muted-foreground truncate font-medium">{connection.primarySkill || "Student"}</p>
-          {connection.email && <p className="text-[9px] text-muted-foreground/60 truncate">{connection.email}</p>}
-        </div>
-      </div>
+      </Label>
+      
+      {/* GitHub link is positioned absolutely to prevent it from triggering the label click */}
+      {connection.githubUsername && (
+        <a 
+          href={`https://github.com/${connection.githubUsername}`} 
+          target="_blank" 
+          rel="noopener noreferrer"
+          className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1 text-[10px] text-primary/70 bg-primary/5 px-1.5 py-0.5 rounded-full border border-primary/10 hover:bg-primary/20 hover:text-primary transition-all z-20"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Github className="h-2.5 w-2.5" />
+          <span className="hidden sm:inline truncate">@{connection.githubUsername}</span>
+        </a>
+      )}
     </div>
   );
 });
