@@ -62,7 +62,7 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
     },
     enabled: !!repoUrl,
     refetchInterval: (query) => {
-      return (query.state.data === null && !query.state.error) ? 3000 : false;
+      return (query.state.data === null && !query.state.error) ? 10000 : false;
     },
     retry: 3
   });

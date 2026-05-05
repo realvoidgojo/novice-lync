@@ -311,8 +311,8 @@ export async function getRepoContributorStats(installationId: string, owner: str
       const isFullSuccess = result.status === 200 && result.data.length > 0;
       const ttlMs = 
         isFullSuccess ? 15 * 60 * 1000 : 
-        (result.status === 200 || result.status === 202) ? 15 * 1000 : // Retry empty/pending data after 15s
-        30 * 1000; // Cache errors for 30s
+        (result.status === 200 || result.status === 202) ? 30 * 1000 : // Wait 30s for empty/pending data
+        30 * 1000; 
 
       contributorStatsCache.set(cacheKey, result, { ttl: ttlMs });
 

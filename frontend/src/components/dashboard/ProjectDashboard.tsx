@@ -297,8 +297,8 @@ const ProjectDashboard = () => {
     enabled: !!projectRepository && isGithubAppConnected,
     refetchInterval: (query) => {
       const shouldPoll = query.state.data === null && !query.state.error;
-      // Continue polling until we get data or hit the fallback limit (8 attempts = 24s)
-      return shouldPoll ? 3000 : false;
+      // Continue polling until we get data or hit the fallback limit (40 attempts = ~7 mins at 10s)
+      return shouldPoll ? 10000 : false;
     },
     retry: 3
   });
