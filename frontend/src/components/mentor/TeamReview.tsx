@@ -48,7 +48,7 @@ import {
   CartesianGrid
 } from "recharts";
 import { format } from "date-fns";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { useTeamOverview, useWeeklyLogs } from "@/hooks/useMentorData";
 import { cn } from "@/lib/utils";
 
@@ -67,8 +67,38 @@ const TeamReview = () => {
   const githubConnected = overview?.githubConnected && logsData?.githubConnected;
 
   const [activeTab, setActiveTab] = useState("overview");
+  const [generatingWeek, setGeneratingWeek] = useState<string | null>(null);
 
   const isLoading = isOverviewLoading || isLogsLoading;
+
+  const generateSummaryMutation = useMutation({
+    mutationFn: async (weekStart: string) => {
+      setGeneratingWeek(weekStart);
+      return await api.post(`/mentor/team/${teamId}/weekly-logs/generate`, { weekStart });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['mentor', 'team', teamId, 'weekly-logs'] });
+      toast({ title: "Summary generated successfully" });
+    },
+    onError: (error: any) => {
+      if (error.response?.status === 503) {
+        toast({
+          title: "Service Busy",
+          description: "The AI service is currently experiencing high demand. Please try again later.",
+          variant: "destructive"
+        });
+      } else {
+        toast({
+          title: "Generation Failed",
+          description: error.response?.data?.error || "Failed to generate AI summary.",
+          variant: "destructive"
+        });
+      }
+    },
+    onSettled: () => {
+      setGeneratingWeek(null);
+    }
+  });
 
   const handleSaveNote = async (logId: string, notes: string) => {
     try {
@@ -170,7 +200,7 @@ const TeamReview = () => {
             {[
               { label: "Activity", val: overview.insights?.latestCommit || "No commits", sub: `${overview.insights?.totalCommits || 0} total commits`, icon: GitCommit },
               { label: "Tech Stack", val: Object.keys(overview.insights?.languages || {}).slice(0, 3).join(", ") || "No detection", sub: "Auto-detected primary", icon: Code2 },
-              { label: "Team Members", val: overview.members?.map((m: any) => m.name.split(' ')[0]).join(", ") || "None", sub: `${overview.members?.length || 0} contributors`, icon: Users },
+              { label: "Team Members", val: overview.members?.map((m: any) => (m.name || m.username || 'User').split(' ')[0]).join(", ") || "None", sub: `${overview.members?.length || 0} contributors`, icon: Users },
             ].map((stat, i) => (
               <Card key={i} className="bg-[#0a0a0b]/60 backdrop-blur-xl border-white/5 overflow-hidden relative group hover:border-primary/20 transition-colors">
                 <CardHeader className="p-6 pb-2">
@@ -384,7 +414,7 @@ const TeamReview = () => {
           </div>
 
           <div className="grid gap-12">
-            {weeklyLogs.map((log, index) => {
+            {weeklyLogs.filter((log: any) => (Object.values(log.commits || {}).reduce((a: any, b: any) => a + b, 0) as number) > 0).map((log, index) => {
               const totalCommits = Object.values(log.commits || {}).reduce((a: any, b: any) => a + b, 0) as number;
               const isReviewed = log.notes && log.notes.trim() !== "";
               const isLowActivity = totalCommits < 2 && index < 2;
@@ -447,7 +477,7 @@ const TeamReview = () => {
                             </h4>
                             <div className="bg-white/[0.03] rounded-[2rem] p-8 border border-white/5 ring-1 ring-white/[0.02] shadow-inner max-h-[400px] overflow-y-auto custom-scrollbar">
                               <div className="text-[15px] text-white/70 leading-[1.8] space-y-4 font-medium">
-                                {log.summary.split('\n').map((line: string, i: number) => {
+                                {log.summary ? String(log.summary).split('\n').map((line: string, i: number) => {
                                   const isBullet = line.trim().startsWith('*') || line.trim().startsWith('-');
                                   return (
                                     <p key={i} className={cn("relative transition-all duration-300", isBullet ? "pl-7" : "")}>
@@ -457,7 +487,23 @@ const TeamReview = () => {
                                       {line.trim().replace(/^[* -]\s*/, '')}
                                     </p>
                                   );
-                                })}
+                                }) : (
+                                  <div className="flex flex-col items-center justify-center py-6 text-center space-y-4">
+                                    <AlertCircle size={32} className="text-muted-foreground opacity-50 mb-2" />
+                                    <p className="text-white/60 text-sm font-medium">AI Summary pending generation.</p>
+                                    <Button 
+                                      onClick={() => generateSummaryMutation.mutate(log.weekStart)}
+                                      disabled={generatingWeek === log.weekStart}
+                                      className="bg-primary hover:bg-primary/90 text-white shadow-xl shadow-primary/20 transition-all font-bold tracking-tight px-6"
+                                    >
+                                      {generatingWeek === log.weekStart ? (
+                                        <><Activity className="mr-2 h-4 w-4 animate-spin" /> Generating AI Summary...</>
+                                      ) : (
+                                        <><Activity className="mr-2 h-4 w-4" /> Generate AI Summary</>
+                                      )}
+                                    </Button>
+                                  </div>
+                                )}
                               </div>
                             </div>
                          </div>

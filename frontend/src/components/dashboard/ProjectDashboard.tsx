@@ -1103,7 +1103,7 @@ const ProjectDashboard = () => {
         </TabsContent>
         {project.type === 'ACADEMIC' && (
           <TabsContent value="reviews" className="space-y-6">
-            <ProjectWeeklyLogs projectId={project.id} isLead={isLead} />
+            <ProjectWeeklyLogs projectId={project.id as string} />
           </TabsContent>
         )}
       </Tabs>

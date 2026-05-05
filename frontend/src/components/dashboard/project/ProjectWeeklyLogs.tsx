@@ -10,10 +10,9 @@ import { cn } from "@/lib/utils";
 
 interface ProjectWeeklyLogsProps {
   projectId: string;
-  isLead?: boolean;
 }
 
-const ProjectWeeklyLogs = ({ projectId, isLead }: ProjectWeeklyLogsProps) => {
+const ProjectWeeklyLogs = ({ projectId }: ProjectWeeklyLogsProps) => {
   const queryClient = useQueryClient();
   const [generatingWeek, setGeneratingWeek] = useState<string | null>(null);
 
@@ -25,22 +24,8 @@ const ProjectWeeklyLogs = ({ projectId, isLead }: ProjectWeeklyLogsProps) => {
 
   const logs = logsData?.logs || [];
   
-  // Show all logs for Team Leads, filter only reviewed logs for regular members
-  const displayLogs = isLead ? logs : logs.filter((log: any) => log.notes && log.notes.trim() !== "");
-
-  const generateSummaryMutation = useMutation({
-    mutationFn: async (weekStart: string) => {
-      setGeneratingWeek(weekStart);
-      return await api.post(`/dashboard/projects/${projectId}/weekly-logs/generate`, { weekStart });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['project', projectId, 'weekly-logs'] });
-    },
-    onSettled: () => {
-      setGeneratingWeek(null);
-    }
-  });
-
+  // Only show reviewed logs (those with mentor notes) for students
+  const displayLogs = logs.filter((log: any) => log.notes && log.notes.trim() !== "");
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -122,42 +107,22 @@ const ProjectWeeklyLogs = ({ projectId, isLead }: ProjectWeeklyLogsProps) => {
                         Technical Velocity
                       </h4>
                       <div className="bg-white/[0.03] rounded-[2rem] p-8 border border-white/5 ring-1 ring-white/[0.02] shadow-inner max-h-[400px] overflow-y-auto custom-scrollbar">
-                        {log.summary ? (
-                          <div className="text-[15px] text-white/80 leading-[1.8] space-y-4 font-medium">
-                            {log.summary.split('\n').map((line: string, i: number) => {
-                              const isBullet = line.trim().startsWith('*') || line.trim().startsWith('-');
-                              return (
-                                <p key={i} className={cn(
-                                  "relative transition-all duration-300",
-                                  isBullet ? "pl-7" : ""
-                                )}>
-                                  {isBullet && (
-                                    <span className="absolute left-0 top-[0.6em] h-2 w-2 rounded-full bg-gradient-to-br from-primary to-cyan-500 shadow-[0_0_10px_rgba(139,92,246,0.5)]" />
-                                  )}
-                                  {line.trim().replace(/^[* -]\s*/, '')}
-                                </p>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <div className="flex flex-col items-center justify-center py-6 text-center space-y-4">
-                            <FileText size={32} className="text-muted-foreground opacity-50 mb-2" />
-                            <p className="text-white/60 text-sm font-medium">AI Summary pending generation.</p>
-                            {isLead && (
-                              <Button 
-                                onClick={() => generateSummaryMutation.mutate(log.weekStart)}
-                                disabled={generatingWeek === log.weekStart}
-                                className="bg-primary hover:bg-primary/90 text-white shadow-xl shadow-primary/20 transition-all font-bold tracking-tight px-6"
-                              >
-                                {generatingWeek === log.weekStart ? (
-                                  <><Activity className="mr-2 h-4 w-4 animate-spin" /> Generating AI Summary...</>
-                                ) : (
-                                  <><Activity className="mr-2 h-4 w-4" /> Generate AI Summary</>
+                        <div className="text-[15px] text-white/80 leading-[1.8] space-y-4 font-medium">
+                          {log.summary ? log.summary.split('\n').map((line: string, i: number) => {
+                            const isBullet = line.trim().startsWith('*') || line.trim().startsWith('-');
+                            return (
+                              <p key={i} className={cn(
+                                "relative transition-all duration-300",
+                                isBullet ? "pl-7" : ""
+                              )}>
+                                {isBullet && (
+                                  <span className="absolute left-0 top-[0.6em] h-2 w-2 rounded-full bg-gradient-to-br from-primary to-cyan-500 shadow-[0_0_10px_rgba(139,92,246,0.5)]" />
                                 )}
-                              </Button>
-                            )}
-                          </div>
-                        )}
+                                {line.trim().replace(/^[* -]\s*/, '')}
+                              </p>
+                            );
+                          }) : <span className="text-white/50 italic">No technical summary available.</span>}
+                        </div>
                       </div>
                     </div>
                     

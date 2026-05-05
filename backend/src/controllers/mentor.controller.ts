@@ -528,3 +528,70 @@ export const updateWeeklyLogNote = async (req: any, res: Response): Promise<void
   }
 };
 
+export const generateWeeklySummaryForTeam = async (req: any, res: Response) => {
+  try {
+    const { teamId } = req.params;
+    const { weekStart } = req.body;
+    
+    const team = await prisma.team.findUnique({
+      where: { id: teamId },
+      include: { lead: true, projects: true }
+    });
+
+    if (!team || !team.projects) {
+      return res.status(404).json({ error: 'Team or project not found' });
+    }
+    
+    const repoUrl = team.projects.githubRepo;
+    const match = repoUrl?.match(/github\.com\/([^/]+)\/([^/.]+)/);
+    const installationId = team.lead.githubInstallationId;
+
+    if (!installationId || !match) {
+      return res.status(400).json({ error: 'GitHub is not connected' });
+    }
+
+    const owner = match[1]!;
+    const repo = match[2]!;
+
+    const { endOfWeek } = await import('date-fns');
+    const targetWeekStart = new Date(weekStart);
+    const weekEnd = endOfWeek(targetWeekStart, { weekStartsOn: 1 });
+    const since = new Date(targetWeekStart.getTime() - (6 * 60 * 60 * 1000)).toISOString();
+    const until = weekEnd.toISOString();
+    
+    const { getRepoCommits } = await import('../services/github.service.js');
+    const commitData = await getRepoCommits(installationId, owner, repo, { since, until });
+    const commits = commitData.commits;
+
+    if (commits.length === 0) {
+      return res.status(400).json({ error: 'No commits found for this week' });
+    }
+
+    const { generateWeeklySummary } = await import('../services/ai.service.js');
+    try {
+      const summary = await generateWeeklySummary(commits);
+      
+      const commitsByMember: Record<string, number> = {};
+      commits.forEach((c: any) => {
+        const author = (c.author?.login || c.author?.name || 'Unknown').trim();
+        commitsByMember[author] = (commitsByMember[author] || 0) + 1;
+      });
+
+      const updatedLog = await prisma.weeklyLog.upsert({
+        where: { teamId_weekStart: { teamId, weekStart: targetWeekStart } },
+        update: { summary, commits: commitsByMember as any, updatedAt: new Date() },
+        create: { teamId, weekStart: targetWeekStart, summary, commits: commitsByMember as any, notes: "" }
+      });
+
+      res.json(updatedLog);
+    } catch (error: any) {
+      if (error.status === 503 || error.message?.includes('503') || error.message?.toLowerCase().includes('busy') || error.message?.toLowerCase().includes('unavailable')) {
+        return res.status(503).json({ error: "AI service is currently busy. Please try again in a few minutes." });
+      }
+      throw error;
+    }
+  } catch (error: any) {
+    console.error('Generate Weekly Summary Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
