@@ -1,7 +1,7 @@
 
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import DashboardSidebar from "./DashboardSidebar";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -48,10 +48,10 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <SidebarProvider>
-      <div className={`flex flex-col md:flex-row min-h-screen w-full theme-${currentTheme}`}>
+      <div className={`flex flex-col lg:flex-row min-h-screen w-full theme-${currentTheme}`}>
         {/* Mobile Header */}
-        <header className="md:hidden flex items-center justify-between px-4 h-16 border-b border-border bg-background/95 -md sticky top-0 z-40">
-          <div className="flex items-center gap-2">
+        <header className="lg:hidden flex items-center justify-between px-4 h-16 border-b border-border bg-card/50 backdrop-blur-md sticky top-0 z-40">
+          <div className="flex items-center gap-3">
             {canGoBack && (
               <Button 
                 variant="ghost" 
@@ -85,7 +85,7 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
         </header>
 
         <DashboardSidebar />
-        <main className="flex-1 overflow-auto pb-20 md:pb-0">
+        <main className="flex-1 overflow-auto pb-20 lg:pb-0">
           <div className="container mx-auto py-6 px-4">
             {children}
           </div>

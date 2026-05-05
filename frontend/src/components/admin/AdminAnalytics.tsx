@@ -37,79 +37,79 @@ const AdminAnalytics = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-card/50 backdrop-blur-sm p-8 rounded-xl border border-border shadow-md">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 text-primary">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-card/50 backdrop-blur-sm p-6 lg:p-8 rounded-xl border border-border shadow-md">
+        <div className="space-y-1 text-center lg:text-left">
+          <div className="flex items-center justify-center lg:justify-start gap-3">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 text-primary shrink-0">
               <BarChart3 size={24} />
             </div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight text-foreground">
               {department && department !== 'All' ? `${department} Analytics` : 'Platform Analytics'}
             </h1>
           </div>
-          <p className="text-muted-foreground text-sm font-medium ml-1">
+          <p className="text-muted-foreground text-xs lg:text-sm font-medium">
             Real-time data visualization of institutional engagement and project progress
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
-        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300">
-          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-3">
-            <div className="p-3 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
-              <Users className="h-6 w-6" />
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 lg:gap-6">
+        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden">
+          <CardContent className="p-4 sm:p-6 flex flex-col items-center text-center justify-center space-y-2 sm:space-y-3">
+            <div className="p-2 sm:p-3 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
+              <Users className="h-4 w-4 sm:h-6 sm:w-6" />
             </div>
             <div className="space-y-0.5">
-              <h3 className="text-3xl font-bold">{metrics?.totalUsers || 0}</h3>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Users</p>
+              <h3 className="text-xl sm:text-3xl font-bold">{metrics?.totalUsers || 0}</h3>
+              <p className="text-[8px] sm:text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Users</p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300">
-          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-3">
-            <div className="p-3 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
-              <Building className="h-6 w-6" />
+        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden">
+          <CardContent className="p-4 sm:p-6 flex flex-col items-center text-center justify-center space-y-2 sm:space-y-3">
+            <div className="p-2 sm:p-3 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
+              <Building className="h-4 w-4 sm:h-6 sm:w-6" />
             </div>
             <div className="space-y-0.5">
-              <h3 className="text-3xl font-bold">{metrics?.totalTeams || 0}</h3>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Teams</p>
+              <h3 className="text-xl sm:text-3xl font-bold">{metrics?.totalTeams || 0}</h3>
+              <p className="text-[8px] sm:text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Teams</p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300">
-          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-3">
-            <div className="p-3 rounded-xl bg-green-500/10 text-green-500 border border-green-500/20">
-              <Briefcase className="h-6 w-6" />
+        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden">
+          <CardContent className="p-4 sm:p-6 flex flex-col items-center text-center justify-center space-y-2 sm:space-y-3">
+            <div className="p-2 sm:p-3 rounded-xl bg-green-500/10 text-green-500 border border-green-500/20">
+              <Briefcase className="h-4 w-4 sm:h-6 sm:w-6" />
             </div>
             <div className="space-y-0.5">
-              <h3 className="text-3xl font-bold">{metrics?.totalProjects || 0}</h3>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Projects</p>
+              <h3 className="text-xl sm:text-3xl font-bold">{metrics?.totalProjects || 0}</h3>
+              <p className="text-[8px] sm:text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Projects</p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300">
-          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-3">
-            <div className="p-3 rounded-xl bg-purple-500/10 text-purple-500 border border-purple-500/20">
-              <Globe className="h-6 w-6" />
+        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden">
+          <CardContent className="p-4 sm:p-6 flex flex-col items-center text-center justify-center space-y-2 sm:space-y-3">
+            <div className="p-2 sm:p-3 rounded-xl bg-purple-500/10 text-purple-500 border border-purple-500/20">
+              <Globe className="h-4 w-4 sm:h-6 sm:w-6" />
             </div>
             <div className="space-y-0.5">
-              <h3 className="text-3xl font-bold">{metrics?.totalCommunities || 0}</h3>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Communities</p>
+              <h3 className="text-xl sm:text-3xl font-bold">{metrics?.totalCommunities || 0}</h3>
+              <p className="text-[8px] sm:text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Communities</p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300">
-          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-3">
-            <div className="p-3 rounded-xl bg-red-500/10 text-red-500 border border-red-500/20">
-              <Calendar className="h-6 w-6" />
+        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden col-span-2 sm:col-span-1 xl:col-span-1">
+          <CardContent className="p-4 sm:p-6 flex flex-col items-center text-center justify-center space-y-2 sm:space-y-3">
+            <div className="p-2 sm:p-3 rounded-xl bg-red-500/10 text-red-500 border border-red-500/20">
+              <Calendar className="h-4 w-4 sm:h-6 sm:w-6" />
             </div>
             <div className="space-y-0.5">
-              <h3 className="text-3xl font-bold">{metrics?.totalEvents || 0}</h3>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Events</p>
+              <h3 className="text-xl sm:text-3xl font-bold">{metrics?.totalEvents || 0}</h3>
+              <p className="text-[8px] sm:text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Events</p>
             </div>
           </CardContent>
         </Card>
@@ -132,14 +132,14 @@ const AdminAnalytics = () => {
                   className="hover:bg-muted/50 transition-colors cursor-pointer"
                   onClick={() => setSelectedTeam(team)}
                 >
-                  <CardContent className="p-4 flex items-center justify-between">
+                  <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div className="space-y-1">
                       <h4 className="font-medium">{team.name}</h4>
                       <p className="text-xs text-muted-foreground">
                         Lead: {team.lead?.fullName} • {team.members?.length || 0} Members
                       </p>
                     </div>
-                    <Badge variant="secondary">Academic</Badge>
+                    <Badge variant="secondary" className="shrink-0">Academic</Badge>
                   </CardContent>
                 </Card>
               ))
@@ -187,7 +187,7 @@ const AdminAnalytics = () => {
 
       {/* Team Details Dialog */}
       <Dialog open={!!selectedTeam} onOpenChange={() => setSelectedTeam(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl w-[95vw] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-2xl font-bold flex items-center gap-2">
               <Building className="h-6 w-6 text-indigo-500" />
@@ -251,7 +251,7 @@ const AdminAnalytics = () => {
 
       {/* Project Details Dialog */}
       <Dialog open={!!selectedProject} onOpenChange={() => setSelectedProject(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl w-[95vw] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-2xl font-bold flex items-center gap-2">
               <Briefcase className="h-6 w-6 text-green-500" />

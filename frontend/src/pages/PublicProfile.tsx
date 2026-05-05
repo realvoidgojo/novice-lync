@@ -92,21 +92,21 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
       {/* Top Navigation Bar */}
       <div className="border-b border-border bg-card/50 backdrop-blur-md py-4 px-4 md:px-8 flex items-center justify-between sticky top-0 z-50">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="flex gap-2 text-muted-foreground hover:text-foreground hover:bg-muted -ml-2">
-            <ChevronLeft className="w-5 h-5" /> Back
+          <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="flex gap-2 text-muted-foreground hover:text-foreground hover:bg-muted -ml-2 shrink-0">
+            <ChevronLeft className="w-5 h-5" /> <span className="hidden sm:inline">Back</span>
           </Button>
-          <span className="font-mono font-semibold text-sm text-muted-foreground">
+          <span className="font-mono font-semibold text-xs sm:text-sm text-muted-foreground truncate">
             novice lync / <span className="text-primary">@{profile.githubUsername}</span>
           </span>
         </div>
       </div>
 
-      <div className="container mx-auto p-6 max-w-7xl mt-4">
+      <div className="container mx-auto p-4 sm:p-6 max-w-7xl mt-4">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
           {/* LEFT SIDEBAR */}
           <div className="lg:col-span-4 space-y-6">
-            <div className="sticky top-24">
+            <div className="lg:sticky lg:top-24">
               <Card className="overflow-hidden border-border bg-card shadow-sm">
                 {/* Cover Image Block */}
                 <div className="h-32 bg-gradient-to-br from-primary/30 via-secondary/20 to-card border-b border-border" />

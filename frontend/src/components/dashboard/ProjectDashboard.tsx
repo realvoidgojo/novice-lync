@@ -674,12 +674,12 @@ const ProjectDashboard = () => {
         </div>
       </div>
       
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
         {/* Project Progress */}
         <Card className="bg-card/40 border-primary/10 -md shadow-sm border border-border/50 overflow-hidden group hover:border-primary/30 transition-all duration-300">
-          <CardContent className="p-5 flex flex-col items-center justify-between h-[210px] relative">
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Project Progress</span>
-            <div className="relative h-32 w-32 flex items-center justify-center my-2">
+          <CardContent className="p-3 sm:p-5 flex flex-col items-center justify-between h-[180px] sm:h-[210px] relative">
+            <span className="text-[8px] sm:text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Progress</span>
+            <div className="relative h-24 w-24 sm:h-32 sm:w-32 flex items-center justify-center my-1 sm:my-2">
                <svg className="h-full w-full transform -rotate-90 overflow-visible" viewBox="0 0 100 100">
                 <defs>
                   <linearGradient id="circleGradientDetails" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -705,31 +705,31 @@ const ProjectDashboard = () => {
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-3xl font-black tracking-tighter text-foreground shadow-sm">
+                <span className="text-xl sm:text-3xl font-black tracking-tighter text-foreground shadow-sm">
                   {dynamicProgress}%
                 </span>
               </div>
             </div>
-            <div className="text-[9px] font-bold text-primary/80 bg-primary/5 px-4 py-1 rounded-full border border-primary/10 whitespace-nowrap">
-              {milestones.filter((m: any) => m.isCompleted).length} of {milestones.length} Milestones
+            <div className="text-[8px] sm:text-[9px] font-bold text-primary/80 bg-primary/5 px-2 sm:px-4 py-0.5 sm:py-1 rounded-full border border-primary/10 whitespace-nowrap">
+              {milestones.filter((m: any) => m.isCompleted).length}/{milestones.length} Milestones
             </div>
           </CardContent>
         </Card>
 
         {/* Remaining Time */}
         <Card className="bg-card/40 border-primary/10 -md shadow-sm border border-border/50 group hover:border-primary/30 transition-all duration-300">
-          <CardContent className="p-5 flex flex-col items-center justify-between h-[210px]">
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Remaining Time</span>
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-6xl font-black tracking-tighter text-foreground shadow-sm">
+          <CardContent className="p-3 sm:p-5 flex flex-col items-center justify-between h-[180px] sm:h-[210px]">
+            <span className="text-[8px] sm:text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Remaining</span>
+            <div className="flex flex-col items-center gap-0 sm:gap-1">
+              <span className="text-4xl sm:text-6xl font-black tracking-tighter text-foreground shadow-sm">
                 {project.targetDeadline ? calculateDaysLeft(project.targetDeadline) : "N/A"}
               </span>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Days</span>
+              <span className="text-[8px] sm:text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Days</span>
             </div>
-            <div className="w-full bg-muted/30 rounded-full py-2 border border-border/50 flex items-center justify-center gap-2">
-              <Clock size={12} className="text-primary animate-pulse" />
-              <span className="text-[9px] font-medium text-muted-foreground">
-                {project.targetDeadline ? `Ends ${formatDate(project.targetDeadline)}` : "No deadline"}
+            <div className="w-full bg-muted/30 rounded-full py-1.5 sm:py-2 border border-border/50 flex items-center justify-center gap-1.5 sm:gap-2">
+              <Clock size={10} className="text-primary animate-pulse sm:h-3 sm:w-3" />
+              <span className="text-[8px] sm:text-[9px] font-medium text-muted-foreground truncate px-1">
+                {project.targetDeadline ? `Ends ${formatDate(project.targetDeadline).split(',')[0]}` : "No deadline"}
               </span>
             </div>
           </CardContent>
@@ -737,37 +737,37 @@ const ProjectDashboard = () => {
 
         {/* Collaboration */}
         <Card className="bg-card/40 border-primary/10 -md shadow-sm border border-border/50 group hover:border-primary/30 transition-all duration-300">
-          <CardContent className="p-5 flex flex-col items-center justify-between h-[210px]">
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Collaboration</span>
-            <div className="flex flex-col items-center gap-4">
+          <CardContent className="p-3 sm:p-5 flex flex-col items-center justify-between h-[180px] sm:h-[210px]">
+            <span className="text-[8px] sm:text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Team</span>
+            <div className="flex flex-col items-center gap-2 sm:gap-4">
               <div className="flex items-baseline gap-1">
-                <span className="text-6xl font-black tracking-tighter text-foreground">{project.teamMembers.length}</span>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Members</span>
+                <span className="text-4xl sm:text-6xl font-black tracking-tighter text-foreground">{project.teamMembers.length}</span>
+                <span className="text-[8px] sm:text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Members</span>
               </div>
-              <div className="flex -space-x-3 hover:space-x-1 transition-all duration-300">
-                {project.teamMembers.slice(0, 5).map((member: any, i: number) => (
-                  <Avatar key={i} className="h-10 w-10 border-2 border-background ring-2 ring-primary/20 transition-transform hover:scale-110 hover:z-10">
+              <div className="flex -space-x-2 sm:-space-x-3 hover:space-x-1 transition-all duration-300">
+                {project.teamMembers.slice(0, 4).map((member: any, i: number) => (
+                  <Avatar key={i} className="h-7 w-7 sm:h-10 sm:w-10 border-2 border-background ring-1 sm:ring-2 ring-primary/20 transition-transform hover:scale-110 hover:z-10">
                     <AvatarImage src={member.avatar} />
-                    <AvatarFallback className="bg-primary/10 text-[10px] font-bold">{(member.name || "?")[0]}</AvatarFallback>
+                    <AvatarFallback className="bg-primary/10 text-[8px] sm:text-[10px] font-bold">{(member.name || "?")[0]}</AvatarFallback>
                   </Avatar>
                 ))}
               </div>
             </div>
-            <div className="text-[10px] font-bold text-muted-foreground/80 flex items-center gap-2 bg-muted px-4 py-1.5 rounded-full">
-              <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-              {project.teamMembers.length} Active Now
+            <div className="text-[8px] sm:text-[10px] font-bold text-muted-foreground/80 flex items-center gap-1.5 sm:gap-2 bg-muted px-3 sm:px-4 py-1 sm:py-1.5 rounded-full">
+              <div className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-green-500 animate-pulse" />
+              {project.teamMembers.length} Active
             </div>
           </CardContent>
         </Card>
 
         {/* Tech Stack */}
         <Card className="bg-card/40 border-primary/10 -md shadow-sm border border-border/50 group hover:border-primary/30 transition-all duration-300">
-          <CardContent className="p-5 flex flex-col items-center justify-between h-[210px]">
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Technology Stack</span>
-            <div className="flex flex-col items-center gap-4 w-full">
+          <CardContent className="p-3 sm:p-5 flex flex-col items-center justify-between h-[180px] sm:h-[210px]">
+            <span className="text-[8px] sm:text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Technology</span>
+            <div className="flex flex-col items-center gap-2 sm:gap-4 w-full">
               <div className="flex items-baseline gap-1">
-                <span className="text-6xl font-black tracking-tighter text-foreground">{techStack.length}</span>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Tech</span>
+                <span className="text-4xl sm:text-6xl font-black tracking-tighter text-foreground">{techStack.length}</span>
+                <span className="text-[8px] sm:text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Tech</span>
               </div>
               <div className="flex flex-wrap justify-center gap-1.5 max-h-[60px] overflow-hidden px-2">
                 {(showAllTech ? techStack : techStack.slice(0, 3)).map((tech: string, i: number) => (
@@ -786,8 +786,8 @@ const ProjectDashboard = () => {
                 )}
               </div>
             </div>
-            <div className="flex items-center gap-2 text-[10px] font-bold text-primary/70">
-              <Code size={12} />
+            <div className="flex items-center gap-1.5 sm:gap-2 text-[8px] sm:text-[10px] font-bold text-primary/70">
+              <Code size={10} className="sm:h-3 sm:w-3" />
               <span>Auto-detected</span>
             </div>
           </CardContent>

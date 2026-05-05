@@ -147,7 +147,7 @@ const DashboardSidebar = () => {
   return (
     <>
       {/* Desktop Sidebar */}
-      <div className="hidden md:block">
+      <div className="hidden lg:block">
         <Sidebar collapsible="icon" variant="floating">
           <SidebarHeader>
             <div className="flex flex-col gap-4 p-2">
@@ -219,7 +219,7 @@ const DashboardSidebar = () => {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-background/95 -md border-t border-border px-0 pb-safe">
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-background/95 -md border-t border-border px-0 pb-safe">
         <div className="flex items-center justify-between h-16 max-w-lg mx-auto">
           {essentialItems.map((item) => {
             const active = isActive(item.path);

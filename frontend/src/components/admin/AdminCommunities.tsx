@@ -202,31 +202,31 @@ const AdminCommunities = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-card/50 backdrop-blur-sm p-8 rounded-xl border border-border shadow-md">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-card/50 backdrop-blur-sm p-4 sm:p-8 rounded-xl border border-border shadow-md">
+        <div className="space-y-1 text-center lg:text-left">
+          <div className="flex items-center justify-center lg:justify-start gap-3">
             <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 text-primary">
               <ShieldCheck size={24} />
             </div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">Community Moderation</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Community Moderation</h1>
           </div>
-          <p className="text-muted-foreground text-sm font-medium ml-1">
+          <p className="text-muted-foreground text-xs sm:text-sm font-medium ml-1">
             Manage discovery hubs, verify student proposals, and oversee global communities
           </p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap justify-center lg:justify-end gap-3">
           <Button 
             variant="outline" 
             onClick={() => openCreateModal('LOCAL')}
-            className="font-bold text-xs px-6 h-11"
+            className="font-bold text-xs px-4 sm:px-6 h-11 flex-1 sm:flex-none"
           >
             Create Local
           </Button>
           <Button 
             onClick={() => openCreateModal('GLOBAL')}
-            className="font-bold text-xs px-6 h-11"
+            className="font-bold text-xs px-4 sm:px-6 h-11 flex-1 sm:flex-none"
           >
-            Create Global Community
+            Create Global
           </Button>
         </div>
       </div>
@@ -243,115 +243,92 @@ const AdminCommunities = () => {
               <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
             </div>
           ) : (
-            <Table>
-              <TableHeader className="bg-muted/50">
-                <TableRow className="hover:bg-transparent border-border">
-                  <TableHead className="text-xs font-bold py-4 text-foreground pl-6">Community Info</TableHead>
-                  <TableHead className="text-xs font-bold text-foreground">Domain</TableHead>
-                  <TableHead className="text-xs font-bold text-foreground">Type</TableHead>
-                  <TableHead className="text-xs font-bold text-foreground">Status</TableHead>
-                  <TableHead className="text-right text-xs font-bold text-foreground pr-6">Management</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {communities.map((community) => (
-                  <TableRow key={community.id} className="border-border hover:bg-muted/30 transition-colors group">
-                    <TableCell className="pl-6 py-4">
-                      <div className="flex items-center gap-4">
-                        <div className="h-10 w-10 rounded-xl bg-muted border border-border p-1.5 shrink-0 group-hover:scale-110 transition-transform">
-                          <img 
-                            src={getFaviconUrl(community.websiteUrl)} 
-                            alt="" 
-                            className="w-full h-full object-contain opacity-80 group-hover:opacity-100"
-                          />
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="font-bold text-foreground leading-tight">{community.name}</span>
-                          <span className="text-[10px] text-muted-foreground font-mono flex items-center gap-1 mt-1">
-                            <ExternalLink size={10} />
-                            {community.websiteUrl ? new URL(community.websiteUrl.startsWith('http') ? community.websiteUrl : `https://${community.websiteUrl}`).hostname : 'No Website'}
-                          </span>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="bg-muted/50 border-border text-muted-foreground font-bold text-[9px] uppercase tracking-widest">
-                        {community.domain}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <span className={`text-[10px] font-black tracking-widest uppercase ${community.type === 'GLOBAL' ? 'text-primary' : 'text-amber-500'}`}>
-                        {community.type}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Switch 
-                          checked={community.status === 'APPROVED'} 
-                          onCheckedChange={(checked) => handleStatusUpdate(community.id, checked ? 'APPROVED' : 'REJECTED')}
-                        />
-                        <Badge className={`font-black text-[8px] uppercase tracking-widest px-2 py-0.5 ${
-                          community.status === "APPROVED" ? "bg-green-500/10 text-green-500 border-green-500/20" : 
-                          "bg-red-500/10 text-red-500 border-red-500/20"
-                        }`}>
-                          {community.status === 'APPROVED' ? 'Active' : 'Inactive'}
-                        </Badge>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right pr-6 space-x-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openEditModal(community)}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10 border border-transparent hover:border-primary/20"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDeleteCommunity(community.id)}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 border border-transparent hover:border-destructive/20"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                      
-                      {community.status === "PENDING" && (
-                        <>
-                          <Button 
-                            variant="outline" 
-                            size="sm"
-                            className="h-8 border-green-500/20 bg-green-500/5 text-green-500 hover:bg-green-500 hover:text-white font-bold text-[10px] uppercase tracking-widest"
-                            onClick={() => handleStatusUpdate(community.id, 'APPROVED')}
-                          >
-                            Approve
-                          </Button>
-                          <Button 
-                            variant="outline" 
-                            size="sm"
-                            className="h-8 border-red-500/20 bg-red-500/5 text-red-500 hover:bg-red-50 hover:text-white font-bold text-[10px] uppercase tracking-widest"
-                            onClick={() => handleStatusUpdate(community.id, 'REJECTED')}
-                          >
-                            Reject
-                          </Button>
-                        </>
-                      )}
-                      
-                      {community.status === "APPROVED" && (
-                        <div className="w-8" /> 
-                      )}
-                    </TableCell>
+            <div className="w-full overflow-x-auto no-scrollbar">
+              <Table className="min-w-[800px]">
+                <TableHeader className="bg-muted/50">
+                  <TableRow className="hover:bg-transparent border-border">
+                    <TableHead className="text-xs font-bold py-4 text-foreground pl-6">Community Info</TableHead>
+                    <TableHead className="text-xs font-bold text-foreground">Domain</TableHead>
+                    <TableHead className="text-xs font-bold text-foreground">Type</TableHead>
+                    <TableHead className="text-xs font-bold text-foreground">Status</TableHead>
+                    <TableHead className="text-right text-xs font-bold text-foreground pr-6">Management</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {communities.map((community) => (
+                    <TableRow key={community.id} className="border-border hover:bg-muted/30 transition-colors group">
+                      <TableCell className="pl-6 py-4">
+                        <div className="flex items-center gap-4">
+                          <div className="h-10 w-10 rounded-xl bg-muted border border-border p-1.5 shrink-0 group-hover:scale-110 transition-transform">
+                            <img 
+                              src={getFaviconUrl(community.websiteUrl)} 
+                              alt="" 
+                              className="w-full h-full object-contain opacity-80 group-hover:opacity-100"
+                            />
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="font-bold text-foreground leading-tight">{community.name}</span>
+                            <span className="text-[10px] text-muted-foreground font-mono flex items-center gap-1 mt-1">
+                              <ExternalLink size={10} />
+                              {community.websiteUrl ? new URL(community.websiteUrl.startsWith('http') ? community.websiteUrl : `https://${community.websiteUrl}`).hostname : 'No Website'}
+                            </span>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="bg-muted/50 border-border text-muted-foreground font-bold text-[9px] uppercase tracking-widest">
+                          {community.domain}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`text-[10px] font-black tracking-widest uppercase ${community.type === 'GLOBAL' ? 'text-primary' : 'text-amber-500'}`}>
+                          {community.type}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Switch 
+                            checked={community.status === 'APPROVED'} 
+                            onCheckedChange={(checked) => handleStatusUpdate(community.id, checked ? 'APPROVED' : 'REJECTED')}
+                          />
+                          <Badge className={`font-black text-[8px] uppercase tracking-widest px-2 py-0.5 ${
+                            community.status === "APPROVED" ? "bg-green-500/10 text-green-500 border-green-500/20" : 
+                            "bg-red-500/10 text-red-500 border-red-500/20"
+                          }`}>
+                            {community.status === 'APPROVED' ? 'Active' : 'Inactive'}
+                          </Badge>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right pr-6 space-x-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditModal(community)}
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10 border border-transparent hover:border-primary/20"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDeleteCommunity(community.id)}
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 border border-transparent hover:border-destructive/20"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </CardContent>
       </Card>
 
       {/* Create/Edit Community Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto bg-background border-border text-foreground p-0 overflow-hidden">
+        <DialogContent className="sm:max-w-[600px] w-[95vw] max-h-[90vh] overflow-y-auto bg-background border-border text-foreground p-0 overflow-hidden">
           <div className="h-2 bg-primary w-full" />
           
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border bg-muted/30">

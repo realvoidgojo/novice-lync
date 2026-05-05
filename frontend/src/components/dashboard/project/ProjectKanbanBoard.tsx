@@ -68,9 +68,9 @@ const ProjectKanbanBoard = ({ tasks, onTaskUpdate, onTaskDelete, teamMembers, is
 
   return (
     <DragDropContext onDragEnd={isReadOnly ? () => {} : onDragEnd}>
-      <div className="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 pb-20 overflow-x-auto snap-x snap-mandatory styled-scrollbar">
+      <div className="flex gap-4 pb-10 overflow-x-auto snap-x snap-mandatory styled-scrollbar w-full">
         {COLUMNS.map((column) => (
-          <div key={column.id} className="flex flex-col min-w-[300px] md:min-w-0 snap-center">
+          <div key={column.id} className="flex flex-col min-w-[300px] flex-1 snap-center">
             <div className="flex items-center justify-between mb-4 px-2">
               <div className="flex items-center gap-2">
                 <div className={`h-2.5 w-2.5 rounded-full ${getStatusColor(column.id)}`} />

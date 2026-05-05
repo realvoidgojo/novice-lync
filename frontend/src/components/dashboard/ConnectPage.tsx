@@ -453,64 +453,66 @@ const ConnectPage = () => {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-card/50 backdrop-blur-sm p-8 rounded-xl border border-border shadow-md">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-card/50 backdrop-blur-sm p-4 sm:p-8 rounded-xl border border-border shadow-md">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 text-primary">
               <Users size={24} />
             </div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">Networking & Connections</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Networking</h1>
           </div>
-          <p className="text-muted-foreground text-sm font-medium ml-1">
-            Discover peers, find mentors, and build your professional network
+          <p className="text-muted-foreground text-xs sm:text-sm font-medium ml-1">
+            Discover peers, find mentors, and build your network
           </p>
         </div>
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <div className="relative flex-1 md:w-64">
+        <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
+          <div className="relative w-full sm:w-64">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Search students..." className="pl-9 bg-background" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+            <Input placeholder="Search..." className="pl-9 bg-background h-10" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="flex gap-2 bg-background">
-                <Filter className="h-4 w-4" />
-                <span className="hidden sm:inline">Filter</span>
-                {selectedSkills.length > 0 && <Badge variant="secondary" className="ml-1">{selectedSkills.length}</Badge>}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-[200px]">
-              {selectedSkills.length > 0 && (
-                <div className="flex items-center justify-between px-2 py-1.5">
-                  <span className="text-sm font-medium">Clear filters</span>
-                  <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => setSelectedSkills([])}>Clear</Button>
-                </div>
-              )}
-              {allSkills.map(s => (
-                <DropdownMenuCheckboxItem key={s.id} checked={selectedSkills.includes(s.id)} onCheckedChange={() => toggleSkill(s.id)}>
-                  {s.name}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <div className="flex gap-2 w-full sm:w-auto">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="flex-1 sm:flex-none flex gap-2 bg-background h-10">
+                  <Filter className="h-4 w-4" />
+                  <span>Filter</span>
+                  {selectedSkills.length > 0 && <Badge variant="secondary" className="ml-1">{selectedSkills.length}</Badge>}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-[200px]">
+                {selectedSkills.length > 0 && (
+                  <div className="flex items-center justify-between px-2 py-1.5">
+                    <span className="text-sm font-medium">Clear filters</span>
+                    <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => setSelectedSkills([])}>Clear</Button>
+                  </div>
+                )}
+                {allSkills.map(s => (
+                  <DropdownMenuCheckboxItem key={s.id} checked={selectedSkills.includes(s.id)} onCheckedChange={() => toggleSkill(s.id)}>
+                    {s.name}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="bg-muted w-full justify-start p-1 h-auto flex flex-wrap gap-1">
-          <TabsTrigger value="recommended" className="flex gap-2 py-2 px-4 data-[state=active]:bg-background">
+        <TabsList className="bg-muted w-full justify-start p-1 h-auto flex overflow-x-auto no-scrollbar whitespace-nowrap">
+          <TabsTrigger value="recommended" className="flex gap-2 py-2 px-4 data-[state=active]:bg-background shrink-0">
             <Sparkles className="h-4 w-4 text-amber-500" />
             <span>Recommended</span>
-            <Badge variant="secondary" className="bg-muted-foreground/10">{filteredRecommended.length}</Badge>
+            <Badge variant="secondary" className="bg-muted-foreground/10 ml-1">{filteredRecommended.length}</Badge>
           </TabsTrigger>
-          <TabsTrigger value="all" className="flex gap-2 py-2 px-4 data-[state=active]:bg-background">
+          <TabsTrigger value="all" className="flex gap-2 py-2 px-4 data-[state=active]:bg-background shrink-0">
             <Users className="h-4 w-4 text-blue-500" />
             <span>All Users</span>
           </TabsTrigger>
-          <TabsTrigger value="friends" className="flex gap-2 py-2 px-4 data-[state=active]:bg-background">
+          <TabsTrigger value="friends" className="flex gap-2 py-2 px-4 data-[state=active]:bg-background shrink-0">
             <UserCheck className="h-4 w-4 text-green-500" />
             <span>Connections</span>
           </TabsTrigger>
-          <TabsTrigger value="pending" className="flex gap-2 py-2 px-4 data-[state=active]:bg-background relative">
+          <TabsTrigger value="pending" className="flex gap-2 py-2 px-4 data-[state=active]:bg-background relative shrink-0">
             <Clock className="h-4 w-4 text-purple-500" />
             <span>Pending</span>
             {filteredPending.length > 0 && (
@@ -643,7 +645,7 @@ const ConnectPage = () => {
 
       {/* Slide-out Chat Sheet */}
       <Sheet open={!!activeChat} onOpenChange={(open) => !open && setActiveChat(null)}>
-        <SheetContent className="w-full sm:max-w-md p-0 flex flex-col border-l shadow-md border border-border/50">
+        <SheetContent className="w-full sm:max-w-md p-0 flex flex-col border-l shadow-md border border-border/50 h-[100dvh]">
           <SheetHeader className="p-4 border-b bg-card flex-row justify-between items-center space-y-0 text-left">
             <div className="flex items-center gap-3">
               <Avatar className="h-10 w-10 border shadow-sm">

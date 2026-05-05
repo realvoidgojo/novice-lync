@@ -62,14 +62,14 @@ export function CreateTaskDialog({ onTaskSave, initialData, teamMembers, childre
       <DialogTrigger asChild>
         {children || <Button><Plus className="h-4 w-4 mr-2" /> Create Task</Button>}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[425px] max-h-[90vh] overflow-y-auto bg-background/95 border-border shadow-lg">
         <DialogHeader>
           <DialogTitle>{initialData ? "Edit Task" : "Create New Task"}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="grid gap-2">
             <Label htmlFor="name">Task Name</Label>
-            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Design Landing Page" />
+            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Design Landing Page" className="h-12" />
           </div>
           
           <div className="grid gap-2">

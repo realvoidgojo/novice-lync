@@ -64,8 +64,8 @@ const GithubHeatmap = ({ username, className }: GithubHeatmapProps) => {
         </TooltipProvider>
       </CardHeader>
       <CardContent className="p-3">
-        <div className="w-full overflow-x-hidden">
-          <div className="flex justify-center">
+        <div className="w-full overflow-x-auto pb-4 custom-scrollbar">
+          <div className="min-w-[800px] lg:min-w-0 flex justify-center">
             <GitHubCalendar 
               username={normalizedUsername} 
               colorScheme={actualColorScheme as 'light' | 'dark'}

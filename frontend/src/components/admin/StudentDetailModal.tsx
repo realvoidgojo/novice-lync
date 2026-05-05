@@ -27,7 +27,7 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-3xl h-[85vh] overflow-hidden flex flex-col p-0 bg-card border-border">
+      <DialogContent className="max-w-3xl w-[95vw] h-auto max-h-[90vh] overflow-hidden flex flex-col p-0 bg-card border-border">
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-xl font-bold">Student Profile</DialogTitle>
           <DialogDescription className="text-muted-foreground">
@@ -46,20 +46,20 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
               <div className="space-y-8">
                 {/* Profile Header */}
                 <div className="flex flex-col md:flex-row gap-6 items-start">
-                  <Avatar className="h-24 w-24 border-2 border-border">
+                  <Avatar className="h-20 w-20 lg:h-24 lg:w-24 border-2 border-border mx-auto md:mx-0">
                     <AvatarImage src={student.avatar || undefined} alt={student.fullName} />
                     <AvatarFallback className="text-2xl">
                       {student.fullName ? student.fullName.split(' ').map((n: any) => n[0]).join('').substring(0, 2).toUpperCase() : 'ST'}
                     </AvatarFallback>
                   </Avatar>
-                  <div className="space-y-2 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-2xl font-bold">{student.fullName}</h2>
+                  <div className="space-y-2 flex-1 text-center md:text-left">
+                    <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
+                      <h2 className="text-xl lg:text-2xl font-bold">{student.fullName}</h2>
                       {student.isVerified && (
                         <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">Verified</Badge>
                       )}
                     </div>
-                    <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+                    <div className="flex flex-wrap justify-center md:justify-start gap-3 lg:gap-4 text-xs lg:text-sm text-muted-foreground">
                       <div className="flex items-center gap-1.5">
                         <Mail className="h-4 w-4" />
                         {student.email}
@@ -72,7 +72,7 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
                         ID: {student.id}
                       </div>
                     </div>
-                    <div className="flex gap-2 pt-2">
+                    <div className="flex justify-center md:justify-start gap-3 pt-2">
                       {student.githubUsername && (
                         <a href={`https://github.com/${student.githubUsername}`} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-primary transition-colors">
                           <Github className="h-5 w-5" />
@@ -93,7 +93,7 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
                 </div>
 
                 {/* Stats Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="p-3 rounded-xl bg-muted/50 border border-border text-center">
                     <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Achievements</div>
                     <div className="text-xl font-bold text-amber-500">{student._count.achievements}</div>
