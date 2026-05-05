@@ -201,37 +201,39 @@ const AdminCommunities = () => {
 
 
   return (
-    <div className="space-y-6 text-slate-100">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900/50 p-6 rounded-2xl border border-slate-800">
-        <div>
-          <h2 className="text-3xl font-black uppercase tracking-tight flex items-center gap-3">
-            <ShieldCheck className="text-primary h-8 w-8" />
-            Community Moderation
-          </h2>
-          <p className="text-slate-500 text-xs font-bold uppercase tracking-widest mt-1">
-            Manage discovery hubs and student proposals
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-card/50 backdrop-blur-sm p-8 rounded-xl border border-border shadow-md">
+        <div className="space-y-1">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 text-primary">
+              <ShieldCheck size={24} />
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">Community Moderation</h1>
+          </div>
+          <p className="text-muted-foreground text-sm font-medium ml-1">
+            Manage discovery hubs, verify student proposals, and oversee global communities
           </p>
         </div>
         <div className="flex gap-3">
           <Button 
             variant="outline" 
             onClick={() => openCreateModal('LOCAL')}
-            className="border-slate-800 bg-slate-900/50 hover:bg-slate-800 text-slate-300 font-bold uppercase text-[10px] tracking-widest h-10 px-6"
+            className="font-bold text-xs px-6 h-11"
           >
             Create Local
           </Button>
           <Button 
             onClick={() => openCreateModal('GLOBAL')}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground font-black uppercase text-[10px] tracking-widest h-10 px-6 shadow-lg shadow-primary/20"
+            className="font-bold text-xs px-6 h-11"
           >
-            Create Global
+            Create Global Community
           </Button>
         </div>
       </div>
 
-      <Card className="bg-slate-900/50 border-slate-800 overflow-hidden shadow-2xl">
-        <CardHeader className="bg-slate-900/80 border-b border-slate-800 py-4 px-6">
-          <CardTitle className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-500">
+      <Card className="bg-card/30 border-border shadow-sm overflow-hidden">
+        <CardHeader className="bg-muted/30 border-b border-border py-4 px-6">
+          <CardTitle className="text-sm font-bold text-muted-foreground">
             Pending & Active Communities
           </CardTitle>
         </CardHeader>
@@ -242,21 +244,21 @@ const AdminCommunities = () => {
             </div>
           ) : (
             <Table>
-              <TableHeader className="bg-slate-950/50">
-                <TableRow className="hover:bg-transparent border-slate-800">
-                  <TableHead className="text-[10px] font-black uppercase tracking-widest py-4 text-slate-500 pl-6">Community Info</TableHead>
-                  <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-500">Domain</TableHead>
-                  <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-500">Type</TableHead>
-                  <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-500">Status</TableHead>
-                  <TableHead className="text-right text-[10px] font-black uppercase tracking-widest text-slate-500 pr-6">Management</TableHead>
+              <TableHeader className="bg-muted/50">
+                <TableRow className="hover:bg-transparent border-border">
+                  <TableHead className="text-xs font-bold py-4 text-foreground pl-6">Community Info</TableHead>
+                  <TableHead className="text-xs font-bold text-foreground">Domain</TableHead>
+                  <TableHead className="text-xs font-bold text-foreground">Type</TableHead>
+                  <TableHead className="text-xs font-bold text-foreground">Status</TableHead>
+                  <TableHead className="text-right text-xs font-bold text-foreground pr-6">Management</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {communities.map((community) => (
-                  <TableRow key={community.id} className="border-slate-800 hover:bg-slate-800/30 transition-colors group">
+                  <TableRow key={community.id} className="border-border hover:bg-muted/30 transition-colors group">
                     <TableCell className="pl-6 py-4">
                       <div className="flex items-center gap-4">
-                        <div className="h-10 w-10 rounded-xl bg-slate-950 border border-slate-800 p-1.5 shrink-0 group-hover:scale-110 transition-transform">
+                        <div className="h-10 w-10 rounded-xl bg-muted border border-border p-1.5 shrink-0 group-hover:scale-110 transition-transform">
                           <img 
                             src={getFaviconUrl(community.websiteUrl)} 
                             alt="" 
@@ -264,8 +266,8 @@ const AdminCommunities = () => {
                           />
                         </div>
                         <div className="flex flex-col">
-                          <span className="font-bold text-slate-100 leading-tight">{community.name}</span>
-                          <span className="text-[10px] text-slate-500 font-mono flex items-center gap-1 mt-1">
+                          <span className="font-bold text-foreground leading-tight">{community.name}</span>
+                          <span className="text-[10px] text-muted-foreground font-mono flex items-center gap-1 mt-1">
                             <ExternalLink size={10} />
                             {community.websiteUrl ? new URL(community.websiteUrl.startsWith('http') ? community.websiteUrl : `https://${community.websiteUrl}`).hostname : 'No Website'}
                           </span>
@@ -273,12 +275,12 @@ const AdminCommunities = () => {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="bg-slate-950/50 border-slate-800 text-slate-400 font-bold text-[9px] uppercase tracking-widest">
+                      <Badge variant="outline" className="bg-muted/50 border-border text-muted-foreground font-bold text-[9px] uppercase tracking-widest">
                         {community.domain}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <span className={`text-[10px] font-black tracking-widest uppercase ${community.type === 'GLOBAL' ? 'text-blue-400' : 'text-amber-500'}`}>
+                      <span className={`text-[10px] font-black tracking-widest uppercase ${community.type === 'GLOBAL' ? 'text-primary' : 'text-amber-500'}`}>
                         {community.type}
                       </span>
                     </TableCell>
@@ -301,7 +303,7 @@ const AdminCommunities = () => {
                         variant="ghost"
                         size="sm"
                         onClick={() => openEditModal(community)}
-                        className="h-8 w-8 p-0 text-slate-500 hover:text-blue-500 hover:bg-blue-500/10 border border-transparent hover:border-blue-500/20"
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10 border border-transparent hover:border-primary/20"
                       >
                         <Pencil className="h-4 w-4" />
                       </Button>
@@ -309,7 +311,7 @@ const AdminCommunities = () => {
                         variant="ghost"
                         size="sm"
                         onClick={() => handleDeleteCommunity(community.id)}
-                        className="h-8 w-8 p-0 text-slate-600 hover:text-red-500 hover:bg-red-500/10 border border-transparent hover:border-red-500/20"
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 border border-transparent hover:border-destructive/20"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -349,26 +351,26 @@ const AdminCommunities = () => {
 
       {/* Create/Edit Community Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto bg-slate-950 border-slate-800 text-slate-100 p-0 overflow-hidden">
+        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto bg-background border-border text-foreground p-0 overflow-hidden">
           <div className="h-2 bg-primary w-full" />
           
-          <DialogHeader className="px-6 pt-6 pb-4 border-b border-slate-800/50 bg-slate-900/50">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border bg-muted/30">
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-xl bg-primary/10 text-primary border border-primary/20">
                 {modalMode === 'CREATE' ? <PlusCircle size={24} /> : <Pencil size={24} />}
               </div>
               <div>
-                <DialogTitle className="text-xl font-black uppercase tracking-tight">
+                <DialogTitle className="text-xl font-bold tracking-tight">
                   {modalMode === 'CREATE' ? 'Create' : 'Edit'} {createType} Community
                 </DialogTitle>
-                <DialogDescription className="text-slate-500 text-xs font-bold uppercase tracking-wider mt-0.5">
+                <DialogDescription className="text-muted-foreground text-xs font-medium mt-0.5">
                   {modalMode === 'CREATE' ? 'Establish a new hub for discovery' : 'Update existing hub details'}
                 </DialogDescription>
               </div>
             </div>
           </DialogHeader>
 
-          <form onSubmit={(e) => { e.preventDefault(); handleSubmit(); }} className="px-6 py-6 space-y-8 bg-slate-950">
+          <form onSubmit={(e) => { e.preventDefault(); handleSubmit(); }} className="px-6 py-6 space-y-8 bg-card/30">
             {/* Section 1: Basic Info */}
             <div className="space-y-4">
               <div className="flex items-center gap-2 mb-2">
@@ -378,7 +380,7 @@ const AdminCommunities = () => {
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="space-y-2">
-                  <Label htmlFor="name" className="text-[10px] uppercase font-black text-slate-400 tracking-widest">
+                  <Label htmlFor="name" className="text-xs font-bold text-muted-foreground">
                     Community Name <span className="text-primary">*</span>
                   </Label>
                   <Input 
@@ -388,11 +390,11 @@ const AdminCommunities = () => {
                     value={formData.name}
                     onChange={handleChange}
                     required
-                    className="bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm h-11"
+                    className="bg-muted/50 border-border focus:border-primary/50 transition-all text-sm h-11"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="domain" className="text-[10px] uppercase font-black text-slate-400 tracking-widest">
+                  <Label htmlFor="domain" className="text-xs font-bold text-muted-foreground">
                     Domain/Category <span className="text-primary">*</span>
                   </Label>
                   <Input 
@@ -402,13 +404,13 @@ const AdminCommunities = () => {
                     value={formData.domain}
                     onChange={handleChange}
                     required
-                    className="bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm h-11"
+                    className="bg-muted/50 border-border focus:border-primary/50 transition-all text-sm h-11"
                   />
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="description" className="text-[10px] uppercase font-black text-slate-400 tracking-widest">Description <span className="text-primary">*</span></Label>
+                <Label htmlFor="description" className="text-xs font-bold text-muted-foreground">Description <span className="text-primary">*</span></Label>
                 <Textarea 
                   id="description" 
                   name="description" 
@@ -416,7 +418,7 @@ const AdminCommunities = () => {
                   value={formData.description}
                   onChange={handleChange}
                   required
-                  className="min-h-[100px] bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm"
+                  className="min-h-[100px] bg-muted/50 border-border focus:border-primary/50 transition-all text-sm"
                 />
               </div>
             </div>
@@ -430,35 +432,35 @@ const AdminCommunities = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="space-y-2">
-                  <Label htmlFor="websiteUrl" className={`text-[10px] uppercase font-black tracking-widest ${urlError ? "text-destructive" : "text-slate-400"}`}>
+                  <Label htmlFor="websiteUrl" className={`text-xs font-bold ${urlError ? "text-destructive" : "text-muted-foreground"}`}>
                     Official Website
                   </Label>
                   <div className="relative">
-                    <Globe size={14} className={`absolute left-3 top-1/2 -translate-y-1/2 ${urlError ? "text-destructive" : "text-slate-600"}`} />
+                    <Globe size={14} className={`absolute left-3 top-1/2 -translate-y-1/2 ${urlError ? "text-destructive" : "text-muted-foreground/50"}`} />
                     <Input 
                       id="websiteUrl" 
                       name="websiteUrl" 
                       placeholder="https://community.org" 
                       value={formData.websiteUrl}
                       onChange={handleChange}
-                      className={`pl-10 bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm h-11 ${urlError ? "border-destructive ring-1 ring-destructive" : ""}`}
+                      className={`pl-10 bg-muted/50 border-border focus:border-primary/50 transition-all text-sm h-11 ${urlError ? "border-destructive ring-1 ring-destructive" : ""}`}
                     />
                   </div>
                   {urlError && <p className="text-[10px] text-destructive mt-1 font-bold italic">{urlError}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="location" className="text-[10px] uppercase font-black text-slate-400 tracking-widest">
+                  <Label htmlFor="location" className="text-xs font-bold text-muted-foreground">
                     Location Tags
                   </Label>
                   <div className="relative">
-                    <MapPin size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" />
+                    <MapPin size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/50" />
                     <Input 
                       id="location" 
                       name="location" 
                       placeholder="e.g. Chennai, Bangalore" 
                       value={formData.location}
                       onChange={handleChange}
-                      className="pl-10 bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm h-11"
+                      className="pl-10 bg-muted/50 border-border focus:border-primary/50 transition-all text-sm h-11"
                     />
                   </div>
                 </div>
@@ -485,14 +487,14 @@ const AdminCommunities = () => {
                     <div key={index} className="space-y-1">
                       <div className="flex gap-2">
                         <div className="relative flex-1 group">
-                          <div className={`absolute left-3 top-1/2 -translate-y-1/2 transition-colors ${socialError?.index === index ? "text-destructive" : "text-slate-500 group-focus-within:text-primary"}`}>
+                          <div className={`absolute left-3 top-1/2 -translate-y-1/2 transition-colors ${socialError?.index === index ? "text-destructive" : "text-muted-foreground/50 group-focus-within:text-primary"}`}>
                             {getSocialIcon(link)}
                           </div>
                           <Input 
                             placeholder="Paste link here (LinkedIn, Twitter, Discord, etc.)" 
                             value={link}
                             onChange={(e) => handleSocialLinkChange(index, e.target.value)}
-                            className={`pl-10 bg-slate-900 border-slate-800 focus:border-primary/50 transition-all text-sm h-11 ${socialError?.index === index ? "border-destructive ring-1 ring-destructive" : ""}`}
+                            className={`pl-10 bg-muted/50 border-border focus:border-primary/50 transition-all text-sm h-11 ${socialError?.index === index ? "border-destructive ring-1 ring-destructive" : ""}`}
                           />
                         </div>
                         <Button 
@@ -512,20 +514,20 @@ const AdminCommunities = () => {
               </div>
             </div>
 
-            <DialogFooter className="pt-6 border-t border-slate-800/50 flex flex-col sm:flex-row gap-3">
+            <DialogFooter className="pt-6 border-t border-border flex flex-col sm:flex-row gap-3">
               <Button 
                 type="button" 
                 variant="ghost" 
                 onClick={() => setIsModalOpen(false)} 
                 disabled={isProcessing}
-                className="text-slate-500 hover:text-slate-100 font-bold uppercase text-[10px] tracking-widest"
+                className="text-muted-foreground hover:text-foreground font-bold text-xs"
               >
                 Discard
               </Button>
               <Button 
                 type="submit" 
                 disabled={isProcessing} 
-                className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-xl shadow-primary/10 font-black uppercase text-[10px] tracking-[0.2em] h-11 px-8"
+                className="font-bold text-xs h-11 px-8"
               >
                 {isProcessing ? "Processing..." : modalMode === 'CREATE' ? "Create Hub" : "Update Hub"}
               </Button>

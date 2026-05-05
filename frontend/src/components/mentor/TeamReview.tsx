@@ -162,7 +162,7 @@ const TeamReview = () => {
   return (
     <div className="max-w-7xl mx-auto space-y-8 pb-24 px-4 md:px-0">
       {/* Dynamic Navigation Bar */}
-      <div className="flex items-center justify-between bg-card/30 backdrop-blur-md p-3 rounded-2xl border border-white/5 shadow-xl">
+      <div className="flex items-center justify-between bg-card p-3 rounded-xl border border-border/50 shadow-sm">
         <Button variant="ghost" className="hover:bg-primary/10 transition-colors" onClick={() => navigate(-1)}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Mentor Portal
         </Button>
@@ -181,32 +181,32 @@ const TeamReview = () => {
       </div>
 
       {/* Hero Section */}
-      <div className="relative group overflow-hidden rounded-[2.5rem] border border-white/10 bg-[#0a0a0b] p-1 shadow-2xl transition-all duration-700 hover:border-primary/30">
+      <div className="relative group overflow-hidden rounded-[2.5rem] bg-card p-1 shadow-sm border border-border/50 transition-all duration-700 hover:border-primary/30">
         <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-cyan-500/5 opacity-50" />
         <div className="relative flex flex-col md:flex-row justify-between items-center gap-8 p-10 md:p-14 z-10">
           <div className="space-y-4 text-center md:text-left max-w-2xl">
-            <h1 className="text-4xl md:text-6xl font-black tracking-tighter text-white uppercase italic leading-none">
-              {String(overview.insights?.repoMetadata?.description || "Project Analytics")}
+            <h1 className="text-3xl md:text-4xl font-bold text-foreground">
+              {String(overview.insights?.repoMetadata?.description || "Project Overview")}
             </h1>
-            <p className="text-lg text-muted-foreground font-medium tracking-tight">
-              Comprehensive technical velocity and integrity audit for <span className="text-white">Team {teamId?.split('-')[0]}</span>.
+            <p className="text-base text-muted-foreground mt-2">
+              Project progress and team activity for <span className="text-foreground font-medium">Team {teamId?.split('-')[0]}</span>.
             </p>
           </div>
-          <div className="flex flex-col items-center justify-center p-8 rounded-full bg-white/5 border border-white/10 ring-8 ring-primary/5 shadow-2xl group-hover:scale-105 transition-transform duration-700">
-             <span className="text-[10px] font-black uppercase tracking-[0.3em] text-primary mb-1">Integrity</span>
-             <span className="text-5xl font-black tracking-tighter text-white">{overview.insights?.integrityScore}%</span>
-             <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mt-1">Verified Audit</span>
+          <div className="flex flex-col items-center justify-center p-8 rounded-full bg-muted/50 border border-border/50 ring-4 ring-primary/10 shadow-sm group-hover:scale-105 transition-transform duration-700">
+             <span className="text-xs font-medium uppercase tracking-wider text-primary mb-1">Health</span>
+             <span className="text-4xl font-bold text-foreground">{overview.insights?.integrityScore}%</span>
+             <span className="text-xs font-medium uppercase text-muted-foreground mt-1">Score</span>
           </div>
         </div>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-8">
         <div className="flex justify-center md:justify-start">
-          <TabsList className="bg-card/40 backdrop-blur-sm border border-white/5 p-1 h-auto rounded-xl">
-            <TabsTrigger value="overview" className="flex items-center gap-2 py-2 px-6 rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white transition-all font-bold tracking-tight">
+          <TabsList className="bg-card/60 border border-border/50 p-1 h-auto rounded-xl">
+            <TabsTrigger value="overview" className="flex items-center gap-2 py-2 px-6 rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white transition-all font-medium">
               <LayoutDashboard className="h-4 w-4" /> Project Overview
             </TabsTrigger>
-            <TabsTrigger value="weekly" className="flex items-center gap-2 py-2 px-6 rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white transition-all font-bold tracking-tight">
+            <TabsTrigger value="weekly" className="flex items-center gap-2 py-2 px-6 rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white transition-all font-medium">
               <CalendarClock className="h-4 w-4" /> Weekly Reviews
             </TabsTrigger>
           </TabsList>
@@ -219,56 +219,56 @@ const TeamReview = () => {
               { label: "Tech Stack", val: Object.keys(overview.insights?.languages || {}).slice(0, 3).join(", ") || "No detection", sub: "Auto-detected primary", icon: Code2 },
               { label: "Team Members", val: overview.members?.map((m: any) => (m.name || m.username || 'User').split(' ')[0]).join(", ") || "None", sub: `${overview.members?.length || 0} contributors`, icon: Users },
             ].map((stat, i) => (
-              <Card key={i} className="bg-[#0a0a0b]/60 backdrop-blur-xl border-white/5 overflow-hidden relative group hover:border-primary/20 transition-colors">
+              <Card key={i} className="bg-card border-border/50 overflow-hidden relative group hover:border-primary/20 transition-colors">
                 <CardHeader className="p-6 pb-2">
                   <stat.icon className="h-5 w-5 text-primary/40 group-hover:text-primary transition-colors" />
                 </CardHeader>
                 <CardContent className="px-6 pb-6 pt-0">
-                  <div className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-1">{stat.label}</div>
-                  <div className="text-lg font-bold text-white/90 line-clamp-1">{stat.val}</div>
-                  <div className="text-[10px] font-bold text-primary/60 uppercase mt-1 tracking-tighter">{stat.sub}</div>
+                  <div className="text-sm font-medium text-muted-foreground mb-1">{stat.label}</div>
+                  <div className="text-xl font-semibold text-foreground line-clamp-1">{stat.val}</div>
+                  <div className="text-xs text-muted-foreground mt-1">{stat.sub}</div>
                 </CardContent>
               </Card>
             ))}
             
             <Dialog>
               <DialogTrigger asChild>
-                <Card className="cursor-pointer bg-primary/5 border-primary/20 hover:bg-primary/10 transition-all relative overflow-hidden group shadow-lg shadow-primary/5">
+                <Card className="cursor-pointer bg-primary/5 border-primary/20 hover:bg-primary/10 transition-all relative overflow-hidden group shadow-sm border border-border/40 shadow-primary/5">
                   <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                   <CardHeader className="p-6 pb-2 flex-row items-center justify-between">
                      <TrendingUp className="h-5 w-5 text-primary animate-pulse" />
-                     <Badge className="bg-primary text-white text-[9px] font-black uppercase">Click to Verify</Badge>
+                     <Badge className="bg-primary text-white text-xs font-medium">Details</Badge>
                   </CardHeader>
                   <CardContent className="px-6 pb-6 pt-0 text-center md:text-left">
-                    <div className="text-xs font-black uppercase tracking-widest text-primary/70 mb-1">Final Score</div>
-                    <div className="text-3xl font-black text-white tracking-tighter">{overview.insights?.integrityScore}%</div>
+                    <div className="text-sm font-medium text-primary/70 mb-1">Health Score</div>
+                    <div className="text-3xl font-bold text-foreground">{overview.insights?.integrityScore}%</div>
                   </CardContent>
                 </Card>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[500px] bg-[#0a0a0b] border-white/10 rounded-[2rem] p-0 overflow-hidden">
+              <DialogContent className="sm:max-w-[500px] bg-background border-border rounded-xl p-0 overflow-hidden">
                 <div className="p-8 pb-4">
                   <DialogHeader>
-                    <DialogTitle className="flex items-center gap-3 text-3xl font-black tracking-tighter uppercase italic">
-                      <CheckCircle2 className="text-primary h-8 w-8" />
-                      Authenticity Audit
+                    <DialogTitle className="flex items-center gap-3 text-xl font-semibold">
+                      <CheckCircle2 className="text-primary h-6 w-6" />
+                      System Health Checks
                     </DialogTitle>
-                    <CardDescription className="text-sm font-medium leading-relaxed mt-2">
-                      Our system verifies project authenticity by cross-referencing real-time GitHub signals with historical development patterns.
+                    <CardDescription className="text-sm text-muted-foreground mt-2">
+                      System verifies project health by cross-referencing GitHub signals and development activity.
                     </CardDescription>
                   </DialogHeader>
                 </div>
                 <div className="px-8 py-6 space-y-4 max-h-[400px] overflow-y-auto custom-scrollbar">
                   {overview.insights?.integrityDetails?.map((check: any, i: number) => (
-                    <div key={i} className="flex items-center justify-between p-5 rounded-3xl bg-white/5 border border-white/5 transition-all hover:bg-white/10">
+                    <div key={i} className="flex items-center justify-between p-5 rounded-xl bg-white/5 border border-white/5 transition-all hover:bg-white/10">
                       <div className="flex items-center gap-4">
                         <div className={cn(
-                          "h-10 w-10 rounded-2xl flex items-center justify-center shadow-lg",
+                          "h-10 w-10 rounded-xl flex items-center justify-center shadow-sm border border-border/40",
                           check.status === 'PASS' ? "bg-green-500/10 text-green-500" : 
                           check.status === 'WARN' ? "bg-amber-500/10 text-amber-500" : "bg-red-500/10 text-red-500"
                         )}>
                           <CheckCircle2 size={20} />
                         </div>
-                        <span className="text-sm font-bold tracking-tight text-white/80">{check.label}</span>
+                        <span className="text-sm font-medium text-white/80">{check.label}</span>
                       </div>
                       <Badge variant="outline" className="font-mono text-xs bg-black/40 border-white/10 text-white/60 px-3 py-1">
                         {check.value}
@@ -276,9 +276,9 @@ const TeamReview = () => {
                     </div>
                   ))}
                 </div>
-                <div className="p-8 bg-primary/5 border-t border-white/10">
-                  <p className="text-xs text-muted-foreground italic text-center font-medium">
-                    "High integrity scores reflect consistent, distributed effort across the project lifecycle."
+                <div className="p-6 bg-primary/5 border-t border-white/10">
+                  <p className="text-xs text-muted-foreground text-center">
+                    "High health scores reflect consistent, distributed effort across the project lifecycle."
                   </p>
                 </div>
               </DialogContent>
@@ -286,10 +286,10 @@ const TeamReview = () => {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <Card className="lg:col-span-4 bg-[#0a0a0b]/40 backdrop-blur-xl border-white/5">
+            <Card className="lg:col-span-4 bg-card border-border/50">
               <CardHeader className="px-8 pt-8">
-                <CardTitle className="text-2xl font-black tracking-tighter uppercase">Contributor Mix</CardTitle>
-                <CardDescription className="font-medium">Work distribution across members</CardDescription>
+                <CardTitle className="text-xl font-semibold">Contributor Mix</CardTitle>
+                <CardDescription>Work distribution across members</CardDescription>
               </CardHeader>
               <CardContent className="px-8 pb-8 flex flex-col items-center">
                 <div className="w-full h-[280px] relative">
@@ -331,19 +331,19 @@ const TeamReview = () => {
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-[11px] uppercase tracking-[0.3em] text-muted-foreground font-black">Total</span>
-                    <span className="text-4xl font-black text-white tracking-tighter leading-none">{overview.insights?.totalCommits || 0}</span>
-                    <span className="text-[11px] uppercase tracking-widest text-primary/60 font-black mt-1">Commits</span>
+                    <span className="text-sm font-medium text-muted-foreground">Total</span>
+                    <span className="text-3xl font-bold text-white leading-none mt-1">{overview.insights?.totalCommits || 0}</span>
+                    <span className="text-sm text-primary/60 mt-1">Commits</span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-x-10 gap-y-4 mt-8 w-full">
                   {(overview.contributions || []).map((c: any, i: number) => (
                     <div key={c.name} className="flex items-center gap-3 group">
-                      <div className="w-3 h-3 rounded-full shadow-[0_0_8px_rgba(0,0,0,0.5)]" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                      <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
                       <div className="flex flex-col">
-                        <span className="text-xs font-black text-white/90 group-hover:text-primary transition-colors">{c.name.split(' ')[0]}</span>
-                        <span className="text-[10px] text-muted-foreground font-bold">{c.percentage}% velocity</span>
+                        <span className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">{c.name.split(' ')[0]}</span>
+                        <span className="text-xs text-muted-foreground">{c.percentage}% contribution</span>
                       </div>
                     </div>
                   ))}
@@ -351,69 +351,69 @@ const TeamReview = () => {
               </CardContent>
             </Card>
 
-            <Card className="lg:col-span-8 bg-[#0a0a0b]/40 backdrop-blur-xl border-white/5">
+            <Card className="lg:col-span-8 bg-card border-border/50">
               <CardHeader className="px-8 pt-8">
-                <CardTitle className="text-2xl font-black tracking-tighter uppercase">Activity Audit</CardTitle>
-                <CardDescription className="font-medium">Real-time status of team engagement</CardDescription>
+                <CardTitle className="text-xl font-semibold">Team Activity</CardTitle>
+                <CardDescription>Real-time status of team engagement</CardDescription>
               </CardHeader>
               <CardContent className="px-8 pb-8 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {(overview.members || []).map((member: any) => (
-                    <div key={member.username} className="flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/5 transition-all hover:border-white/10 group">
+                    <div key={member.username} className="flex items-center justify-between p-4 rounded-xl bg-muted/50 border border-border/50 transition-all hover:border-primary/30 group">
                       <div className="flex items-center gap-4">
                         <div className={cn(
-                          "w-2.5 h-2.5 rounded-full shadow-[0_0_10px]",
+                          "w-2.5 h-2.5 rounded-full shadow-sm",
                           member.isActive ? "bg-green-500 shadow-green-500/40" : "bg-red-400 shadow-red-400/40"
                         )} />
                         <div className="flex flex-col">
-                           <span className="font-black text-sm text-white/90 group-hover:text-white transition-colors">{member.name}</span>
-                           <span className="text-[10px] text-muted-foreground font-bold tracking-tight">@{member.username}</span>
+                           <span className="font-medium text-sm text-foreground group-hover:text-primary transition-colors">{member.name}</span>
+                           <span className="text-xs text-muted-foreground">@{member.username}</span>
                         </div>
                       </div>
-                      <Badge variant={member.isActive ? "secondary" : "destructive"} className="text-[9px] font-black uppercase tracking-widest px-3 py-1">
-                        {member.isActive ? "Active Engagement" : "No Signal"}
+                      <Badge variant={member.isActive ? "secondary" : "destructive"} className="text-xs font-medium px-3 py-1">
+                        {member.isActive ? "Active" : "Inactive"}
                       </Badge>
                     </div>
                   ))}
                 </div>
                 
-                <Separator className="bg-white/5" />
+                <Separator className="bg-border/50" />
                 
                 {!githubConnected && (
                   <div className="p-6 bg-amber-500/5 border border-amber-500/20 rounded-[2rem] flex items-start gap-5">
-                    <div className="p-3 bg-amber-500/10 rounded-2xl text-amber-500">
+                    <div className="p-3 bg-amber-500/10 rounded-xl text-amber-500">
                       <AlertCircle className="h-6 w-6" />
                     </div>
                     <div>
-                      <p className="text-base font-black text-amber-500 uppercase tracking-tight">GitHub Infrastructure Offline</p>
-                      <p className="text-sm text-amber-500/70 font-medium leading-relaxed mt-1">Repository lead has not connected credentials. Deep technical insights are currently disabled.</p>
+                      <p className="text-base font-semibold text-amber-500">GitHub Connection Missing</p>
+                      <p className="text-sm text-amber-500/70 mt-1">Repository lead has not connected credentials. Deep technical insights are currently disabled.</p>
                     </div>
                   </div>
                 )}
                 
                 <div className="space-y-4 pt-4">
-                  <h4 className="text-xs font-black uppercase tracking-[0.3em] text-primary/60 flex items-center gap-2">
-                    <TrendingUp size={14} /> Roadmap Milestones
+                  <h4 className="text-sm font-medium text-primary flex items-center gap-2">
+                    <TrendingUp size={14} /> Project Milestones
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {overview.milestones?.length > 0 ? overview.milestones.map((m: any, i: number) => (
-                      <div key={m.id || i} className="flex items-center justify-between p-4 rounded-2xl bg-white/[0.02] border border-white/5 hover:bg-white/[0.04] transition-all group">
+                      <div key={m.id || i} className="flex items-center justify-between p-4 rounded-xl bg-muted/30 border border-border/50 hover:bg-muted/50 transition-all group">
                         <div className="flex items-center gap-3">
                           <div className={cn(
                              "h-6 w-6 rounded-lg flex items-center justify-center transition-all",
-                             m.isCompleted ? "bg-primary/20 text-primary shadow-lg shadow-primary/10" : "bg-white/5 text-muted-foreground"
+                             m.isCompleted ? "bg-primary/20 text-primary shadow-sm border border-border/40 shadow-primary/10" : "bg-muted text-muted-foreground"
                           )}>
                             <CheckCircle2 size={14} className={cn(m.isCompleted ? "animate-in zoom-in" : "")} />
                           </div>
                           <span className={cn(
                             "text-sm font-bold tracking-tight transition-colors",
-                            m.isCompleted ? "text-white/40 line-through" : "text-white/80 group-hover:text-white"
+                            m.isCompleted ? "text-muted-foreground/40 line-through" : "text-foreground group-hover:text-primary"
                           )}>{m.title}</span>
                         </div>
                         {m.targetDate && <span className="text-[10px] font-black text-muted-foreground uppercase tracking-tighter">{format(new Date(m.targetDate), 'MMM dd')}</span>}
                       </div>
                     )) : (
-                      <div className="col-span-full py-8 text-center bg-white/5 rounded-3xl border border-dashed border-white/10">
+                      <div className="col-span-full py-8 text-center bg-muted/30 rounded-xl border border-dashed border-border/50">
                         <p className="text-sm text-muted-foreground font-medium italic opacity-40">No strategic milestones flagged.</p>
                       </div>
                     )}
@@ -426,8 +426,8 @@ const TeamReview = () => {
 
         <TabsContent value="weekly" className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-700">
           <div className="flex flex-col gap-2 border-l-4 border-primary pl-6 py-2 mb-4">
-             <h2 className="text-3xl font-black tracking-tighter uppercase italic text-white">Review Pipeline</h2>
-             <p className="text-muted-foreground text-sm font-medium uppercase tracking-widest opacity-70">Audit logs and guidance deployment</p>
+             <h2 className="text-2xl font-semibold text-foreground">Weekly Reviews</h2>
+             <p className="text-muted-foreground text-sm">Review team logs and provide feedback</p>
           </div>
 
           <div className="grid gap-12">
@@ -438,8 +438,8 @@ const TeamReview = () => {
               
               return (
                 <Card key={log.id} className={cn(
-                   "group overflow-hidden border-white/5 bg-[#0a0a0b]/60 backdrop-blur-xl shadow-2xl transition-all duration-500",
-                   isReviewed ? "hover:border-primary/20" : "border-dashed border-primary/20 bg-primary/[0.02]"
+                   "group overflow-hidden bg-card border-border/50 shadow-sm transition-all duration-500",
+                   isReviewed ? "hover:border-primary/20" : "border-border/50"
                 )}>
                   {/* Premium Gradient Accent */}
                   <div className={cn(
@@ -451,31 +451,31 @@ const TeamReview = () => {
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                       <div className="flex items-center gap-6">
                         <div className={cn(
-                          "h-16 w-16 rounded-3xl flex items-center justify-center transition-all duration-500 shadow-xl",
-                          isReviewed ? "bg-primary/10 text-primary ring-1 ring-primary/20" : "bg-muted/20 text-muted-foreground ring-1 ring-white/5 opacity-50"
+                          "h-16 w-16 rounded-xl flex items-center justify-center transition-all duration-500 shadow-sm border border-border/50",
+                          isReviewed ? "bg-primary/10 text-primary ring-1 ring-primary/20" : "bg-muted/20 text-muted-foreground ring-1 ring-border/50 opacity-50"
                         )}>
                           <CalendarClock size={32} />
                         </div>
                         <div>
-                          <h3 className="text-3xl font-black tracking-tighter text-white uppercase italic leading-none">
+                          <h3 className="text-2xl font-semibold text-foreground">
                             Week of {format(new Date(log.weekStart), 'MMMM dd')}
-                            <span className="text-primary/40 ml-3 font-medium tracking-normal not-italic">— {format(new Date(log.weekStart), 'yyyy')}</span>
+                            <span className="text-primary/40 ml-3 font-medium">— {format(new Date(log.weekStart), 'yyyy')}</span>
                           </h3>
                           <div className="flex items-center gap-3 mt-3">
                              <Badge variant={isReviewed ? "secondary" : "outline"} className={cn(
-                               "text-[10px] uppercase tracking-[0.2em] font-black px-3 py-0.5",
-                               isReviewed ? "bg-primary/20 text-primary border-primary/30" : "bg-transparent text-muted-foreground border-white/10"
+                               "text-xs font-medium px-3 py-0.5",
+                               isReviewed ? "bg-primary/20 text-primary border-primary/30" : "bg-transparent text-muted-foreground border-border/50"
                              )}>
-                               {isReviewed ? "Audit Finalized" : "Pending Review"}
+                               {isReviewed ? "Reviewed" : "Needs Review"}
                              </Badge>
-                             <div className="h-1 w-1 rounded-full bg-white/20" />
-                             <span className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] flex items-center gap-1.5">
+                             <div className="h-1 w-1 rounded-full bg-border/50" />
+                             <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                                 <GitCommit size={14} className="text-primary/40" />
-                                {totalCommits} Commits Captured
+                                {totalCommits} Commits
                              </span>
                              {isLowActivity && (
-                               <Badge variant="secondary" className="text-[9px] font-black uppercase tracking-widest px-2 ml-2 bg-amber-500/10 text-amber-500 border-amber-500/20">
-                                 Low Velocity
+                               <Badge variant="secondary" className="text-xs font-medium px-2 ml-2 bg-amber-500/10 text-amber-500 border-amber-500/20">
+                                 Low Activity
                                </Badge>
                              )}
                           </div>
@@ -489,11 +489,11 @@ const TeamReview = () => {
                       {/* AI Summary Section */}
                       <div className="lg:col-span-7 space-y-8">
                          <div className="space-y-5">
-                            <h4 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary/70 flex items-center gap-3">
-                              <Activity size={16} /> Technical velocity summary
+                            <h4 className="text-sm font-semibold text-primary flex items-center gap-3">
+                              <Activity size={16} /> AI Summary
                             </h4>
-                            <div className="bg-white/[0.03] rounded-[2rem] p-8 border border-white/5 ring-1 ring-white/[0.02] shadow-inner max-h-[400px] overflow-y-auto custom-scrollbar">
-                              <div className="text-[15px] text-white/70 leading-[1.8] space-y-4 font-medium">
+                            <div className="bg-muted/30 rounded-[2rem] p-8 border border-border/50 shadow-inner max-h-[400px] overflow-y-auto custom-scrollbar">
+                               <div className="text-[15px] text-foreground/80 leading-[1.8] space-y-4 font-medium">
                                 {log.summary ? String(log.summary).split('\n').map((line: string, i: number) => {
                                   const isBullet = line.trim().startsWith('*') || line.trim().startsWith('-');
                                   return (
@@ -507,16 +507,16 @@ const TeamReview = () => {
                                 }) : (
                                   <div className="flex flex-col items-center justify-center py-6 text-center space-y-4">
                                     <AlertCircle size={32} className="text-muted-foreground opacity-50 mb-2" />
-                                    <p className="text-white/60 text-sm font-medium">AI Summary pending generation.</p>
+                                    <p className="text-muted-foreground text-sm font-medium">AI Summary pending generation.</p>
                                     <Button 
                                       onClick={() => generateSummaryMutation.mutate(log.weekStart)}
                                       disabled={generatingWeek === log.weekStart}
-                                      className="bg-primary hover:bg-primary/90 text-white shadow-xl shadow-primary/20 transition-all font-bold tracking-tight px-6"
+                                      className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm border border-border/50 shadow-primary/20 transition-all font-semibold px-6"
                                     >
                                       {generatingWeek === log.weekStart ? (
-                                        <><Activity className="mr-2 h-4 w-4 animate-spin" /> Generating AI Summary...</>
+                                        <><Activity className="mr-2 h-4 w-4 animate-spin" /> Generating...</>
                                       ) : (
-                                        <><Activity className="mr-2 h-4 w-4" /> Generate AI Summary</>
+                                        <><Activity className="mr-2 h-4 w-4" /> Generate Summary</>
                                       )}
                                     </Button>
                                   </div>
@@ -525,17 +525,17 @@ const TeamReview = () => {
                             </div>
                          </div>
 
-                         <div className="pt-6 border-t border-white/5">
-                            <h4 className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground/50 mb-5">Contributor Metrics</h4>
+                         <div className="pt-6 border-t border-border/50">
+                            <h4 className="text-sm font-medium text-muted-foreground mb-5">Contributor Metrics</h4>
                             <div className="flex flex-wrap gap-3">
                               {Object.entries(log.commits || {}).length > 0 ? Object.entries(log.commits).map(([author, count]: [string, any]) => (
-                                <div key={author} className="flex items-center gap-3 bg-white/5 px-4 py-2 rounded-2xl border border-white/5 hover:bg-primary/5 transition-all duration-300 group/author">
-                                  <div className="h-7 w-7 rounded-xl bg-primary/10 flex items-center justify-center text-[11px] font-black text-primary ring-1 ring-primary/20">
+                                <div key={author} className="flex items-center gap-3 bg-muted/50 px-4 py-2 rounded-xl border border-border/50 hover:bg-primary/5 transition-all duration-300 group/author">
+                                  <div className="h-7 w-7 rounded-xl bg-primary/10 flex items-center justify-center text-xs font-semibold text-primary ring-1 ring-primary/20">
                                     {author[0].toUpperCase()}
                                   </div>
-                                  <span className="text-xs font-bold text-white/50 group-hover/author:text-white/90 transition-colors">{author}</span>
-                                  <div className="h-1 w-1 rounded-full bg-white/10" />
-                                  <span className="text-xs font-black text-primary">{count}</span>
+                                  <span className="text-sm font-medium text-muted-foreground group-hover/author:text-foreground transition-colors">{author}</span>
+                                  <div className="h-1 w-1 rounded-full bg-border/50" />
+                                  <span className="text-sm font-bold text-primary">{count}</span>
                                 </div>
                               )) : <p className="text-xs italic text-muted-foreground font-medium opacity-30">No recorded activity for this period.</p>}
                             </div>
@@ -544,20 +544,20 @@ const TeamReview = () => {
 
                       {/* Mentor Input Section */}
                       <div className="lg:col-span-5">
-                        <div className="bg-[#0d0d0f] rounded-[2.5rem] p-10 border border-white/10 relative overflow-hidden flex flex-col shadow-2xl">
+                        <div className="bg-card rounded-[2.5rem] p-10 relative overflow-hidden flex flex-col shadow-sm border border-border/50">
                            <div className="absolute -right-6 -top-6 p-10 opacity-[0.02] group-hover:rotate-12 group-hover:scale-110 transition-all duration-1000">
-                              <MessageSquare size={160} className="text-white" />
+                              <MessageSquare size={160} className="text-foreground" />
                            </div>
                            
                            <div className="relative z-10 flex flex-col space-y-8">
                               <div className="flex items-center justify-between">
                                  <div className="flex items-center gap-4">
-                                    <div className="h-12 w-12 rounded-2xl bg-white/5 flex items-center justify-center text-primary shadow-inner ring-1 ring-white/10">
-                                       <MessageSquare size={24} />
-                                    </div>
-                                    <div>
-                                       <h4 className="text-sm font-black uppercase tracking-[0.2em] text-white/90">Mentor Guidance</h4>
-                                       <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-tighter">Academic Response Layer</p>
+                                     <div className="h-12 w-12 rounded-xl bg-muted flex items-center justify-center text-primary shadow-inner ring-1 ring-border/50">
+                                        <MessageSquare size={24} />
+                                     </div>
+                                     <div>
+                                        <h4 className="text-lg font-semibold text-foreground">Mentor Feedback</h4>
+                                       <p className="text-sm text-muted-foreground">Provide your weekly feedback here</p>
                                     </div>
                                  </div>
                               </div>
@@ -571,9 +571,9 @@ const TeamReview = () => {
                                 />
                               </div>
                               
-                              <div className="flex items-center gap-2.5 text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-40">
+                              <div className="flex items-center gap-2.5 text-xs font-medium text-muted-foreground opacity-60">
                                  <Clock size={14} />
-                                 System Ready for Deployment
+                                 Ready to Save
                               </div>
                            </div>
                         </div>
@@ -586,10 +586,10 @@ const TeamReview = () => {
           </div>
 
           {/* Simple Timeline Visualization */}
-          <Card className="bg-[#0a0a0b]/60 backdrop-blur-xl border-white/5 overflow-hidden">
+          <Card className="bg-card border-border/50 overflow-hidden">
             <CardHeader className="px-10 pt-10">
-              <CardTitle className="text-2xl font-black tracking-tighter uppercase italic">Technical Velocity Timeline</CardTitle>
-              <CardDescription className="font-medium">Audit of commit density over the last 30 days</CardDescription>
+              <CardTitle className="text-xl font-semibold">Activity Timeline</CardTitle>
+              <CardDescription>Commit history over the last 30 days</CardDescription>
             </CardHeader>
             <CardContent className="h-[300px] px-10 pb-10">
               <ResponsiveContainer width="100%" height="100%">
@@ -709,13 +709,13 @@ const NoteInput = ({
   return (
     <div className="flex flex-col space-y-6">
       <div className="flex items-center justify-between">
-         <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Critique & Guidance</h4>
+         <h4 className="text-sm font-medium text-muted-foreground">Draft Review</h4>
          <Button 
             variant="ghost" 
             size="sm" 
             onClick={handleGenerateAIReview}
             disabled={generateReviewMutation.isPending || isSaving}
-            className="h-8 text-[10px] font-black uppercase tracking-widest text-primary hover:text-primary hover:bg-primary/10 gap-2 border border-primary/20 rounded-xl"
+            className="h-8 text-xs font-medium text-primary hover:text-primary hover:bg-primary/10 gap-2 border border-primary/20 rounded-xl"
          >
            {generateReviewMutation.isPending ? (
              <><Activity className="h-3 w-3 animate-spin" /> Analyzing...</>
@@ -725,14 +725,13 @@ const NoteInput = ({
          </Button>
       </div>
       <Textarea 
-        autoResize
         placeholder="Input guidance, roadmap adjustments, or technical critiques..."
         value={value}
         onChange={(e) => {
           setValue(e.target.value);
           setIsSaved(false);
         }}
-        className="text-[15px] font-medium leading-relaxed bg-white/[0.03] border-white/10 rounded-2xl focus:ring-primary/40 focus:border-primary/40 placeholder:text-muted-foreground/30 text-white/90 min-h-[180px] p-5"
+        className="text-[15px] font-medium leading-relaxed bg-muted/50 border-border rounded-xl focus:ring-primary/40 focus:border-primary/40 placeholder:text-muted-foreground/30 text-white/90 h-[250px] resize-none p-5 custom-scrollbar"
       />
       <div className="flex gap-3">
         <Button 
@@ -740,13 +739,13 @@ const NoteInput = ({
           variant={isSaved ? "secondary" : "default"}
           disabled={isSaving || isClearing || (isSaved && value === log.notes)}
           className={cn(
-            "flex-1 h-12 text-sm font-black uppercase tracking-widest gap-3 rounded-2xl shadow-xl transition-all duration-300",
-            isSaved ? "bg-green-500/10 text-green-500 border-green-500/20 hover:bg-green-500/20" : "bg-primary hover:bg-primary/90 shadow-primary/20"
+            "flex-1 h-12 text-sm font-semibold gap-3 rounded-xl shadow-sm transition-all duration-300",
+            isSaved ? "bg-green-500/10 text-green-500 border border-green-500/20 hover:bg-green-500/20" : "bg-primary hover:bg-primary/90 shadow-primary/20 text-white"
           )}
           onClick={handleSave}
         >
           {isSaving ? <Activity className="h-4 w-4 animate-spin" /> : (isSaved ? <CheckCircle2 className="h-4 w-4" /> : <Save className="h-4 w-4" />)}
-          {isSaving ? "Finalizing Audit..." : (isSaved ? "Audit Deployed" : "Save Review")}
+          {isSaving ? "Saving..." : (isSaved ? "Saved" : "Save Review")}
         </Button>
         
         {isSaved && (
@@ -755,7 +754,7 @@ const NoteInput = ({
             variant="ghost"
             disabled={isClearing || isSaving}
             onClick={handleClear}
-            className="h-12 w-12 rounded-2xl text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-all border border-white/5"
+            className="h-12 w-12 rounded-xl text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-all border border-border/50"
           >
             <Trash2 size={20} />
           </Button>

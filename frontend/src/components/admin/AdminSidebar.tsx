@@ -25,12 +25,23 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTheme } from "@/contexts/ThemeContext";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Sun, Moon, Monitor } from "lucide-react";
 
 const AdminSidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
+  const { setColorMode, colorMode } = useTheme();
   
   const handleLogout = () => {
     logout();
@@ -84,7 +95,7 @@ const AdminSidebar = () => {
         <div className="flex flex-col gap-4 p-2">
           {/* Brand Logo */}
           <div className="flex items-center gap-2 px-2 py-1">
-            <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-lg shadow-primary/20">
+            <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm border border-border/40 shadow-primary/20">
               <Shield className="size-5" />
             </div>
             <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden animate-in fade-in duration-500">
@@ -133,10 +144,37 @@ const AdminSidebar = () => {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton tooltip="Appearance">
+                  {colorMode === "light" ? <Sun /> : colorMode === "dark" ? <Moon /> : <Monitor />}
+                  <span>Appearance</span>
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="right" align="end" className="w-48 rounded-xl border-border bg-card">
+                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Color Mode</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setColorMode("light")} className="gap-2 cursor-pointer">
+                  <Sun className="size-4" />
+                  <span>Light Mode</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setColorMode("dark")} className="gap-2 cursor-pointer">
+                  <Moon className="size-4" />
+                  <span>Dark Mode</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setColorMode("system")} className="gap-2 cursor-pointer">
+                  <Monitor className="size-4" />
+                  <span>System</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+
+          <SidebarMenuItem>
             <SidebarMenuButton 
               tooltip="Logout"
               onClick={handleLogout}
-              variant="outline"
+              className="text-destructive hover:text-destructive hover:bg-destructive/10"
             >
               <LogOut />
               <span>Logout</span>

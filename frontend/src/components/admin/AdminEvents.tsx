@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { CreateEventDialog } from "@/components/dashboard/CreateEventDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Users } from "lucide-react";
+import { Users, Calendar } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 
@@ -76,39 +76,29 @@ const AdminEvents = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="flex justify-between items-center">
-        <h2 className="text-3xl font-bold tracking-tight text-foreground">Event Management</h2>
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-card/50 backdrop-blur-sm p-8 rounded-xl border border-border shadow-md">
+        <div className="space-y-1">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 text-primary">
+              <Calendar size={24} />
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">Event Management</h1>
+          </div>
+          <p className="text-muted-foreground text-sm font-medium ml-1">
+            Organize institutional workshops, track student interest, and manage platform events
+          </p>
+        </div>
         <CreateEventDialog onSuccess={fetchEvents} />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="bg-primary/5 border-primary/20 shadow-sm overflow-hidden relative">
-          <div className="absolute top-0 right-0 w-16 h-16 bg-primary/10 blur-2xl -mr-8 -mt-8" />
-          <CardHeader className="p-4 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Live Events</CardTitle>
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <div className="text-3xl font-bold text-primary">{activeEvents.length}</div>
-          </CardContent>
-        </Card>
-        
-        <Card className="bg-emerald-500/5 border-emerald-500/20 shadow-sm overflow-hidden relative">
-          <div className="absolute top-0 right-0 w-16 h-16 bg-emerald-500/10 blur-2xl -mr-8 -mt-8" />
-          <CardHeader className="p-4 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Total Students Interested</CardTitle>
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <div className="text-3xl font-bold text-emerald-600">
-              {events.reduce((acc, curr) => acc + (curr._count?.attendees || 0), 0)}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Platform Events</CardTitle>
+
+      <Card className="bg-card/30 border-border shadow-sm overflow-hidden">
+        <CardHeader className="bg-muted/30 border-b border-border py-4 px-6">
+          <CardTitle className="text-sm font-bold text-muted-foreground">
+            Platform Events
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -117,14 +107,14 @@ const AdminEvents = () => {
             </div>
           ) : (
             <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Event Name</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Organization</TableHead>
-                  <TableHead>Created By</TableHead>
-                  <TableHead className="text-center">Students</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+              <TableHeader className="bg-muted/50">
+                <TableRow className="hover:bg-transparent border-border">
+                  <TableHead className="text-xs font-bold py-4 text-foreground">Event Name</TableHead>
+                  <TableHead className="text-xs font-bold text-foreground">Date</TableHead>
+                  <TableHead className="text-xs font-bold text-foreground">Organization</TableHead>
+                  <TableHead className="text-xs font-bold text-foreground">Created By</TableHead>
+                  <TableHead className="text-center text-xs font-bold text-foreground">Students</TableHead>
+                  <TableHead className="text-right text-xs font-bold text-foreground pr-6">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -211,10 +201,10 @@ const AdminEvents = () => {
 
       {/* Past Events Archive */}
       {pastEvents.length > 0 && (
-        <Card className="opacity-80">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-xl">Past Event Records</CardTitle>
-            <Badge variant="outline">Archive</Badge>
+        <Card className="opacity-80 bg-card/20 border-border shadow-sm overflow-hidden">
+          <CardHeader className="flex flex-row items-center justify-between bg-muted/20 border-b border-border py-3 px-6">
+            <CardTitle className="text-sm font-bold text-muted-foreground">Past Event Records</CardTitle>
+            <Badge variant="outline" className="text-[10px] font-bold bg-muted border-border">Archive</Badge>
           </CardHeader>
           <CardContent>
             <Table>

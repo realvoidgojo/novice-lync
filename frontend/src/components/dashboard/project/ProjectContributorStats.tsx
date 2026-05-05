@@ -246,7 +246,7 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
 
       {/* Main Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2 overflow-hidden border shadow-lg bg-background/50 backdrop-blur-md">
+        <Card className="lg:col-span-2 overflow-hidden border shadow-sm border border-border/40 bg-background/50 -md">
           <CardHeader className="border-b border-muted/50 pb-4">
             <div className="flex items-center justify-between">
               <div>
@@ -320,7 +320,7 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden border shadow-lg bg-background/50 backdrop-blur-md">
+        <Card className="overflow-hidden border shadow-sm border border-border/40 bg-background/50 -md">
           <CardHeader className="border-b border-muted/50 pb-4">
             <CardTitle className="text-xl font-bold flex items-center gap-2">
               <TrendingUp className="text-blue-500 h-5 w-5" /> Top Contributors
@@ -361,7 +361,7 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
       </div>
 
       {/* Detailed Contributors Breakdown */}
-      <Card className="overflow-hidden border shadow-lg bg-background/50 backdrop-blur-md">
+      <Card className="overflow-hidden border shadow-sm border border-border/40 bg-background/50 -md">
         <CardHeader className="border-b border-muted/50">
           <CardTitle className="text-xl font-bold flex items-center gap-2">
             <Users className="text-primary h-5 w-5" /> Contributor Breakdown

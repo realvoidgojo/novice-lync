@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { Users, Building, Calendar, Globe, Briefcase, ExternalLink, Github, Mail } from "lucide-react";
+import { Users, Building, Calendar, Globe, Briefcase, ExternalLink, Github, Mail, BarChart3 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -36,51 +36,81 @@ const AdminAnalytics = () => {
   const { metrics, academicTeams, academicProjects, department } = (data as any) || {};
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="flex justify-between items-center">
-        <h2 className="text-3xl font-bold tracking-tight text-foreground">
-          {department && department !== 'All' ? `${department} Department Analytics` : 'Platform Analytics'}
-        </h2>
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-card/50 backdrop-blur-sm p-8 rounded-xl border border-border shadow-md">
+        <div className="space-y-1">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 text-primary">
+              <BarChart3 size={24} />
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">
+              {department && department !== 'All' ? `${department} Analytics` : 'Platform Analytics'}
+            </h1>
+          </div>
+          <p className="text-muted-foreground text-sm font-medium ml-1">
+            Real-time data visualization of institutional engagement and project progress
+          </p>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-        <Card>
-          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-2">
-            <Users className="h-8 w-8 text-blue-500 mb-2" />
-            <h3 className="text-2xl font-bold">{metrics?.totalUsers || 0}</h3>
-            <p className="text-sm text-muted-foreground">Total Users</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300">
+          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-3">
+            <div className="p-3 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
+              <Users className="h-6 w-6" />
+            </div>
+            <div className="space-y-0.5">
+              <h3 className="text-3xl font-bold">{metrics?.totalUsers || 0}</h3>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Users</p>
+            </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-2">
-            <Building className="h-8 w-8 text-indigo-500 mb-2" />
-            <h3 className="text-2xl font-bold">{metrics?.totalTeams || 0}</h3>
-            <p className="text-sm text-muted-foreground">Total Teams</p>
+        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300">
+          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-3">
+            <div className="p-3 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
+              <Building className="h-6 w-6" />
+            </div>
+            <div className="space-y-0.5">
+              <h3 className="text-3xl font-bold">{metrics?.totalTeams || 0}</h3>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Teams</p>
+            </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-2">
-            <Briefcase className="h-8 w-8 text-green-500 mb-2" />
-            <h3 className="text-2xl font-bold">{metrics?.totalProjects || 0}</h3>
-            <p className="text-sm text-muted-foreground">Total Projects</p>
+        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300">
+          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-3">
+            <div className="p-3 rounded-xl bg-green-500/10 text-green-500 border border-green-500/20">
+              <Briefcase className="h-6 w-6" />
+            </div>
+            <div className="space-y-0.5">
+              <h3 className="text-3xl font-bold">{metrics?.totalProjects || 0}</h3>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Projects</p>
+            </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-2">
-            <Globe className="h-8 w-8 text-purple-500 mb-2" />
-            <h3 className="text-2xl font-bold">{metrics?.totalCommunities || 0}</h3>
-            <p className="text-sm text-muted-foreground">Total Communities</p>
+        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300">
+          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-3">
+            <div className="p-3 rounded-xl bg-purple-500/10 text-purple-500 border border-purple-500/20">
+              <Globe className="h-6 w-6" />
+            </div>
+            <div className="space-y-0.5">
+              <h3 className="text-3xl font-bold">{metrics?.totalCommunities || 0}</h3>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Communities</p>
+            </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-2">
-            <Calendar className="h-8 w-8 text-red-500 mb-2" />
-            <h3 className="text-2xl font-bold">{metrics?.totalEvents || 0}</h3>
-            <p className="text-sm text-muted-foreground">Total Events</p>
+        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300">
+          <CardContent className="p-6 flex flex-col items-center text-center justify-center space-y-3">
+            <div className="p-3 rounded-xl bg-red-500/10 text-red-500 border border-red-500/20">
+              <Calendar className="h-6 w-6" />
+            </div>
+            <div className="space-y-0.5">
+              <h3 className="text-3xl font-bold">{metrics?.totalEvents || 0}</h3>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Events</p>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -88,8 +118,10 @@ const AdminAnalytics = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
         {/* Academic Teams */}
         <div className="space-y-4">
-          <h3 className="text-xl font-semibold flex items-center gap-2">
-            <Building className="h-5 w-5 text-indigo-500" />
+          <h3 className="text-lg font-bold flex items-center gap-2 text-foreground">
+            <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
+              <Building className="h-4 w-4" />
+            </div>
             Academic Teams
           </h3>
           <div className="grid gap-3">
@@ -119,8 +151,10 @@ const AdminAnalytics = () => {
 
         {/* Academic Projects */}
         <div className="space-y-4">
-          <h3 className="text-xl font-semibold flex items-center gap-2">
-            <Briefcase className="h-5 w-5 text-green-500" />
+          <h3 className="text-lg font-bold flex items-center gap-2 text-foreground">
+            <div className="p-1.5 rounded-lg bg-green-500/10 text-green-500 border border-green-500/20">
+              <Briefcase className="h-4 w-4" />
+            </div>
             Academic Projects
           </h3>
           <div className="grid gap-3">

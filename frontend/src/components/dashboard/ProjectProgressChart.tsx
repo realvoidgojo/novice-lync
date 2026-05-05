@@ -41,7 +41,7 @@ interface ProjectProgressChartProps {
 export function ProjectProgressChart({ data = [] }: ProjectProgressChartProps) {
   if (!data || data.length === 0) {
     return (
-      <Card className="border-primary/10 bg-card/50 backdrop-blur-sm overflow-hidden">
+      <Card className="border-primary/10 bg-card/50 -sm overflow-hidden">
         <CardHeader className="pb-2">
           <CardTitle className="text-lg font-bold">Project Progress</CardTitle>
         </CardHeader>
@@ -61,7 +61,7 @@ export function ProjectProgressChart({ data = [] }: ProjectProgressChartProps) {
   }));
 
   return (
-    <Card className="border-primary/10 bg-card/50 backdrop-blur-sm overflow-hidden">
+    <Card className="border-primary/10 bg-card/50 -sm overflow-hidden">
       <CardHeader className="pb-2">
         <CardTitle className="text-lg font-bold">Project Progress</CardTitle>
       </CardHeader>
@@ -102,7 +102,7 @@ export function ProjectProgressChart({ data = [] }: ProjectProgressChartProps) {
                 dataKey="name" 
                 width={80} 
                 fontSize={12}
-                tick={{ fill: '#f3f4f6', fontWeight: 'bold' }}
+                tick={{ fill: 'currentColor', fontWeight: 'bold', opacity: 0.8 }}
                 tickLine={false}
                 axisLine={false}
               />
@@ -112,11 +112,11 @@ export function ProjectProgressChart({ data = [] }: ProjectProgressChartProps) {
                   if (active && payload && payload.length) {
                     const p = payload.find(x => x.dataKey === 'progress');
                     if (p) return (
-                      <div className="bg-background/95 border border-primary/20 p-3 rounded-lg shadow-2xl backdrop-blur-xl">
-                        <p className="text-xs font-bold text-white mb-1">{p.payload.name}</p>
+                      <div className="bg-card border border-border/50 p-3 rounded-lg shadow-md -xl">
+                        <p className="text-xs font-bold text-foreground mb-1">{p.payload.name}</p>
                         <div className="flex items-center gap-2">
                           <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
-                          <p className="text-[11px] font-medium text-primary-foreground/80">{p.value}% Complete</p>
+                          <p className="text-[11px] font-medium text-muted-foreground">{p.value}% Complete</p>
                         </div>
                       </div>
                     );
@@ -127,7 +127,8 @@ export function ProjectProgressChart({ data = [] }: ProjectProgressChartProps) {
               {/* Background Bar */}
               <Bar 
                 dataKey="max" 
-                fill="rgba(255,255,255,0.03)" 
+                fill="currentColor"
+                opacity={0.05} 
                 radius={[0, 10, 10, 0]} 
                 isAnimationActive={false}
               />

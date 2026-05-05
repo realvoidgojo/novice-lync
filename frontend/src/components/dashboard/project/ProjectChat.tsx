@@ -96,7 +96,7 @@ const ProjectChat = ({ projectId, team }: ProjectChatProps) => {
   const isMe = (senderId: string) => user?.id === senderId;
 
   return (
-    <div className="flex flex-col h-[600px] rounded-xl overflow-hidden border bg-card/40 backdrop-blur-md shadow-lg">
+    <div className="flex flex-col h-[600px] rounded-xl overflow-hidden border bg-card/40 -md shadow-sm border border-border/40">
       {/* Chat Header */}
       <div className="py-4 px-6 border-b bg-gradient-to-r from-primary/20 via-primary/10 to-transparent flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -119,7 +119,7 @@ const ProjectChat = ({ projectId, team }: ProjectChatProps) => {
       </div>
       
       {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-4 bg-gradient-to-b from-card/30 to-card/10 backdrop-blur-md space-y-4">
+      <div className="flex-1 overflow-y-auto p-4 bg-gradient-to-b from-card/30 to-card/10 -md space-y-4">
         {messages.map((message) => (
           <div 
             key={message.id} 
@@ -168,7 +168,7 @@ const ProjectChat = ({ projectId, team }: ProjectChatProps) => {
           <Textarea 
             autoResize
             placeholder="Type your message..." 
-            className="min-h-[44px] max-h-[200px] bg-card/50 backdrop-blur-sm overflow-y-auto"
+            className="min-h-[44px] max-h-[200px] bg-card/50 -sm overflow-y-auto"
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
             onKeyDown={(e) => {

@@ -66,11 +66,11 @@ const UseCasesSection = () => {
         </div>
 
         <Tabs defaultValue="students" className="w-full max-w-4xl mx-auto">
-          <TabsList className="grid w-full grid-cols-2 mb-8">
-            <TabsTrigger value="students" className="text-base py-3">
+          <TabsList className="grid w-full grid-cols-2 mb-8 h-auto p-1 bg-muted/50 rounded-xl">
+            <TabsTrigger value="students" className="text-base py-3 rounded-lg data-[state=active]:bg-card">
               For Students
             </TabsTrigger>
-            <TabsTrigger value="colleges" className="text-base py-3">
+            <TabsTrigger value="colleges" className="text-base py-3 rounded-lg data-[state=active]:bg-card">
               For Colleges
             </TabsTrigger>
           </TabsList>

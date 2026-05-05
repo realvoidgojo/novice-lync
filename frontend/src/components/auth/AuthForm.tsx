@@ -79,7 +79,7 @@ const AuthForm = () => {
   };
 
   return (
-    <Card className="w-full max-w-md bg-card/60 backdrop-blur-sm border-border shadow-xl">
+    <Card className="w-full max-w-md bg-card/60 -sm border-border shadow-sm border border-border/50">
       <CardHeader className="space-y-1">
         <CardTitle className="text-2xl text-gradient-primary">
           {isForgotPassword ? "Reset Password" : "Welcome Back"}
@@ -255,7 +255,7 @@ const AuthForm = () => {
         </CardContent>
         <CardFooter className="flex flex-col gap-4">
           <Button 
-            className="w-full shadow-lg shadow-primary/20" 
+            className="w-full shadow-sm border border-border/40 shadow-primary/20" 
             type="submit"
             disabled={isLoading}
           >

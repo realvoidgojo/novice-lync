@@ -1,4 +1,3 @@
-
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { LucideIcon } from "lucide-react";
@@ -17,27 +16,27 @@ type StatCardProps = {
 
 const StatCard = ({ title, value, icon: Icon, subtitle, trend, className }: StatCardProps) => {
   return (
-    <Card className={cn("transition-all hover:shadow-md", className)}>
+    <Card className={cn("transition-all hover:bg-muted/10 border-border/40 shadow-sm", className)}>
       <CardContent className="p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-muted-foreground">{title}</p>
-            <h3 className="text-2xl font-bold mt-1">{value}</h3>
-            {subtitle && (
-              <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>
-            )}
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+            <Icon className="h-4 w-4" />
+            {title}
+          </div>
+          <div className="flex items-baseline gap-2 mt-2">
+            <h3 className="text-3xl font-semibold tracking-tight">{value}</h3>
             {trend && (
-              <p className={cn(
-                "text-xs font-medium mt-1 flex items-center",
-                trend.isPositive ? "text-green-500" : "text-red-500"
+              <span className={cn(
+                "text-xs font-medium",
+                trend.isPositive ? "text-emerald-500" : "text-rose-500"
               )}>
-                {trend.isPositive ? "↑" : "↓"} {Math.abs(trend.value)}%
-              </p>
+                {trend.isPositive ? "+" : "-"}{Math.abs(trend.value)}%
+              </span>
             )}
           </div>
-          <div className="p-2 rounded-full bg-muted">
-            <Icon className="h-6 w-6 text-primary" />
-          </div>
+          {subtitle && (
+            <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>
+          )}
         </div>
       </CardContent>
     </Card>

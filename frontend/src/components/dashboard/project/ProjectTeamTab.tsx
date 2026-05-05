@@ -135,7 +135,7 @@ export function ProjectTeamTab({ projectId, repoUrl }: ProjectTeamTabProps) {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Team Members List */}
-        <Card className="lg:col-span-1 border-primary/10 bg-card/50 backdrop-blur-sm shadow-sm">
+        <Card className="lg:col-span-1 border-primary/10 bg-card/50 -sm shadow-sm">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <Github className="h-5 w-5 text-primary" />
@@ -154,7 +154,7 @@ export function ProjectTeamTab({ projectId, repoUrl }: ProjectTeamTabProps) {
                     </AvatarFallback>
                   </Avatar>
                   <div className="flex-1 min-w-0">
-                    <div className="font-bold text-sm truncate text-white">{member.name}</div>
+                    <div className="font-bold text-sm truncate text-foreground">{member.name}</div>
                     <div className="text-[10px] text-muted-foreground truncate uppercase tracking-widest font-semibold">@{member.githubUsername || 'no-github'}</div>
                     <div className="flex items-center gap-1.5 mt-2">
                       <div className="h-1.5 flex-1 bg-muted rounded-full overflow-hidden">
@@ -177,7 +177,7 @@ export function ProjectTeamTab({ projectId, repoUrl }: ProjectTeamTabProps) {
         {/* Charts Section */}
         <div className="lg:col-span-2 space-y-6">
           {/* Code Contributions Bar Chart */}
-          <Card className="border-primary/10 bg-card/50 backdrop-blur-sm shadow-sm overflow-hidden">
+          <Card className="border-primary/10 bg-card/50 -sm shadow-sm overflow-hidden">
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">
                 <BarChart2 className="h-5 w-5 text-primary" />

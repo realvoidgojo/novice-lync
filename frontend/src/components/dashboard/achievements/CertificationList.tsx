@@ -36,14 +36,14 @@ const CertificationList = ({ items, isAdminView = false }: CertificationListProp
   }
 
   return (
-    <div className="divide-y divide-slate-800/30">
+    <div className="divide-y divide-border/30">
       {items.map((item) => {
         const isAchievement = item.type === 'achievement';
         const cert = item as CertificationType;
         const achieve = item as AchievementType;
         
         return (
-          <div key={item.id} className="p-4 flex items-center gap-4 hover:bg-slate-800/40 transition-all group/item">
+          <div key={item.id} className="p-4 flex items-center gap-4 hover:bg-muted/40 transition-all group/item">
             {/* Icon Box */}
             <div className={`p-2.5 rounded-xl shrink-0 border transition-transform group-hover/item:scale-110 ${
               isAchievement 
@@ -73,16 +73,16 @@ const CertificationList = ({ items, isAdminView = false }: CertificationListProp
             <div className="min-w-0 flex-1">
               <div className="flex flex-col gap-1">
                 <div className="flex items-center gap-2">
-                  <h4 className="text-sm font-bold text-slate-100 group-hover/item:text-primary transition-colors leading-tight">
+                  <h4 className="text-sm font-bold text-foreground group-hover/item:text-primary transition-colors leading-tight">
                     {isAchievement ? achieve.eventName : cert.name}
                   </h4>
                 </div>
                 
                 <div className="flex items-center flex-wrap gap-x-3 gap-y-1">
-                  <p className="text-[11px] text-slate-500 truncate">
+                  <p className="text-[11px] text-muted-foreground truncate">
                     {isAchievement ? achieve.organizationName : cert.issuer}
                   </p>
-                  <div className="flex items-center gap-1 text-[10px] text-slate-600 font-mono">
+                  <div className="flex items-center gap-1 text-[10px] text-muted-foreground font-mono">
                     <Calendar className="w-3 h-3" />
                     {new Date(item.date).toLocaleDateString(undefined, { year: 'numeric', month: 'short' })}
                   </div>
@@ -90,8 +90,8 @@ const CertificationList = ({ items, isAdminView = false }: CertificationListProp
 
                 {!isAchievement && cert.credentialId && (
                   <div className="mt-1.5 flex items-center gap-2">
-                    <span className="text-[9px] font-mono text-slate-600 uppercase tracking-wider opacity-50">ID:</span>
-                    <span className="text-[10px] font-mono text-slate-400 bg-slate-950/40 px-1.5 py-0.5 rounded border border-slate-800/50">
+                    <span className="text-[9px] font-mono text-muted-foreground uppercase tracking-wider opacity-50">ID:</span>
+                    <span className="text-[10px] font-mono text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded border border-border/50">
                       {cert.credentialId}
                     </span>
                   </div>
@@ -100,7 +100,7 @@ const CertificationList = ({ items, isAdminView = false }: CertificationListProp
                 {isAchievement && achieve.tags?.length > 0 && (
                   <div className="flex flex-wrap gap-1 mt-2">
                     {achieve.tags.map((tag, i) => (
-                      <span key={i} className="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-500 border border-slate-700/50">
+                      <span key={i} className="text-[9px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/50">
                         {tag}
                       </span>
                     ))}
@@ -115,7 +115,7 @@ const CertificationList = ({ items, isAdminView = false }: CertificationListProp
                 <Button 
                   variant="outline" 
                   size="sm" 
-                  className="h-8 text-[10px] px-3 bg-slate-950/50 border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-blue-400 gap-1.5 hidden sm:flex"
+                  className="h-8 text-[10px] px-3 bg-muted/50 border-border hover:bg-muted text-muted-foreground hover:text-blue-500 gap-1.5 hidden sm:flex"
                   asChild
                 >
                   <a href={cert.verificationUrl} target="_blank" rel="noreferrer">

@@ -120,7 +120,7 @@ const DashboardSidebar = () => {
     { 
       icon: FolderKanban, 
       path: "/mentor/projects", 
-      tooltip: "My Projects",
+      tooltip: "Academic Projects",
       essential: true
     },
 // Certifications removed from mentor sidebar
@@ -153,7 +153,7 @@ const DashboardSidebar = () => {
             <div className="flex flex-col gap-4 p-2">
               {/* Brand Logo */}
               <div className="flex items-center gap-2 px-2 py-1">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-lg shadow-primary/20">
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm border border-border/40 shadow-primary/20">
                   <GraduationCap className="size-5" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden animate-in fade-in duration-500">
@@ -219,7 +219,7 @@ const DashboardSidebar = () => {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-t border-border px-0 pb-safe">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-background/95 -md border-t border-border px-0 pb-safe">
         <div className="flex items-center justify-between h-16 max-w-lg mx-auto">
           {essentialItems.map((item) => {
             const active = isActive(item.path);
@@ -260,7 +260,7 @@ const DashboardSidebar = () => {
                     onClick={() => {
                       navigate(item.path);
                     }}
-                    className="flex flex-col items-center justify-center p-4 rounded-2xl bg-muted/30 hover:bg-muted/50 transition-colors gap-2"
+                    className="flex flex-col items-center justify-center p-4 rounded-xl bg-muted/30 hover:bg-muted/50 transition-colors gap-2"
                   >
                     <div className={`p-2 rounded-xl ${isActive(item.path) ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground"}`}>
                       <item.icon size={20} />
@@ -270,7 +270,7 @@ const DashboardSidebar = () => {
                 ))}
                 <button
                   onClick={handleLogout}
-                  className="flex flex-col items-center justify-center p-4 rounded-2xl bg-destructive/5 hover:bg-destructive/10 text-destructive transition-colors gap-2"
+                  className="flex flex-col items-center justify-center p-4 rounded-xl bg-destructive/5 hover:bg-destructive/10 text-destructive transition-colors gap-2"
                 >
                   <div className="p-2 rounded-xl bg-destructive/10">
                     <LogOut size={20} />

@@ -83,7 +83,7 @@ const DashboardHome = () => {
         ) : (
           <>
             <StatCard 
-              title="Connected Students" 
+              title="Active Collaborations" 
               value={stats?.connectedStudents?.toString() || "0"} 
               icon={Users}
             />
@@ -99,7 +99,7 @@ const DashboardHome = () => {
               subtitle="Assigned to you"
             />
             <StatCard 
-              title="GitHub Commits" 
+              title="Repository Commits" 
               value={stats?.githubCommits?.toString() || "0"} 
               icon={Award}
               subtitle="From linked projects"

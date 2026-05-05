@@ -101,12 +101,12 @@ export function CreateEventDialog({ onSuccess }: { onSuccess?: () => void }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="shrink-0 shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all active:scale-95">
+        <Button className="shrink-0 shadow-sm border border-border/40 shadow-primary/20 hover:shadow-primary/30 transition-all active:scale-95">
           <Plus className="h-4 w-4 mr-2" />
           Post Event
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[500px] bg-card border-primary/10 backdrop-blur-xl">
+      <DialogContent className="sm:max-w-[500px] bg-card border-primary/10 -xl">
         <DialogHeader>
           <DialogTitle className="text-2xl font-bold">Post New Event</DialogTitle>
           <DialogDescription>

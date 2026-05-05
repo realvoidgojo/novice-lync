@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Users, Award, TrendingUp, Clock, Search, Eye, FolderKanban } from "lucide-react";
+import { Users, Award, TrendingUp, Clock, Search, Eye, FolderKanban, Shield } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useQuery } from "@tanstack/react-query";
@@ -69,11 +69,16 @@ const AdminDashboard = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Admin Dashboard</h1>
-          <p className="text-muted-foreground mt-1">
-            Manage students and certifications for your institution
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-card/50 backdrop-blur-sm p-8 rounded-xl border border-border shadow-md">
+        <div className="space-y-1">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 text-primary">
+              <Shield className="h-6 w-6" />
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">Institutional Dashboard</h1>
+          </div>
+          <p className="text-muted-foreground text-sm font-medium ml-1">
+            Manage student records, track certifications, and oversee institutional progress
           </p>
         </div>
       </div>
@@ -155,72 +160,78 @@ const AdminDashboard = () => {
             </div>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Student</TableHead>
-                  <TableHead>Achievements</TableHead>
-                  <TableHead>Certifications</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+            <Table className="text-sm">
+              <TableHeader className="bg-muted/50">
+                <TableRow className="h-10">
+                  <TableHead className="font-semibold text-foreground">Student ID</TableHead>
+                  <TableHead className="font-semibold text-foreground">Name</TableHead>
+                  <TableHead className="font-semibold text-foreground">Email</TableHead>
+                  <TableHead className="font-semibold text-foreground">Department</TableHead>
+                  <TableHead className="font-semibold text-foreground text-center">Achievements</TableHead>
+                  <TableHead className="font-semibold text-foreground text-center">Certifications</TableHead>
+                  <TableHead className="text-right font-semibold text-foreground">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredStudents.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                      No students found.
+                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                      No students found matching your criteria.
                     </TableCell>
                   </TableRow>
                 ) : (
                   filteredStudents.map((student) => (
                     <TableRow 
                       key={student.id} 
-                      className="cursor-pointer hover:bg-muted/50 transition-colors"
+                      className="cursor-pointer hover:bg-muted/30 transition-colors h-10"
                       onClick={() => handleViewProfile(student.id)}
                     >
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-8 w-8">
-                            <AvatarImage src={student.avatar || undefined} alt={student.fullName} />
-                            <AvatarFallback className="text-xs">
-                              {student.fullName ? student.fullName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'ST'}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <div className="font-medium">{student.fullName || 'Unknown Student'}</div>
-                            <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">{student.id.substring(0, 8)}</div>
-                          </div>
-                        </div>
+                      <TableCell className="font-mono text-xs text-muted-foreground uppercase py-1">
+                        {student.id.substring(0, 8)}
                       </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">{student._count.achievements}</Badge>
+                      <TableCell className="font-medium text-foreground py-1">
+                        {student.fullName || 'Unknown'}
                       </TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{student._count.certifications}</Badge>
+                      <TableCell className="text-muted-foreground py-1">
+                        {student.email}
                       </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
+                      <TableCell className="text-muted-foreground py-1">
+                        {student.department || 'N/A'}
+                      </TableCell>
+                      <TableCell className="text-center py-1">
+                        <Badge variant="secondary" className="font-mono">{student._count.achievements}</Badge>
+                      </TableCell>
+                      <TableCell className="text-center py-1">
+                        <Badge variant="outline" className="font-mono">{student._count.certifications}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right py-1">
+                        <div className="flex justify-end gap-1">
                           <Button 
                             variant="ghost" 
                             size="sm"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleViewProfile(student.id);
+                              if (student.githubUsername) {
+                                navigate(`/u/@${student.githubUsername}`);
+                              } else {
+                                toast.error("Student hasn't connected GitHub yet");
+                              }
                             }}
-                            className="h-8 w-8 p-0"
+                            className="h-7 w-7 p-0 hover:bg-primary/20 hover:text-primary transition-colors"
+                            title="View Public Profile"
                           >
-                            <Eye className="h-4 w-4" />
+                            <Eye className="h-3 w-3" />
                           </Button>
                           <Button 
                             variant="ghost" 
                             size="sm" 
-                            className="text-xs text-primary font-bold hover:bg-primary/5 gap-1.5"
+                            className="h-7 text-[10px] text-primary font-bold hover:bg-primary/10 gap-1 px-2"
                             onClick={(e) => {
                               e.stopPropagation();
                               navigate(`/admin/projects?studentId=${student.id}`);
                             }}
                           >
-                            <FolderKanban size={14} />
+                            <FolderKanban size={12} />
                             PROJECTS
                           </Button>
                         </div>

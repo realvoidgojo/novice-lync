@@ -30,7 +30,7 @@ type StudentProfileProps = {
 
 const StudentProfile = ({ student, className }: StudentProfileProps) => {
   return (
-    <Card className={`overflow-hidden border-border bg-card shadow-xl rounded-2xl ${className}`}>
+    <Card className={`overflow-hidden border-border bg-card shadow-sm border border-border/50 rounded-xl ${className}`}>
       <CardContent className="p-0">
         <div className="flex flex-col lg:flex-row min-h-[300px]">
           

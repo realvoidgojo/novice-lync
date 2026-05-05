@@ -311,7 +311,7 @@ const SettingsPage = () => {
                 <p className="text-muted-foreground max-w-md">
                   Connect your GitHub account to claim your unique /u/@username link and unlock your developer profile.
                 </p>
-                <Button onClick={handleInitiateGithubVerify} className="mt-4 gap-2 h-12 px-8 shadow-xl shadow-primary/30 font-bold bg-primary hover:bg-primary/90 text-white rounded-xl transition-all hover:scale-105 active:scale-95">
+                <Button onClick={handleInitiateGithubVerify} className="mt-4 gap-2 h-12 px-8 shadow-sm border border-border/50 shadow-primary/30 font-bold bg-primary hover:bg-primary/90 text-white rounded-xl transition-all hover:scale-105 active:scale-95">
                   <RefreshCw size={18} />
                   Connect GitHub
                 </Button>
@@ -507,7 +507,7 @@ const SettingsPage = () => {
 
 
         <TabsContent value="integrations" className="space-y-4">
-          <Card className="border-none shadow-2xl bg-gradient-to-br from-card/80 to-card/30 backdrop-blur-xl overflow-hidden relative">
+          <Card className="border-none shadow-md border border-border/50 bg-gradient-to-br from-card/80 to-card/30 -xl overflow-hidden relative">
             <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
               <Github size={120} />
             </div>
@@ -538,7 +538,7 @@ const SettingsPage = () => {
             </CardHeader>
 
             <CardContent className="pt-6">
-              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 p-6 rounded-2xl border border-muted/30 bg-background/40 backdrop-blur-md">
+              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 p-6 rounded-xl border border-muted/30 bg-background/40 -md">
                 <div className="space-y-3 max-w-lg">
                   <div className="flex items-center gap-3">
                     <div className="bg-primary/10 p-2.5 rounded-xl border border-primary/20">
@@ -575,7 +575,7 @@ const SettingsPage = () => {
                       </Button>
 
                       <AlertDialog open={isDisconnectDialogOpen} onOpenChange={setIsDisconnectDialogOpen}>
-                        <Button variant="destructive" className="h-11 px-6 shadow-lg shadow-destructive/20 font-semibold" onClick={() => setIsDisconnectDialogOpen(true)}>
+                        <Button variant="destructive" className="h-11 px-6 shadow-sm border border-border/40 shadow-destructive/20 font-semibold" onClick={() => setIsDisconnectDialogOpen(true)}>
                           Disconnect Account
                         </Button>
                         <AlertDialogContent className="max-w-md">
@@ -588,7 +588,7 @@ const SettingsPage = () => {
                           </AlertDialogHeader>
                           <AlertDialogFooter>
                             <AlertDialogCancel className="h-10 px-6">Cancel</AlertDialogCancel>
-                            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90 h-10 px-6 shadow-lg shadow-destructive/20 font-semibold" onClick={handleDisconnectGithub}>
+                            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90 h-10 px-6 shadow-sm border border-border/40 shadow-destructive/20 font-semibold" onClick={handleDisconnectGithub}>
                               Yes, Disconnect
                             </AlertDialogAction>
                           </AlertDialogFooter>
@@ -599,7 +599,7 @@ const SettingsPage = () => {
                     <>
                       <Button onClick={() => {
                         window.open("https://github.com/apps/novice-lync-project-validator/installations/new", "_blank");
-                      }} className="h-12 px-8 shadow-xl shadow-primary/30 font-bold bg-primary hover:bg-primary/90 text-white rounded-xl transition-all hover:scale-105 active:scale-95">
+                      }} className="h-12 px-8 shadow-sm border border-border/50 shadow-primary/30 font-bold bg-primary hover:bg-primary/90 text-white rounded-xl transition-all hover:scale-105 active:scale-95">
                         Connect GitHub
                       </Button>
 

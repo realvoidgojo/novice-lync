@@ -1,80 +1,71 @@
-
 import { 
   Users, 
-  Brain, 
-  Bot, 
-  Award, 
-  Search,
+  GitBranch, 
+  ShieldCheck, 
   BarChart3,
-  Calendar,
-  MessageSquare
+  MessageSquare,
+  Search
 } from "lucide-react";
 
 const features = [
   {
-    icon: <Users className="h-10 w-10 text-primary" />,
-    title: "Team Formation",
-    description: "Find and connect with like-minded students from your college or other institutions based on skills and interests."
+    icon: <ShieldCheck className="h-6 w-6 text-muted-foreground" />,
+    title: "Mentor Oversight",
+    description: "Academic supervisors track project milestones and provide structured evaluations."
   },
   {
-    icon: <Search className="h-10 w-10 text-primary" />,
-    title: "Smart Matching",
-    description: "AI-powered algorithms suggest the best teammates for your projects based on compatibility and complementary skills."
+    icon: <GitBranch className="h-6 w-6 text-muted-foreground" />,
+    title: "Verified GitHub Insights",
+    description: "Automated analysis of repository commits and pull requests for real-world metrics."
   },
   {
-    icon: <Brain className="h-10 w-10 text-primary" />,
-    title: "Skill Development",
-    description: "Track your progress, identify skill gaps, and get personalized recommendations for improvement."
+    icon: <Users className="h-6 w-6 text-muted-foreground" />,
+    title: "Collaborative Workspaces",
+    description: "Built-in environments for academic teams to coordinate tasks and share documentation."
   },
   {
-    icon: <Bot className="h-10 w-10 text-primary" />,
-    title: "AI Task Monitoring",
-    description: "Intelligent tracking of project milestones and automated performance evaluation."
-  },
-  {
-    icon: <Calendar className="h-10 w-10 text-primary" />,
-    title: "Event Discovery",
-    description: "Find hackathons, workshops, and competitions relevant to your interests and skill level."
-  },
-  {
-    icon: <BarChart3 className="h-10 w-10 text-primary" />,
+    icon: <BarChart3 className="h-6 w-6 text-muted-foreground" />,
     title: "Performance Analytics",
-    description: "Comprehensive insights for colleges to monitor student activities and evaluate performance."
+    description: "Comprehensive institutional insights to monitor student engagement and activities."
   },
   {
-    icon: <MessageSquare className="h-10 w-10 text-primary" />,
-    title: "Collaboration Tools",
-    description: "Built-in messaging, file sharing, and project management tools to facilitate teamwork."
+    icon: <Search className="h-6 w-6 text-muted-foreground" />,
+    title: "Smart Teaming",
+    description: "Algorithmic matching suggests optimal team structures based on technical proficiencies."
   },
   {
-    icon: <Award className="h-10 w-10 text-primary" />,
-    title: "Achievement Showcase",
-    description: "Showcase your projects, hackathon wins, and skills on your profile to stand out to potential teammates and recruiters."
+    icon: <MessageSquare className="h-6 w-6 text-muted-foreground" />,
+    title: "Integrated Communication",
+    description: "Centralized discussion boards and contextual alerts for streamlined project updates."
   }
 ];
 
 const FeaturesSection = () => {
   return (
-    <section id="features" className="py-20 bg-muted/10">
+    <section id="features" className="py-24 bg-background">
       <div className="container mx-auto px-4">
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          <h2 className="text-3xl font-bold text-gradient-primary mb-4">
-            Powerful Features
+        <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
+          <h2 className="text-3xl font-bold text-foreground">
+            Enterprise-Grade Academic Tracking
           </h2>
-          <p className="text-muted-foreground">
-            Everything you need to collaborate effectively, build amazing projects, and showcase your skills.
+          <p className="text-muted-foreground text-lg">
+            Robust tools designed to elevate student projects with clear oversight and verifiable metrics.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-7xl mx-auto">
           {features.map((feature, index) => (
             <div 
               key={index}
-              className="glass rounded-xl p-6 hover:bg-card/60 transition-all duration-300 hover:translate-y-[-4px] hover:shadow-lg"
+              className="bg-card rounded-xl p-8 border border-border/40 shadow-sm transition-colors hover:bg-muted/30 flex flex-col space-y-4"
             >
-              <div className="mb-4">{feature.icon}</div>
-              <h3 className="text-xl font-semibold mb-2">{feature.title}</h3>
-              <p className="text-muted-foreground text-sm">{feature.description}</p>
+              <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center">
+                {feature.icon}
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-lg font-semibold text-foreground">{feature.title}</h3>
+                <p className="text-muted-foreground text-sm leading-relaxed">{feature.description}</p>
+              </div>
             </div>
           ))}
         </div>

@@ -357,7 +357,15 @@ const TeamsPage = () => {
         <TabsContent value="academic" className="mt-6 space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {academicTeams.length > 0 ? academicTeams.map(renderTeamCard) : (
-              <p className="text-muted-foreground col-span-full">No Academic Teams found.</p>
+              <div className="col-span-full py-16 text-center bg-card rounded-xl border border-border/40 shadow-sm flex flex-col items-center justify-center">
+                <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center mb-4">
+                  <Users className="h-6 w-6 text-muted-foreground" />
+                </div>
+                <h3 className="text-lg font-semibold text-foreground">No Academic Teams</h3>
+                <p className="text-muted-foreground text-sm mt-1 max-w-sm">
+                  You are not part of any academic teams yet. Create one below to start collaborating.
+                </p>
+              </div>
             )}
           </div>
 
@@ -432,7 +440,15 @@ const TeamsPage = () => {
         <TabsContent value="temporary" className="mt-6 space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {tempTeams.length > 0 ? tempTeams.map(renderTeamCard) : (
-              <p className="text-muted-foreground col-span-full">No Temporary Teams found.</p>
+              <div className="col-span-full py-16 text-center bg-card rounded-xl border border-border/40 shadow-sm flex flex-col items-center justify-center">
+                <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center mb-4">
+                  <Users className="h-6 w-6 text-muted-foreground" />
+                </div>
+                <h3 className="text-lg font-semibold text-foreground">No Temporary Teams</h3>
+                <p className="text-muted-foreground text-sm mt-1 max-w-sm">
+                  Create a temporary team for short-term collaborations like hackathons.
+                </p>
+              </div>
             )}
           </div>
 

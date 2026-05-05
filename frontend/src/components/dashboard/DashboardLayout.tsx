@@ -50,7 +50,7 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
     <SidebarProvider>
       <div className={`flex flex-col md:flex-row min-h-screen w-full theme-${currentTheme}`}>
         {/* Mobile Header */}
-        <header className="md:hidden flex items-center justify-between px-4 h-16 border-b border-border bg-background/95 backdrop-blur-md sticky top-0 z-40">
+        <header className="md:hidden flex items-center justify-between px-4 h-16 border-b border-border bg-background/95 -md sticky top-0 z-40">
           <div className="flex items-center gap-2">
             {canGoBack && (
               <Button 

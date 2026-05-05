@@ -71,12 +71,12 @@ export function CreateMilestoneDialog({ projectId, children }: CreateMilestoneDi
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {children || (
-          <Button className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-lg transition-all hover:scale-105">
+          <Button className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm border border-border/40 transition-all hover:scale-105">
             <Plus className="h-4 w-4 mr-2" /> Create Milestone
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[550px] bg-background/95 backdrop-blur-md border-primary/20 shadow-2xl">
+      <DialogContent className="sm:max-w-[550px] bg-background/95 -md border-primary/20 shadow-md border border-border/50">
         <DialogHeader>
           <DialogTitle className="text-2xl font-bold flex items-center gap-2">
             <CheckCircle2 className="text-primary h-6 w-6" />
@@ -126,7 +126,7 @@ export function CreateMilestoneDialog({ projectId, children }: CreateMilestoneDi
                         </Button>
                       </FormControl>
                     </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0 border-primary/20 shadow-2xl" align="start">
+                    <PopoverContent className="w-auto p-0 border-primary/20 shadow-md border border-border/50" align="start">
                       <Calendar
                         mode="single"
                         selected={field.value}
@@ -195,7 +195,7 @@ export function CreateMilestoneDialog({ projectId, children }: CreateMilestoneDi
 
             <DialogFooter className="pt-6 border-t border-primary/10">
               <Button type="button" variant="outline" onClick={() => setOpen(false)} className="h-11">Cancel</Button>
-              <Button type="submit" disabled={createMilestoneMutation.isPending} className="h-11 px-8 font-bold shadow-lg shadow-primary/20">
+              <Button type="submit" disabled={createMilestoneMutation.isPending} className="h-11 px-8 font-bold shadow-sm border border-border/40 shadow-primary/20">
                 {createMilestoneMutation.isPending ? "Creating..." : "Launch Milestone"}
               </Button>
             </DialogFooter>

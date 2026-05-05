@@ -37,7 +37,7 @@ const Auth = () => {
         {/* Content */}
         <div className="relative z-10 flex flex-col h-full p-12">
           <Link to="/" className="flex items-center gap-3 w-fit group">
-            <div className="bg-primary/20 p-2.5 rounded-xl backdrop-blur-sm border border-primary/20 transition-transform group-hover:scale-105">
+            <div className="bg-primary/20 p-2.5 rounded-xl -sm border border-primary/20 transition-transform group-hover:scale-105">
               <GraduationCap size={28} className="text-primary" />
             </div>
             <span className="text-2xl font-bold tracking-tight text-white">
@@ -46,7 +46,7 @@ const Auth = () => {
           </Link>
 
           <div className="flex-1 flex flex-col justify-center max-w-lg mt-12">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-sm text-zinc-300 w-fit mb-6 backdrop-blur-md">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-sm text-zinc-300 w-fit mb-6 -md">
               <Sparkles size={16} className="text-primary" />
               <span>The platform for future innovators</span>
             </div>

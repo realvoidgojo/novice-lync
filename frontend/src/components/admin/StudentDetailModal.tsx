@@ -27,10 +27,10 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-3xl h-[85vh] overflow-hidden flex flex-col p-0 bg-slate-950 border-slate-800">
+      <DialogContent className="max-w-3xl h-[85vh] overflow-hidden flex flex-col p-0 bg-card border-border">
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-xl font-bold">Student Profile</DialogTitle>
-          <DialogDescription className="text-slate-400">
+          <DialogDescription className="text-muted-foreground">
             Detailed information about the student
           </DialogDescription>
         </DialogHeader>
@@ -94,15 +94,15 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
 
                 {/* Stats Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="p-3 rounded-xl bg-slate-900/50 border border-slate-800 text-center">
+                  <div className="p-3 rounded-xl bg-muted/50 border border-border text-center">
                     <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Achievements</div>
                     <div className="text-xl font-bold text-amber-500">{student._count.achievements}</div>
                   </div>
-                  <div className="p-3 rounded-xl bg-slate-900/50 border border-slate-800 text-center">
+                  <div className="p-3 rounded-xl bg-muted/50 border border-border text-center">
                     <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Certifications</div>
                     <div className="text-xl font-bold text-blue-500">{student._count.certifications}</div>
                   </div>
-                  <div className="p-3 rounded-xl bg-slate-900/50 border border-slate-800 text-center">
+                  <div className="p-3 rounded-xl bg-muted/50 border border-border text-center">
                     <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Teams</div>
                     <div className="text-xl font-bold text-emerald-500">{student._count.teams}</div>
                   </div>
@@ -148,7 +148,7 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
                   <div className="grid gap-3">
                     {student.achievements?.length > 0 ? (
                       student.achievements.map((achievement: any) => (
-                        <div key={achievement.id} className="p-3 rounded-lg border border-slate-800 bg-slate-900/30 flex justify-between items-center group">
+                        <div key={achievement.id} className="p-3 rounded-lg border border-border bg-muted/30 flex justify-between items-center group">
                           <div>
                             <div className="font-medium text-sm">{achievement.eventName}</div>
                             <div className="text-xs text-muted-foreground">{achievement.organizationName}</div>
@@ -170,7 +170,7 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
                   <div className="grid gap-3">
                     {student.certifications?.length > 0 ? (
                       student.certifications.map((cert: any) => (
-                        <div key={cert.id} className="p-3 rounded-lg border border-slate-800 bg-slate-900/30 flex justify-between items-center group">
+                        <div key={cert.id} className="p-3 rounded-lg border border-border bg-muted/30 flex justify-between items-center group">
                           <div className="min-w-0 flex-1">
                             <div className="font-medium text-sm truncate">{cert.name}</div>
                             <div className="text-xs text-muted-foreground flex items-center gap-2">
@@ -202,7 +202,7 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
                     {student.teams?.length > 0 ? (
                       student.teams.map((t: any) => (
                         t.team.projects && (
-                          <div key={t.team.projects.id} className="p-3 rounded-lg border border-slate-800 bg-slate-900/30">
+                          <div key={t.team.projects.id} className="p-3 rounded-lg border border-border bg-muted/30">
                             <div className="flex justify-between items-start mb-2">
                               <div className="font-medium text-sm">{t.team.projects.title}</div>
                               <Badge variant="outline" className="text-[10px]">
@@ -213,7 +213,7 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
                               {t.team.projects.description}
                             </p>
                             <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                              <span className="px-1.5 py-0.5 rounded bg-slate-800">{t.team.projects.category}</span>
+                              <span className="px-1.5 py-0.5 rounded bg-muted">{t.team.projects.category}</span>
                               <span>•</span>
                               <span>{t.team.projects.progress}% complete</span>
                             </div>

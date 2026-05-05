@@ -217,7 +217,7 @@ const GetStarted = () => {
           <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
             <div 
               onClick={() => setUserType("student")}
-              className="glass p-8 rounded-2xl cursor-pointer hover:border-primary/50 transition-all text-center h-full flex flex-col items-center justify-center"
+              className="glass p-8 rounded-xl cursor-pointer hover:border-primary/50 transition-all text-center h-full flex flex-col items-center justify-center"
             >
               <div className="w-20 h-20 bg-primary/20 rounded-full flex items-center justify-center mb-6">
                 <GraduationCap size={40} className="text-primary" />
@@ -230,7 +230,7 @@ const GetStarted = () => {
           <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
             <div 
               onClick={() => setUserType("mentor")}
-              className="glass p-8 rounded-2xl cursor-pointer hover:border-primary/50 transition-all text-center h-full flex flex-col items-center justify-center"
+              className="glass p-8 rounded-xl cursor-pointer hover:border-primary/50 transition-all text-center h-full flex flex-col items-center justify-center"
             >
               <div className="w-20 h-20 bg-indigo-500/20 rounded-full flex items-center justify-center mb-6">
                 <Users size={40} className="text-indigo-500" />
@@ -246,7 +246,7 @@ const GetStarted = () => {
 
   const renderStudentWizard = () => {
     return (
-      <div className="w-full max-w-lg mx-auto glass p-8 rounded-2xl relative overflow-hidden">
+      <div className="w-full max-w-lg mx-auto glass p-8 rounded-xl relative overflow-hidden">
         {/* Step Indicator */}
         <div className="flex justify-between items-center mb-8 relative">
           <div className="absolute top-1/2 left-0 right-0 h-1 bg-border -translate-y-1/2 -z-10" />
@@ -408,7 +408,7 @@ const GetStarted = () => {
 
   const renderStaffForm = () => {
     return (
-      <div className="w-full max-w-md mx-auto glass p-8 rounded-2xl relative overflow-hidden">
+      <div className="w-full max-w-md mx-auto glass p-8 rounded-xl relative overflow-hidden">
         <h3 className="text-2xl font-bold mb-6 text-gradient-secondary">Staff Registration</h3>
         <form onSubmit={handleStaffSubmit} className="space-y-4">
           <div className="grid gap-2">
@@ -456,7 +456,7 @@ const GetStarted = () => {
 
   const renderMentorForm = () => {
     return (
-      <div className="w-full max-w-lg mx-auto glass p-8 rounded-2xl relative overflow-hidden">
+      <div className="w-full max-w-lg mx-auto glass p-8 rounded-xl relative overflow-hidden">
         <h3 className="text-2xl font-bold mb-6 text-indigo-500">Mentor Registration</h3>
         <form onSubmit={handleMentorSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">

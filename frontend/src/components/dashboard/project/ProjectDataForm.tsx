@@ -218,7 +218,7 @@ export const ProjectDataForm = ({ control, teams, isEdit, hideDocumentation }: P
                       {field.value ? format(new Date(field.value), "PPP") : <span>Pick a date</span>}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0 border-primary/20 bg-background/95 backdrop-blur-md" align="start">
+                  <PopoverContent className="w-auto p-0 border-primary/20 bg-background/95 -md" align="start">
                     <Calendar
                       mode="single"
                       selected={field.value ? new Date(field.value) : undefined}
@@ -250,7 +250,7 @@ export const ProjectDataForm = ({ control, teams, isEdit, hideDocumentation }: P
                       {field.value ? format(new Date(field.value), "PPP") : <span>Pick a date</span>}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0 border-primary/20 bg-background/95 backdrop-blur-md" align="start">
+                  <PopoverContent className="w-auto p-0 border-primary/20 bg-background/95 -md" align="start">
                     <Calendar
                       mode="single"
                       selected={field.value ? new Date(field.value) : undefined}

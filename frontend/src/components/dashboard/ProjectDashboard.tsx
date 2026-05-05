@@ -676,7 +676,7 @@ const ProjectDashboard = () => {
       
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {/* Project Progress */}
-        <Card className="bg-card/40 border-primary/10 backdrop-blur-md shadow-xl overflow-hidden group hover:border-primary/30 transition-all duration-300">
+        <Card className="bg-card/40 border-primary/10 -md shadow-sm border border-border/50 overflow-hidden group hover:border-primary/30 transition-all duration-300">
           <CardContent className="p-5 flex flex-col items-center justify-between h-[210px] relative">
             <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Project Progress</span>
             <div className="relative h-32 w-32 flex items-center justify-center my-2">
@@ -699,13 +699,13 @@ const ProjectDashboard = () => {
                   r="44"
                   fill="transparent"
                   style={{ 
-                    filter: 'drop-shadow(0 0 12px rgba(139, 92, 246, 0.5))', 
+                    filter: 'shadow-sm(0 0 12px rgba(139, 92, 246, 0.5))', 
                     stroke: 'url(#circleGradientDetails)' 
                   }}
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-3xl font-black tracking-tighter text-white drop-shadow-md">
+                <span className="text-3xl font-black tracking-tighter text-foreground shadow-sm">
                   {dynamicProgress}%
                 </span>
               </div>
@@ -717,16 +717,16 @@ const ProjectDashboard = () => {
         </Card>
 
         {/* Remaining Time */}
-        <Card className="bg-card/40 border-primary/10 backdrop-blur-md shadow-xl group hover:border-primary/30 transition-all duration-300">
+        <Card className="bg-card/40 border-primary/10 -md shadow-sm border border-border/50 group hover:border-primary/30 transition-all duration-300">
           <CardContent className="p-5 flex flex-col items-center justify-between h-[210px]">
             <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Remaining Time</span>
             <div className="flex flex-col items-center gap-1">
-              <span className="text-6xl font-black tracking-tighter text-white drop-shadow-sm">
+              <span className="text-6xl font-black tracking-tighter text-foreground shadow-sm">
                 {project.targetDeadline ? calculateDaysLeft(project.targetDeadline) : "N/A"}
               </span>
               <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Days</span>
             </div>
-            <div className="w-full bg-muted/30 rounded-full py-2 border border-white/5 flex items-center justify-center gap-2">
+            <div className="w-full bg-muted/30 rounded-full py-2 border border-border/50 flex items-center justify-center gap-2">
               <Clock size={12} className="text-primary animate-pulse" />
               <span className="text-[9px] font-medium text-muted-foreground">
                 {project.targetDeadline ? `Ends ${formatDate(project.targetDeadline)}` : "No deadline"}
@@ -736,12 +736,12 @@ const ProjectDashboard = () => {
         </Card>
 
         {/* Collaboration */}
-        <Card className="bg-card/40 border-primary/10 backdrop-blur-md shadow-xl group hover:border-primary/30 transition-all duration-300">
+        <Card className="bg-card/40 border-primary/10 -md shadow-sm border border-border/50 group hover:border-primary/30 transition-all duration-300">
           <CardContent className="p-5 flex flex-col items-center justify-between h-[210px]">
             <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Collaboration</span>
             <div className="flex flex-col items-center gap-4">
               <div className="flex items-baseline gap-1">
-                <span className="text-6xl font-black tracking-tighter text-white">{project.teamMembers.length}</span>
+                <span className="text-6xl font-black tracking-tighter text-foreground">{project.teamMembers.length}</span>
                 <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Members</span>
               </div>
               <div className="flex -space-x-3 hover:space-x-1 transition-all duration-300">
@@ -753,7 +753,7 @@ const ProjectDashboard = () => {
                 ))}
               </div>
             </div>
-            <div className="text-[10px] font-bold text-muted-foreground/80 flex items-center gap-2 bg-white/5 px-4 py-1.5 rounded-full">
+            <div className="text-[10px] font-bold text-muted-foreground/80 flex items-center gap-2 bg-muted px-4 py-1.5 rounded-full">
               <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
               {project.teamMembers.length} Active Now
             </div>
@@ -761,12 +761,12 @@ const ProjectDashboard = () => {
         </Card>
 
         {/* Tech Stack */}
-        <Card className="bg-card/40 border-primary/10 backdrop-blur-md shadow-xl group hover:border-primary/30 transition-all duration-300">
+        <Card className="bg-card/40 border-primary/10 -md shadow-sm border border-border/50 group hover:border-primary/30 transition-all duration-300">
           <CardContent className="p-5 flex flex-col items-center justify-between h-[210px]">
             <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Technology Stack</span>
             <div className="flex flex-col items-center gap-4 w-full">
               <div className="flex items-baseline gap-1">
-                <span className="text-6xl font-black tracking-tighter text-white">{techStack.length}</span>
+                <span className="text-6xl font-black tracking-tighter text-foreground">{techStack.length}</span>
                 <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Tech</span>
               </div>
               <div className="flex flex-wrap justify-center gap-1.5 max-h-[60px] overflow-hidden px-2">
@@ -794,27 +794,63 @@ const ProjectDashboard = () => {
         </Card>
       </div>
       
-      <Tabs defaultValue="overview" className="mt-6">
-        <div className="w-full overflow-x-auto no-scrollbar mb-4">
-          <TabsList className="inline-flex w-max min-w-full justify-start md:justify-center p-1">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            {(isAdmin || !isReadOnly) && <TabsTrigger value="milestones">Milestones</TabsTrigger>}
-            <TabsTrigger value="team">Team</TabsTrigger>
-            {!isReadOnly && <TabsTrigger value="tasks">Tasks (Kanban)</TabsTrigger>}
-            <TabsTrigger value="github" className="flex items-center gap-1">
+      <Tabs defaultValue="overview" className="mt-8">
+        <div className="w-full overflow-x-auto no-scrollbar mb-6">
+          <TabsList className="bg-muted p-1 h-auto rounded-xl border border-border/50 flex w-max min-w-full justify-start md:justify-center">
+            <TabsTrigger 
+              value="overview" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-6 py-2.5 rounded-lg transition-all font-semibold text-xs"
+            >
+              Overview
+            </TabsTrigger>
+            {(isAdmin || !isReadOnly) && (
+              <TabsTrigger 
+                value="milestones" 
+                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-6 py-2.5 rounded-lg transition-all font-semibold text-xs"
+              >
+                Milestones
+              </TabsTrigger>
+            )}
+            <TabsTrigger 
+              value="team" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-6 py-2.5 rounded-lg transition-all font-semibold text-xs"
+            >
+              Team
+            </TabsTrigger>
+            {!isReadOnly && (
+              <TabsTrigger 
+                value="tasks" 
+                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-6 py-2.5 rounded-lg transition-all font-semibold text-xs"
+              >
+                Tasks (Kanban)
+              </TabsTrigger>
+            )}
+            <TabsTrigger 
+              value="github" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-6 py-2.5 rounded-lg transition-all font-semibold text-xs flex items-center gap-2"
+            >
               <Github size={14} />
               <span>GitHub</span>
             </TabsTrigger>
-            <TabsTrigger value="commits" className="flex items-center gap-1">
+            <TabsTrigger 
+              value="commits" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-6 py-2.5 rounded-lg transition-all font-semibold text-xs flex items-center gap-2"
+            >
               <GitCommit size={14} />
               <span>Commits</span>
             </TabsTrigger>
-            <TabsTrigger value="stats" className="flex items-center gap-1">
+            <TabsTrigger 
+              value="stats" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-6 py-2.5 rounded-lg transition-all font-semibold text-xs flex items-center gap-2"
+            >
               <BarChart2 size={14} />
               <span>Stats</span>
             </TabsTrigger>
             {project.type === 'ACADEMIC' && (
-              <TabsTrigger value="reviews" className="flex items-center gap-1">
+              <TabsTrigger 
+                value="reviews" 
+                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-6 py-2.5 rounded-lg transition-all font-semibold text-xs flex items-center gap-2"
+              >
                 <CalendarClock size={14} />
                 <span>Mentor Reviews</span>
               </TabsTrigger>
@@ -826,7 +862,7 @@ const ProjectDashboard = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Sidebar Info */}
             <div className="lg:col-span-3 space-y-4">
-              <Card className="border-primary/10 bg-card/30 backdrop-blur-md shadow-sm">
+              <Card className="border-primary/10 bg-card/30 -md shadow-sm">
                 <CardHeader className="p-4 pb-2">
                   <CardTitle className="text-xs font-black uppercase tracking-widest text-muted-foreground/70 flex items-center gap-2">
                     <Link2 size={14} className="text-primary" />
@@ -874,7 +910,7 @@ const ProjectDashboard = () => {
                 </CardContent>
               </Card>
 
-              <Card className="border-primary/10 bg-card/30 backdrop-blur-md shadow-sm">
+              <Card className="border-primary/10 bg-card/30 -md shadow-sm">
                 <CardHeader className="p-4 pb-0">
                   <CardTitle className="text-xs font-black uppercase tracking-widest text-muted-foreground/70 flex items-center gap-2">
                     <TrendingUp size={14} className="text-primary" />
@@ -928,7 +964,7 @@ const ProjectDashboard = () => {
             </div>
             
             {/* Main Feed Area */}
-            <Card className="lg:col-span-9 border-primary/10 bg-card/30 backdrop-blur-md">
+            <Card className="lg:col-span-9 border-primary/10 bg-card/30 -md">
               <CardHeader className="p-6 pb-2">
                 <div className="flex items-center justify-between">
                   <div>
@@ -1087,10 +1123,10 @@ const ProjectDashboard = () => {
                           content={({ active, payload }) => {
                             if (active && payload && payload.length) {
                               return (
-                                <div className="bg-slate-900 border border-slate-800 p-3 rounded-xl shadow-2xl">
-                                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1">{payload[0].payload.date}</p>
-                                  <p className="text-sm font-bold text-white mb-1">{payload[0].payload.title}</p>
-                                  <p className="text-lg font-black text-blue-400">{payload[0].value}% Complete</p>
+                                <div className="bg-card border border-border/50 p-3 rounded-xl shadow-md">
+                                  <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mb-1">{payload[0].payload.date}</p>
+                                  <p className="text-sm font-bold text-foreground mb-1">{payload[0].payload.title}</p>
+                                  <p className="text-lg font-bold text-primary">{payload[0].value}% Complete</p>
                                 </div>
                               );
                             }

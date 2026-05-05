@@ -45,11 +45,11 @@ const StudentRankings = ({ isAdminView = false }: StudentRankingsProps) => {
   const getRankBadge = (index: number) => {
     switch (index) {
       case 0:
-        return <Medal className="h-5 w-5 text-yellow-500 drop-shadow-sm" />;
+        return <Medal className="h-5 w-5 text-yellow-500 shadow-sm" />;
       case 1:
-        return <Medal className="h-5 w-5 text-gray-300 drop-shadow-sm" />;
+        return <Medal className="h-5 w-5 text-gray-300 shadow-sm" />;
       case 2:
-        return <Medal className="h-5 w-5 text-amber-600 drop-shadow-sm" />;
+        return <Medal className="h-5 w-5 text-amber-600 shadow-sm" />;
       default:
         return <span className="text-muted-foreground tabular-nums text-sm">{index + 1}</span>;
     }

@@ -17,7 +17,7 @@ const steps = [
   {
     icon: <Users className="h-12 w-12 text-primary" />,
     title: "Connect",
-    description: "Find teammates or join existing projects based on AI-powered recommendations."
+    description: "Find teammates or join existing projects based on smart skill-based recommendations."
   },
   {
     icon: <Lightbulb className="h-12 w-12 text-primary" />,
@@ -65,16 +65,16 @@ const HowItWorksSection = () => {
         <div className="mt-24 glass rounded-xl p-8 max-w-4xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
             <div>
-              <h3 className="text-2xl font-semibold mb-4">AI-Powered Matching</h3>
+              <h3 className="text-2xl font-semibold mb-4">AI-Powered Automation</h3>
               <p className="text-muted-foreground mb-6">
-                Our intelligent algorithm analyzes skills, interests, past collaborations, and work styles to recommend the most compatible teammates.
+                Novice Lync leverages artificial intelligence to eliminate administrative overhead, allowing mentors and students to focus on what matters most.
               </p>
               <ul className="space-y-2">
                 {[
-                  "Skill Complementarity Analysis",
-                  "Collaborative Pattern Recognition",
-                  "Performance-Based Recommendations",
-                  "Continuous Learning & Improvement"
+                  "AI-Driven Certification Validation",
+                  "Automated Credential Extraction",
+                  "Smart Weekly Progress Summaries",
+                  "Actionable Mentor Insights"
                 ].map((item, index) => (
                   <li key={index} className="flex items-start">
                     <CheckCircle className="h-5 w-5 text-primary mr-2 flex-shrink-0 mt-0.5" />
@@ -87,7 +87,7 @@ const HowItWorksSection = () => {
               <div className="text-center">
                 <Brain className="h-16 w-16 text-primary mx-auto mb-4" />
                 <p className="text-muted-foreground">
-                  Our AI is continuously improving to provide the best match recommendations.
+                  Our Gemini-powered AI engine instantly validates credentials and summarizes team logs.
                 </p>
               </div>
             </div>

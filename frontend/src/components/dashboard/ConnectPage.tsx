@@ -91,7 +91,7 @@ const MessageContent = ({ message, isMe, friendPublicKey }: { message: any, isMe
   }, [message.content, isMe, friendPublicKey, message.senderPublicKey, message.receiverPublicKeyAtSend, message.encryptionVersion]);
 
   return (
-    <div className={`px-4 py-2.5 rounded-2xl max-w-[85%] text-sm shadow-sm transition-all duration-300 break-words whitespace-pre-wrap overflow-wrap-anywhere ${
+    <div className={`px-4 py-2.5 rounded-xl max-w-[85%] text-sm shadow-sm transition-all duration-300 break-words whitespace-pre-wrap overflow-wrap-anywhere ${
       isMe ? 'bg-indigo-600 text-white rounded-br-none shadow-indigo-500/10' : 'bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 rounded-bl-none shadow-black/5'
     }`}>
       {decrypted === null ? (
@@ -154,7 +154,7 @@ const ConnectPage = () => {
     queryFn: async () => await api.get('/dashboard/connections/pending')
   });
 
-  // Infinite Queries for All Users & Friends
+  // Infinite Queries for All Users & Connections
   const fetchAllUsers = async ({ pageParam }: { pageParam: string | undefined }) => {
     const params = new URLSearchParams();
     if (pageParam) params.append('cursor', pageParam);
@@ -173,7 +173,7 @@ const ConnectPage = () => {
     initialPageParam: undefined
   });
 
-  const fetchFriends = async ({ pageParam }: { pageParam: string | undefined }) => {
+  const fetchConnections = async ({ pageParam }: { pageParam: string | undefined }) => {
     const params = new URLSearchParams();
     if (pageParam) params.append('cursor', pageParam);
     if (debouncedSearchQuery) params.append('search', debouncedSearchQuery);
@@ -182,11 +182,11 @@ const ConnectPage = () => {
   };
 
   const { 
-    data: friendsData, fetchNextPage: fetchNextFriends, 
-    hasNextPage: hasNextFriends, isFetchingNextPage: isFetchingFriends 
+    data: friendsData, fetchNextPage: fetchNextConnections, 
+    hasNextPage: hasNextConnections, isFetchingNextPage: isFetchingConnections 
   } = useInfiniteQuery({
     queryKey: ['friendsConnections', debouncedSearchQuery, selectedSkills],
-    queryFn: fetchFriends,
+    queryFn: fetchConnections,
     getNextPageParam: (lastPage: any) => lastPage?.meta?.nextCursor || undefined,
     initialPageParam: undefined
   });
@@ -270,7 +270,7 @@ const ConnectPage = () => {
       await queryClient.cancelQueries({ queryKey: ['friendsConnections'] });
       
       const previousPending = queryClient.getQueryData(['pendingConnections']);
-      const previousFriends = queryClient.getQueryData(['friendsConnections']);
+      const previousConnections = queryClient.getQueryData(['friendsConnections']);
 
       // Optimistically remove from pending and move to friends if possible
       // (Friend list update is harder due to pagination, so we mostly focus on hiding from pending)
@@ -279,11 +279,11 @@ const ConnectPage = () => {
         return old.filter((req: any) => req.id !== requestId);
       });
 
-      return { previousPending, previousFriends };
+      return { previousPending, previousConnections };
     },
     onError: (err, requestId, context) => {
       queryClient.setQueryData(['pendingConnections'], context?.previousPending);
-      queryClient.setQueryData(['friendsConnections'], context?.previousFriends);
+      queryClient.setQueryData(['friendsConnections'], context?.previousConnections);
       toast.error("Failed to accept request");
     },
     onSuccess: () => {
@@ -453,10 +453,17 @@ const ConnectPage = () => {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-muted/40 p-4 rounded-xl border border-border">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Connect</h1>
-          <p className="text-muted-foreground mt-1">Discover peers, find mentors, and build your network.</p>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-card/50 backdrop-blur-sm p-8 rounded-xl border border-border shadow-md">
+        <div className="space-y-1">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 text-primary">
+              <Users size={24} />
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">Networking & Connections</h1>
+          </div>
+          <p className="text-muted-foreground text-sm font-medium ml-1">
+            Discover peers, find mentors, and build your professional network
+          </p>
         </div>
         <div className="flex items-center gap-3 w-full md:w-auto">
           <div className="relative flex-1 md:w-64">
@@ -501,7 +508,7 @@ const ConnectPage = () => {
           </TabsTrigger>
           <TabsTrigger value="friends" className="flex gap-2 py-2 px-4 data-[state=active]:bg-background">
             <UserCheck className="h-4 w-4 text-green-500" />
-            <span>Friends</span>
+            <span>Connections</span>
           </TabsTrigger>
           <TabsTrigger value="pending" className="flex gap-2 py-2 px-4 data-[state=active]:bg-background relative">
             <Clock className="h-4 w-4 text-purple-500" />
@@ -523,9 +530,14 @@ const ConnectPage = () => {
               )))}
             </div>
           ) : (
-            <div className="text-center py-12 px-4 border rounded-xl bg-card border-dashed">
-              <Sparkles className="h-12 w-12 mx-auto text-muted-foreground opacity-50 mb-4" />
-              <p className="text-muted-foreground">No students match your criteria. Expand your search!</p>
+            <div className="col-span-full py-16 text-center bg-card rounded-xl border border-border/40 shadow-sm flex flex-col items-center justify-center">
+              <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center mb-4">
+                <Search className="h-6 w-6 text-muted-foreground" />
+              </div>
+              <h3 className="text-lg font-semibold text-foreground">No Matches Found</h3>
+              <p className="text-muted-foreground text-sm mt-1 max-w-sm">
+                No students match your current criteria. Try expanding your search or removing filters.
+              </p>
             </div>
           )}
         </TabsContent>
@@ -561,19 +573,32 @@ const ConnectPage = () => {
           )}
         </TabsContent>
         
-        {/* Friends */}
+        {/* Connections */}
         <TabsContent value="friends" className="space-y-4 outline-none">
-          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-            {friends.map((student: any) => renderStudentCard(student, (
-              <Button size="icon" variant="default" className="rounded-full shadow-md" onClick={() => setActiveChat(student)}>
-                <MessageCircle className="h-4 w-4" />
-              </Button>
-            )))}
-          </div>
-          {hasNextFriends && (
+          {friends.length > 0 ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+              {friends.map((student: any) => renderStudentCard(student, (
+                <Button size="icon" variant="default" className="rounded-full shadow-md" onClick={() => setActiveChat(student)}>
+                  <MessageCircle className="h-4 w-4" />
+                </Button>
+              )))}
+            </div>
+          ) : (
+            <div className="col-span-full py-16 text-center bg-card rounded-xl border border-border/40 shadow-sm flex flex-col items-center justify-center">
+              <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center mb-4">
+                <UserCheck className="h-6 w-6 text-muted-foreground" />
+              </div>
+              <h3 className="text-lg font-semibold text-foreground">No Connections Yet</h3>
+              <p className="text-muted-foreground text-sm mt-1 max-w-sm mb-4">
+                You haven't added any connections. Browse the recommended list to find peers.
+              </p>
+              <Button onClick={() => setActiveTab("recommended")}>Find Connections</Button>
+            </div>
+          )}
+          {hasNextConnections && (
             <div className="flex justify-center pt-6 pb-2">
-              <Button variant="outline" onClick={() => fetchNextFriends()} disabled={isFetchingFriends} className="rounded-full px-8 shadow-sm">
-                {isFetchingFriends ? "Loading..." : "Load More Friends"}
+              <Button variant="outline" onClick={() => fetchNextConnections()} disabled={isFetchingConnections} className="rounded-full px-8 shadow-sm">
+                {isFetchingConnections ? "Loading..." : "Load More Connections"}
               </Button>
             </div>
           )}
@@ -603,9 +628,14 @@ const ConnectPage = () => {
               )))}
             </div>
           ) : (
-            <div className="text-center py-12 px-4 border rounded-xl bg-card border-dashed">
-              <Clock className="h-12 w-12 mx-auto text-muted-foreground opacity-50 mb-4" />
-              <p className="text-muted-foreground">You have no pending connection requests.</p>
+            <div className="col-span-full py-16 text-center bg-card rounded-xl border border-border/40 shadow-sm flex flex-col items-center justify-center">
+              <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center mb-4">
+                <Clock className="h-6 w-6 text-muted-foreground" />
+              </div>
+              <h3 className="text-lg font-semibold text-foreground">No Pending Requests</h3>
+              <p className="text-muted-foreground text-sm mt-1 max-w-sm">
+                You have no pending connection requests at the moment.
+              </p>
             </div>
           )}
         </TabsContent>
@@ -613,7 +643,7 @@ const ConnectPage = () => {
 
       {/* Slide-out Chat Sheet */}
       <Sheet open={!!activeChat} onOpenChange={(open) => !open && setActiveChat(null)}>
-        <SheetContent className="w-full sm:max-w-md p-0 flex flex-col border-l shadow-2xl">
+        <SheetContent className="w-full sm:max-w-md p-0 flex flex-col border-l shadow-md border border-border/50">
           <SheetHeader className="p-4 border-b bg-card flex-row justify-between items-center space-y-0 text-left">
             <div className="flex items-center gap-3">
               <Avatar className="h-10 w-10 border shadow-sm">
@@ -669,9 +699,14 @@ const ConnectPage = () => {
               );
             })}
             {(!chatMessages || chatMessages.length === 0) && (
-              <div className="h-full flex flex-col items-center justify-center text-muted-foreground opacity-70">
-                <MessageCircle className="h-10 w-10 mb-2 opacity-50" />
-                <p className="text-sm">No messages yet. Say hi to {activeChat?.name}!</p>
+              <div className="h-full flex flex-col items-center justify-center text-muted-foreground text-center">
+                <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center mb-4">
+                  <MessageCircle className="h-6 w-6 text-muted-foreground" />
+                </div>
+                <h3 className="text-lg font-semibold text-foreground">No Messages Yet</h3>
+                <p className="text-muted-foreground text-sm mt-1 max-w-[200px]">
+                  Say hi to {activeChat?.name} and start a conversation!
+                </p>
               </div>
             )}
           </div>
@@ -698,7 +733,7 @@ const ConnectPage = () => {
                     handleSendMessage();
                   }
                 }}
-                className={`rounded-2xl pr-12 py-3 focus-visible:ring-primary shadow-inner min-h-[44px] max-h-[120px] resize-none overflow-y-auto ${isViewOnce ? 'bg-amber-500/10 border-amber-500/50 placeholder:text-amber-500/50' : 'bg-muted/40'}`}
+                className={`rounded-xl pr-12 py-3 focus-visible:ring-primary shadow-inner min-h-[44px] max-h-[120px] resize-none overflow-y-auto ${isViewOnce ? 'bg-amber-500/10 border-amber-500/50 placeholder:text-amber-500/50' : 'bg-muted/40'}`}
               />
               <Button 
                 size="icon" 

@@ -252,7 +252,7 @@ const ProjectsPage = () => {
                     </Button>
                   </DialogTrigger>
                   <DialogContent 
-                    className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 backdrop-blur-md border-primary/20 shadow-2xl"
+                    className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 -md border-primary/20 shadow-md border border-border/50"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <DialogHeader className="p-6 pb-2">
@@ -348,10 +348,17 @@ const ProjectsPage = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Projects</h1>
-          <p className="text-muted-foreground">Manage your Academic and Hackathon projects.</p>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-card/50 backdrop-blur-sm p-8 rounded-xl border border-border shadow-md">
+        <div className="space-y-1">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 text-primary">
+              <FolderKanban size={24} />
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">Project Management</h1>
+          </div>
+          <p className="text-muted-foreground text-sm font-medium ml-1">
+            Manage your academic records, hackathon builds, and team progress
+          </p>
         </div>
       </div>
 
@@ -374,7 +381,7 @@ const ProjectsPage = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {academicProjects.map(project => renderProjectCard(project))}
             {academicProjects.length === 0 && (
-              <div className="col-span-full py-20 text-center bg-muted/10 rounded-2xl border-2 border-dashed border-muted/30">
+              <div className="col-span-full py-20 text-center bg-muted/10 rounded-xl border-2 border-dashed border-muted/30">
                 <div className="bg-background shadow-inner p-4 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4 border border-muted/20">
                   <FolderKanban className="text-muted-foreground" size={24} />
                 </div>
@@ -388,9 +395,19 @@ const ProjectsPage = () => {
         </div>
       ) : (
         <Tabs defaultValue="academic" className="w-full">
-          <TabsList className="grid w-full sm:w-[400px] grid-cols-2">
-            <TabsTrigger value="academic">Academic Projects</TabsTrigger>
-            <TabsTrigger value="temporary">Hackathon / Temp Projects</TabsTrigger>
+          <TabsList className="bg-muted p-1 h-auto rounded-xl border border-border/50 flex flex-wrap sm:inline-flex w-auto mb-2">
+            <TabsTrigger 
+              value="academic" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-6 py-2 rounded-lg transition-all font-semibold text-xs"
+            >
+              Academic Projects
+            </TabsTrigger>
+            <TabsTrigger 
+              value="temporary" 
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-6 py-2 rounded-lg transition-all font-semibold text-xs"
+            >
+              Hackathon Projects
+            </TabsTrigger>
           </TabsList>
           
           {/* Academic Projects */}
@@ -412,7 +429,7 @@ const ProjectsPage = () => {
                       Create Academic Project
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 backdrop-blur-md border-primary/20 shadow-2xl">
+                  <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 -md border-primary/20 shadow-md border border-border/50">
                     <DialogHeader className="p-6 pb-2">
                       <DialogTitle className="text-2xl font-bold tracking-tight">Create Academic Project</DialogTitle>
                       <DialogDescription className="text-muted-foreground/80">Link your academic project repository here.</DialogDescription>
@@ -440,8 +457,14 @@ const ProjectsPage = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {academicProjects.map(project => renderProjectCard(project))}
               {academicProjects.length === 0 && (
-                <div className="col-span-full py-12 text-center bg-muted/20 rounded-xl border-2 border-dashed border-muted/50">
-                  <p className="text-muted-foreground">No academic projects found.</p>
+                <div className="col-span-full py-16 text-center bg-card rounded-xl border border-border/40 shadow-sm flex flex-col items-center justify-center">
+                  <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center mb-4">
+                    <FolderKanban className="h-6 w-6 text-muted-foreground" />
+                  </div>
+                  <h3 className="text-lg font-semibold text-foreground">No Academic Projects</h3>
+                  <p className="text-muted-foreground text-sm mt-1 max-w-sm">
+                    Link your team's GitHub repository to start tracking metrics.
+                  </p>
                 </div>
               )}
             </div>
@@ -458,7 +481,7 @@ const ProjectsPage = () => {
                     Create Hackathon Project
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 backdrop-blur-md border-primary/20 shadow-2xl">
+                <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 -md border-primary/20 shadow-md border border-border/50">
                   <DialogHeader className="p-6 pb-2">
                     <DialogTitle className="text-2xl font-bold tracking-tight">Create Hackathon Project</DialogTitle>
                     <DialogDescription className="text-muted-foreground/80">Link your temporary team's project here.</DialogDescription>
@@ -485,8 +508,14 @@ const ProjectsPage = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {tempProjects.map(project => renderProjectCard(project))}
               {tempProjects.length === 0 && (
-                <div className="col-span-full py-12 text-center bg-muted/20 rounded-xl border-2 border-dashed border-muted/50">
-                  <p className="text-muted-foreground">No hackathon projects found.</p>
+                <div className="col-span-full py-16 text-center bg-card rounded-xl border border-border/40 shadow-sm flex flex-col items-center justify-center">
+                  <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center mb-4">
+                    <FolderKanban className="h-6 w-6 text-muted-foreground" />
+                  </div>
+                  <h3 className="text-lg font-semibold text-foreground">No Hackathon Projects</h3>
+                  <p className="text-muted-foreground text-sm mt-1 max-w-sm">
+                    Link a repository to showcase your hackathon builds.
+                  </p>
                 </div>
               )}
             </div>

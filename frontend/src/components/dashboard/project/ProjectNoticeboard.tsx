@@ -166,7 +166,7 @@ const ProjectNoticeboard = ({ projectId }: ProjectNoticeboardProps) => {
       
       {/* Add new notice card */}
       {isAddingNotice && (
-        <Card className="bg-card/40 backdrop-blur-md border-dashed border-2 border-primary/30 shadow-lg animate-fade-in">
+        <Card className="bg-card/40 -md border-dashed border-2 border-primary/30 shadow-sm border border-border/40 animate-fade-in">
           <CardContent className="p-4 space-y-4">
             <div className="flex gap-3 items-start">
               <Avatar className="h-8 w-8">

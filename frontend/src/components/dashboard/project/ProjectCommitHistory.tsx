@@ -140,7 +140,7 @@ const ProjectCommitHistory = ({ repoUrl, projectId }: ProjectCommitHistoryProps)
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       {/* Header / Filter Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card/30 p-4 rounded-xl border border-muted/50 shadow-sm backdrop-blur-sm">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card/30 p-4 rounded-xl border border-muted/50 shadow-sm -sm">
         <div className="flex items-center gap-3">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -203,7 +203,7 @@ const ProjectCommitHistory = ({ repoUrl, projectId }: ProjectCommitHistoryProps)
       </div>
 
       {/* Commit List Container */}
-      <div className="border border-muted/50 rounded-xl overflow-hidden bg-background/40 shadow-xl">
+      <div className="border border-muted/50 rounded-xl overflow-hidden bg-background/40 shadow-sm border border-border/50">
         {groupedCommits && Object.entries(groupedCommits).map(([date, dateCommits]: [string, any]) => (
           <div key={date}>
             <div className="bg-muted/30 px-6 py-3 border-b border-muted/50">

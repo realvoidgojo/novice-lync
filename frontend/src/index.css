@@ -122,7 +122,7 @@
 
 @layer utilities {
   .glass {
-    @apply bg-card/40 backdrop-blur-md border border-muted/40 shadow-lg;
+    @apply bg-card/40 border border-muted/40 shadow-sm;
   }
   
   .text-gradient-primary {

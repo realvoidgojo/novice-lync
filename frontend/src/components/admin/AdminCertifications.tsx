@@ -159,28 +159,30 @@ const AdminCertifications = () => {
   const pendingAchievements = achievements.filter(a => a.status === "PENDING").length;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="flex justify-between items-center">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight text-foreground">
-            {user?.role === 'MENTOR' ? 'Student Credentials' : 'Manage Credentials'}
-          </h2>
-          <p className="text-muted-foreground mt-1">
-            View and manage all student records
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-card/50 backdrop-blur-sm p-8 rounded-xl border border-border shadow-md">
+        <div className="space-y-1">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 text-primary">
+              <Award size={24} />
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">
+              {user?.role === 'MENTOR' ? 'Student Credentials' : 'Manage Credentials'}
+            </h1>
+          </div>
+          <p className="text-muted-foreground text-sm font-medium ml-1">
+            Verify institutional certifications, track student achievements, and maintain academic records
           </p>
-        </div>
-        <div className="flex gap-3">
-          {/* Pending indicators removed for zero-validation flow */}
         </div>
       </div>
 
-      <Tabs defaultValue="certifications">
-        <TabsList>
-          <TabsTrigger value="certifications" className="flex gap-2">
+      <Tabs defaultValue="certifications" className="w-full">
+        <TabsList className="bg-muted/50 p-1 h-12 rounded-xl mb-6">
+          <TabsTrigger value="certifications" className="flex gap-2 font-bold px-6 rounded-lg transition-all data-[state=active]:bg-card data-[state=active]:shadow-sm">
             <Award className="h-4 w-4" />
             Certifications
           </TabsTrigger>
-          <TabsTrigger value="achievements" className="flex gap-2">
+          <TabsTrigger value="achievements" className="flex gap-2 font-bold px-6 rounded-lg transition-all data-[state=active]:bg-card data-[state=active]:shadow-sm">
             <Trophy className="h-4 w-4" />
             Achievements
           </TabsTrigger>
@@ -188,9 +190,11 @@ const AdminCertifications = () => {
 
         {/* Certifications Tab */}
         <TabsContent value="certifications">
-          <Card>
-            <CardHeader>
-              <CardTitle>Submitted Certifications</CardTitle>
+          <Card className="bg-card/30 border-border shadow-sm overflow-hidden">
+            <CardHeader className="bg-muted/30 border-b border-border py-4 px-6">
+              <CardTitle className="text-sm font-bold text-muted-foreground">
+                Submitted Certifications
+              </CardTitle>
             </CardHeader>
             <CardContent>
               {isLoadingCerts ? (
@@ -199,14 +203,14 @@ const AdminCertifications = () => {
                 </div>
               ) : (
                 <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Student</TableHead>
-                      <TableHead>Certification</TableHead>
-                      <TableHead>Issuer</TableHead>
-                      <TableHead>Domain</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                  <TableHeader className="bg-muted/50">
+                    <TableRow className="hover:bg-transparent border-border">
+                      <TableHead className="text-xs font-bold py-4 text-foreground pl-6">Student</TableHead>
+                      <TableHead className="text-xs font-bold text-foreground">Certification</TableHead>
+                      <TableHead className="text-xs font-bold text-foreground">Issuer</TableHead>
+                      <TableHead className="text-xs font-bold text-foreground">Domain</TableHead>
+                      <TableHead className="text-xs font-bold text-foreground">Date</TableHead>
+                      <TableHead className="text-right text-xs font-bold text-foreground pr-6">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -289,14 +293,14 @@ const AdminCertifications = () => {
                 </div>
               ) : (
                 <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Student</TableHead>
-                      <TableHead>Event Name</TableHead>
-                      <TableHead>Organization</TableHead>
-                      <TableHead>Tags</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                  <TableHeader className="bg-muted/50">
+                    <TableRow className="hover:bg-transparent border-border">
+                      <TableHead className="text-xs font-bold py-4 text-foreground pl-6">Student</TableHead>
+                      <TableHead className="text-xs font-bold text-foreground">Event Name</TableHead>
+                      <TableHead className="text-xs font-bold text-foreground">Organization</TableHead>
+                      <TableHead className="text-xs font-bold text-foreground">Tags</TableHead>
+                      <TableHead className="text-xs font-bold text-foreground">Date</TableHead>
+                      <TableHead className="text-right text-xs font-bold text-foreground pr-6">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -365,7 +369,7 @@ const AdminCertifications = () => {
 
       {/* Edit Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="sm:max-w-[425px] bg-slate-900 text-slate-100 border-slate-800">
+        <DialogContent className="sm:max-w-[425px] bg-card text-foreground border-border">
           <DialogHeader>
             <DialogTitle>Edit {editingItem?.type === 'certification' ? 'Certification' : 'Achievement'}</DialogTitle>
           </DialogHeader>
@@ -378,7 +382,7 @@ const AdminCertifications = () => {
                     id="certName" 
                     value={editingItem.name || ''} 
                     onChange={(e) => setEditingItem({...editingItem, name: e.target.value})}
-                    className="bg-slate-950 border-slate-800"
+                    className="bg-muted border-border"
                   />
                 </div>
                 <div className="space-y-2">
@@ -387,7 +391,7 @@ const AdminCertifications = () => {
                     id="issuer" 
                     value={editingItem.issuer || ''} 
                     onChange={(e) => setEditingItem({...editingItem, issuer: e.target.value})}
-                    className="bg-slate-950 border-slate-800"
+                    className="bg-muted border-border"
                   />
                 </div>
                 <div className="space-y-2">
@@ -397,21 +401,21 @@ const AdminCertifications = () => {
                     type="date"
                     value={editingItem.date ? new Date(editingItem.date).toISOString().split('T')[0] : ''} 
                     onChange={(e) => setEditingItem({...editingItem, date: e.target.value})}
-                    className="bg-slate-950 border-slate-800"
+                    className="bg-muted border-border"
                   />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="url" className={urlError ? "text-destructive" : ""}>Verification URL</Label>
-                  <Input 
-                    id="url" 
-                    value={editingItem.verificationUrl || ''} 
-                    onChange={(e) => {
-                      setEditingItem({...editingItem, verificationUrl: e.target.value});
-                      setUrlError(null);
-                    }}
-                    className={`bg-slate-950 border-slate-800 ${urlError ? "border-destructive ring-1 ring-destructive" : ""}`}
-                    placeholder="https://..."
-                  />
+                    <Input 
+                      id="url" 
+                      value={editingItem.verificationUrl || ''} 
+                      onChange={(e) => {
+                        setEditingItem({...editingItem, verificationUrl: e.target.value});
+                        setUrlError(null);
+                      }}
+                      className={`bg-muted border-border ${urlError ? "border-destructive ring-1 ring-destructive" : ""}`}
+                      placeholder="https://..."
+                    />
                   {urlError && <p className="text-[11px] text-destructive mt-1">{urlError}</p>}
                 </div>
               </>
@@ -423,7 +427,7 @@ const AdminCertifications = () => {
                     id="eventName" 
                     value={editingItem?.eventName || ''} 
                     onChange={(e) => setEditingItem({...editingItem, eventName: e.target.value})}
-                    className="bg-slate-950 border-slate-800"
+                    className="bg-muted border-border"
                   />
                 </div>
                 <div className="space-y-2">
@@ -432,7 +436,7 @@ const AdminCertifications = () => {
                     id="org" 
                     value={editingItem?.organizationName || ''} 
                     onChange={(e) => setEditingItem({...editingItem, organizationName: e.target.value})}
-                    className="bg-slate-950 border-slate-800"
+                    className="bg-muted border-border"
                   />
                 </div>
                 <div className="space-y-2">
@@ -441,13 +445,13 @@ const AdminCertifications = () => {
                     id="tags" 
                     value={Array.isArray(editingItem?.tags) ? editingItem.tags.join(', ') : editingItem?.tags || ''} 
                     onChange={(e) => setEditingItem({...editingItem, tags: e.target.value})}
-                    className="bg-slate-950 border-slate-800"
+                    className="bg-muted border-border"
                   />
                 </div>
               </>
             )}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsEditDialogOpen(false)} className="border-slate-800 hover:bg-slate-800">
+              <Button type="button" variant="outline" onClick={() => setIsEditDialogOpen(false)} className="border-border hover:bg-muted">
                 Cancel
               </Button>
               <Button 

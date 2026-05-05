@@ -24,12 +24,12 @@ const CommunityCard = ({ community, onJoin, isMember, isViewOnly }: CommunityCar
 
   return (
     <Card 
-      className="group relative overflow-hidden h-full flex flex-col border-slate-800 bg-slate-900/40 hover:bg-slate-900/60 hover:border-primary/30 transition-all duration-300 shadow-xl rounded-2xl"
+      className="group relative overflow-hidden h-full flex flex-col border-border bg-card/40 hover:bg-card/60 hover:border-primary/30 transition-all duration-300 shadow-sm rounded-xl"
     >
       <div className="p-6 flex flex-col flex-1">
         {/* Header Section: Logo + Title/Location */}
         <div className="flex items-start gap-5 mb-6">
-          <div className="h-20 w-20 rounded-full bg-slate-950 border-2 border-primary/20 p-3 shrink-0 flex items-center justify-center group-hover:border-primary/50 transition-colors shadow-2xl relative">
+          <div className="h-20 w-20 rounded-full bg-muted border-2 border-primary/20 p-3 shrink-0 flex items-center justify-center group-hover:border-primary/50 transition-colors shadow-md border border-border/50 relative">
             <div className="absolute inset-0 rounded-full bg-primary/5 blur-md" />
             <img 
               src={getFaviconUrl(community.websiteUrl)} 
@@ -40,31 +40,18 @@ const CommunityCard = ({ community, onJoin, isMember, isViewOnly }: CommunityCar
           
           <div className="flex flex-col gap-2 min-w-0">
             <div className="flex items-start justify-between min-w-0">
-              <h3 className="font-black text-xl tracking-tight text-slate-100 group-hover:text-primary transition-colors line-clamp-2 pr-2">
+              <h3 className="font-bold text-xl tracking-tight text-foreground group-hover:text-primary transition-colors leading-tight">
                 {community.name}
               </h3>
-              {community.websiteUrl && (
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  className="h-8 w-8 text-slate-500 hover:text-primary hover:bg-primary/10 rounded-full shrink-0"
-                  asChild
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <a href={community.websiteUrl.startsWith('http') ? community.websiteUrl : `https://${community.websiteUrl}`} target="_blank" rel="noreferrer">
-                    <ExternalLink className="h-4 w-4" />
-                  </a>
-                </Button>
-              )}
             </div>
             
             <div className="flex flex-wrap gap-2">
               {community.type === 'LOCAL' ? (
-                <Badge variant="outline" className="text-[9px] px-2.5 py-0.5 font-black bg-amber-500/10 border-amber-500/20 text-amber-500 uppercase tracking-widest">
+                <Badge variant="outline" className="text-[10px] px-2 py-0.5 font-semibold bg-amber-500/10 border-amber-500/20 text-amber-600">
                   Local
                 </Badge>
               ) : (
-                <Badge variant="outline" className="text-[9px] px-2.5 py-0.5 font-black bg-blue-500/10 border-blue-500/20 text-blue-400 uppercase tracking-widest">
+                <Badge variant="outline" className="text-[10px] px-2 py-0.5 font-semibold bg-blue-500/10 border-blue-500/20 text-blue-500">
                   Global
                 </Badge>
               )}
@@ -73,14 +60,14 @@ const CommunityCard = ({ community, onJoin, isMember, isViewOnly }: CommunityCar
                 <Badge 
                   key={loc} 
                   variant="outline" 
-                  className="text-[9px] px-2.5 py-0.5 font-black bg-emerald-500/10 border-emerald-500/20 text-emerald-400 uppercase tracking-widest"
+                  className="text-[10px] px-2 py-0.5 font-semibold bg-emerald-500/10 border-emerald-500/20 text-emerald-600"
                 >
                   {loc}
                 </Badge>
               ))}
               
               {community.domain && community.domain.trim() !== "" && (
-                <Badge variant="outline" className="text-[9px] px-2.5 py-0.5 font-black border-slate-800 text-slate-500 uppercase tracking-widest">
+                <Badge variant="outline" className="text-[10px] px-2 py-0.5 font-semibold border-border text-muted-foreground">
                   {community.domain}
                 </Badge>
               )}
@@ -90,13 +77,13 @@ const CommunityCard = ({ community, onJoin, isMember, isViewOnly }: CommunityCar
 
         {/* Body Section: Description */}
         <div className="flex-1">
-          <p className="text-sm text-slate-400 leading-relaxed font-medium opacity-80 group-hover:opacity-100 transition-opacity">
+          <p className="text-sm text-muted-foreground leading-relaxed font-medium opacity-80 group-hover:opacity-100 transition-opacity">
             {community.description}
           </p>
         </div>
 
         {/* Separator Line */}
-        <Separator className="my-6 bg-slate-800/50" />
+        <Separator className="my-6 bg-border/50" />
 
         {/* Footer Section: Social Icons + Actions */}
         <div className="flex items-center justify-between">
@@ -109,7 +96,7 @@ const CommunityCard = ({ community, onJoin, isMember, isViewOnly }: CommunityCar
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="text-slate-500 hover:text-primary transition-colors p-1 rounded-md hover:bg-primary/10"
+                  className="text-muted-foreground hover:text-primary transition-colors p-1 rounded-md hover:bg-primary/10"
                   title={social.label}
                 >
                   <div className="w-5 h-5">
@@ -118,7 +105,22 @@ const CommunityCard = ({ community, onJoin, isMember, isViewOnly }: CommunityCar
                 </a>
               ))
             ) : (
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-600">No Links</span>
+              <span className="text-[10px] font-medium text-muted-foreground/60">No social links</span>
+            )}
+            
+            {community.websiteUrl && (
+              <a 
+                href={community.websiteUrl.startsWith('http') ? community.websiteUrl : `https://${community.websiteUrl}`} 
+                target="_blank" 
+                rel="noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="text-muted-foreground hover:text-primary transition-colors p-1 rounded-md hover:bg-primary/10 ml-1 border-l border-border/50 pl-3"
+                title="Visit Website"
+              >
+                <div className="w-5 h-5">
+                  <ExternalLink className="w-full h-full" />
+                </div>
+              </a>
             )}
           </div>
 
