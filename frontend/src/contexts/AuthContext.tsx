@@ -66,20 +66,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (user && token) {
       const autoSync = async () => {
         const storedPassword = sessionStorage.getItem('temp_auth_pwd');
-        if (!storedPassword) return; // Wait for login/setup to provide password
-
+        
         try {
           const { getOrGenerateIdentityKey, getIdentityPrivateKey, getDeviceId } = await import('@/utils/crypto');
           const deviceId = getDeviceId();
           const privateKey = await getIdentityPrivateKey(user.id);
 
           if (!privateKey) {
-            // No local key, try to restore or setup using the temporary password
-            const { status, data: backup } = await api.raw.get('/e2e/backup');
-            if (status === 200) {
-              await handleE2ESubmit(storedPassword, 'restore', backup);
-            } else if (status === 404) {
-              await handleE2ESubmit(storedPassword, 'setup');
+            if (storedPassword) {
+              // We have the password from a recent login, try to restore or setup automatically
+              const { status, data: backup } = await api.raw.get('/e2e/backup');
+              if (status === 200) {
+                await handleE2ESubmit(storedPassword, 'restore', backup);
+              } else if (status === 404) {
+                await handleE2ESubmit(storedPassword, 'setup');
+              }
+            } else {
+              // No local key and no password in session (e.g. new tab). 
+              // Check if a backup exists to determine which modal to show.
+              const { status, data: backup } = await api.raw.get('/e2e/backup');
+              if (status === 200) {
+                setE2eModal({ open: true, mode: 'restore', backupData: backup });
+              } else if (status === 404) {
+                setE2eModal({ open: true, mode: 'setup' });
+              }
             }
           } else {
             // Local key exists, ensure this device is registered
@@ -150,14 +160,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           await api.patch('/users/public-key', { publicKey: publicKeyStr });
         }
       }
+      
+      // Clear sensitive temporary password once E2E is established
+      sessionStorage.removeItem('temp_auth_pwd');
     } catch (err: any) {
       console.error('Seamless E2E Action failed:', err);
-      // Fallback: If restoration fails (e.g. legacy password mismatch), 
-      // automatically setup a fresh identity so new messages work.
       if (mode === 'restore') {
-        console.warn('Restoration failed, resetting to fresh identity...');
-        await handleE2ESubmit(passphrase, 'setup');
+        toast.error("Incorrect password. Cannot restore messages.");
       }
+      throw err;
     }
   };
 
@@ -184,6 +195,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       sessionStorage.setItem('temp_auth_pwd', newPassword);
     } catch (err) {
       console.error('Failed to migrate E2E backup during password change:', err);
+      toast.error("Failed to update E2E backup password. Your messages may not sync to new devices.");
+      throw err;
     }
   };
 
@@ -220,6 +233,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       migrateE2EBackup
     }}>
       {children}
+      <E2EPassphraseModal 
+        isOpen={e2eModal.open} 
+        mode={e2eModal.mode} 
+        onSubmit={async (passphrase) => {
+          await handleE2ESubmit(passphrase, e2eModal.mode, e2eModal.backupData);
+          setE2eModal(prev => ({ ...prev, open: false }));
+        }} 
+        onClose={() => setE2eModal(prev => ({ ...prev, open: false }))} 
+      />
     </AuthContext.Provider>
   );
 };

@@ -167,12 +167,17 @@ const SettingsPage = () => {
   const updatePasswordMutation = useMutation({
     mutationFn: (data: any) => api.post("/users/change-password", data),
     onSuccess: async (_, variables) => {
-      // Re-encrypt E2E backup with the NEW password
-      if (variables.newPassword) {
-        await migrateE2EBackup(variables.newPassword);
+      try {
+        // Re-encrypt E2E backup with the NEW password
+        if (variables.newPassword) {
+          await migrateE2EBackup(variables.newPassword);
+        }
+        toast.success("Password updated successfully");
+      } catch (e) {
+        console.error("E2E Migration failed:", e);
+        toast.error("Account password changed, but message backup failed to update! Please log out and back in.");
       }
       
-      toast.success("Password updated successfully");
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");

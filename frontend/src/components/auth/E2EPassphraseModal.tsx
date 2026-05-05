@@ -50,22 +50,22 @@ export const E2EPassphraseModal: React.FC<E2EPassphraseModalProps> = ({ isOpen, 
             {mode === 'setup' ? <Shield className="w-6 h-6 text-indigo-400" /> : <Key className="w-6 h-6 text-indigo-400" />}
           </div>
           <DialogTitle className="text-2xl font-bold text-center">
-            {mode === 'setup' ? 'Secure Your Messages' : 'Restore Your Keys'}
+            {mode === 'setup' ? 'Secure Your Messages' : 'Restore Secure Messages'}
           </DialogTitle>
           <DialogDescription className="text-zinc-400 text-center">
             {mode === 'setup' 
-              ? 'Create a passphrase to backup your end-to-end encryption keys. You will need this to access your messages on other devices.'
-              : 'Enter your recovery passphrase to restore your end-to-end encryption keys and read your old messages.'}
+              ? 'Enter your login password to encrypt and backup your messages.'
+              : 'Enter your login password to decrypt your messages on this device.'}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label htmlFor="passphrase">Passphrase</Label>
+            <Label htmlFor="passphrase">Login Password</Label>
             <Input
               id="passphrase"
               type="password"
-              placeholder="Enter secure passphrase"
+              placeholder="Enter your login password"
               value={passphrase}
               onChange={(e) => setPassphrase(e.target.value)}
               className="bg-zinc-800 border-zinc-700 text-zinc-100 focus:ring-indigo-500"
@@ -75,11 +75,11 @@ export const E2EPassphraseModal: React.FC<E2EPassphraseModalProps> = ({ isOpen, 
 
           {mode === 'setup' && (
             <div className="space-y-2">
-              <Label htmlFor="confirmPassphrase">Confirm Passphrase</Label>
+              <Label htmlFor="confirmPassphrase">Confirm Login Password</Label>
               <Input
                 id="confirmPassphrase"
                 type="password"
-                placeholder="Confirm your passphrase"
+                placeholder="Confirm your login password"
                 value={confirmPassphrase}
                 onChange={(e) => setConfirmPassphrase(e.target.value)}
                 className="bg-zinc-800 border-zinc-700 text-zinc-100 focus:ring-indigo-500"
@@ -107,7 +107,7 @@ export const E2EPassphraseModal: React.FC<E2EPassphraseModalProps> = ({ isOpen, 
                   Processing...
                 </div>
               ) : (
-                mode === 'setup' ? 'Enable Backup' : 'Restore Keys'
+                mode === 'setup' ? 'Enable Security' : 'Unlock Messages'
               )}
             </Button>
           </DialogFooter>
