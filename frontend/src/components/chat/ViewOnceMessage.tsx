@@ -124,7 +124,7 @@ export const ViewOnceMessage: React.FC<ViewOnceMessageProps> = ({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="p-4 bg-muted/30 rounded-xl border border-border/50 break-words whitespace-pre-wrap max-h-[60vh] overflow-y-auto scrollbar-hide">
+          <div className="p-4 bg-muted/30 rounded-xl border border-border/50 break-words whitespace-pre-wrap overflow-wrap-anywhere max-h-[60vh] overflow-y-auto scrollbar-hide">
             {error ? (
               <span className="text-destructive font-medium">{error}</span>
             ) : decryptedText ? (

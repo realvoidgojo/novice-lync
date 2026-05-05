@@ -91,8 +91,8 @@ const MessageContent = ({ message, isMe, friendPublicKey }: { message: any, isMe
   }, [message.content, isMe, friendPublicKey, message.senderPublicKey, message.receiverPublicKeyAtSend, message.encryptionVersion]);
 
   return (
-    <div className={`px-4 py-2.5 rounded-2xl max-w-[85%] text-sm shadow-sm transition-all duration-300 ${
-      isMe ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-card border text-card-foreground rounded-bl-sm'
+    <div className={`px-4 py-2.5 rounded-2xl max-w-[85%] text-sm shadow-sm transition-all duration-300 break-words whitespace-pre-wrap overflow-wrap-anywhere ${
+      isMe ? 'bg-indigo-600 text-white rounded-br-none shadow-indigo-500/10' : 'bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 rounded-bl-none shadow-black/5'
     }`}>
       {decrypted === null ? (
         <span className="flex items-center gap-2 opacity-50 italic">
@@ -567,7 +567,7 @@ const ConnectPage = () => {
             </div>
           </SheetHeader>
           
-          <div className="flex-1 overflow-y-auto bg-muted/20 p-4 space-y-4" ref={chatScrollRef}>
+          <div className="flex-1 overflow-y-auto overflow-x-hidden bg-muted/20 dark:bg-zinc-900/50 p-4 space-y-4 scroll-smooth" ref={chatScrollRef}>
             {chatMessages?.map((msg: any) => {
               const isMe = msg.senderId === user?.id;
               
