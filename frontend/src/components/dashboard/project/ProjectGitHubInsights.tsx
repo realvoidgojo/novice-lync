@@ -170,7 +170,7 @@ const ProjectGitHubInsights = ({ projectId, projectRepository, isGithubAppConnec
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
                   <Activity size={18} className="text-primary" /> Commit Activity
                 </CardTitle>
-                <CardDescription className="text-[12px]">Last 14 days of development activity</CardDescription>
+                <CardDescription className="text-[12px]">Last 7 days of development activity</CardDescription>
               </div>
               <Badge variant="outline" className="bg-primary/5 border-primary/20 text-primary">
                 {insights.integrityScore}% Integrity
@@ -191,6 +191,7 @@ const ProjectGitHubInsights = ({ projectId, projectRepository, isGithubAppConnec
                     fontSize={10} 
                     tickFormatter={(val) => val.split('-').slice(1).join('/')}
                     stroke="hsl(var(--muted-foreground))"
+                    interval={0}
                   />
                   <YAxis fontSize={10} stroke="hsl(var(--muted-foreground))" />
                   <Tooltip 

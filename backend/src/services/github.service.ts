@@ -67,7 +67,7 @@ export async function getRepoInfo(installationId: string, owner: string, repo: s
 }
 
 export async function getRepoInsights(installationId: string, owner: string, repo: string) {
-  const cacheKey = `repo-insights:${owner}/${repo}`;
+  const cacheKey = `repo-insights-v3:${owner}/${repo}`;
   
   try {
     const cached = await redis.get<any>(cacheKey);
@@ -119,17 +119,36 @@ export async function getRepoInsights(installationId: string, owner: string, rep
 
         if (commitCount > 0) {
           latestCommit = commitsHeader.data[0]?.commit?.message || "Latest commit";
-          const recentCommits = await octokit.rest.repos.listCommits({ owner, repo, per_page: 30 });
+          const sevenDaysAgo = new Date();
+          sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6); 
+          sevenDaysAgo.setHours(0, 0, 0, 0); 
+          
+          const recentCommits = await octokit.rest.repos.listCommits({ 
+            owner, 
+            repo, 
+            since: sevenDaysAgo.toISOString(),
+            per_page: 100 
+          });
+
           dateGroups = {};
+          // Initialize all 7 days with 0
+          for (let i = 0; i < 7; i++) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            const dateStr = d.toISOString().split('T')[0]!;
+            dateGroups[dateStr] = 0;
+          }
+
           recentCommits.data.forEach((c: any) => {
             const date = c.commit.author?.date?.split('T')[0];
-            if (date) dateGroups[date] = (dateGroups[date] || 0) + 1;
+            if (date && dateGroups[date] !== undefined) {
+              dateGroups[date] = (dateGroups[date] || 0) + 1;
+            }
           });
+
           activityData = Object.entries(dateGroups)
             .map(([date, count]) => ({ date, count }))
-            .sort((a, b) => a.date.localeCompare(b.date))
-            .slice(-14); 
-        }
+            .sort((a, b) => a.date.localeCompare(b.date));        }
       } catch (err: any) { }
 
       let pullRequestsCount = 0;
