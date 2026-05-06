@@ -11,11 +11,9 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const httpServer = createServer(app);
 
-const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:8080';
-
 const allowedOrigins = [
   'http://localhost:5173',
-  frontendUrl,
+  'http://localhost:8080',
   'http://localhost:8081',
   /\.vercel\.app$/, // Allow all Vercel deployments
   /\.netlify\.app$/, // Allow all Netlify deployments
@@ -23,22 +21,7 @@ const allowedOrigins = [
 ];
 
 app.use(cors({
-  origin: (origin, callback) => {
-    // Allow requests with no origin (like mobile apps or curl)
-    if (!origin) return callback(null, true);
-    
-    const isAllowed = allowedOrigins.some(allowed => {
-      if (allowed instanceof RegExp) return allowed.test(origin);
-      return allowed === origin;
-    });
-
-    if (isAllowed) {
-      callback(null, true);
-    } else {
-      console.warn(`[CORS] Origin ${origin} not allowed`);
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
+  origin: allowedOrigins,
   credentials: true
 }));
 
