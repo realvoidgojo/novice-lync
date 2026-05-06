@@ -45,8 +45,10 @@ const emitProjectUpdate = async (projectId: string) => {
   });
   
   if (project) {
-    clearDashboardCache(project.team.leadId);
-    project.team.members.forEach(m => clearDashboardCache(m.userId));
+    await clearDashboardCache(project.team.leadId);
+    for (const m of project.team.members) {
+      await clearDashboardCache(m.userId);
+    }
   }
 };
 

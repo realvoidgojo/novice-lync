@@ -2,25 +2,13 @@ import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { supabase } from '../lib/supabase.js';
 import { getRepoContributorStats } from '../services/github.service.js';
-import { LRUCache } from 'lru-cache';
 import { io } from '../index.js';
-
-// Cache for computed team stats (10 minutes)
-const teamStatsCache = new LRUCache<string, any>({
-  max: 100,
-  ttl: 1000 * 60 * 10
-});
 
 export const getProjectTeamStats = async (req: any, res: Response) => {
   try {
     const { id } = req.params;
     const userId = req.user.id;
     const refresh = req.query.refresh === 'true';
-    
-    const cacheKey = `team-stats-${id}`;
-    if (!refresh && teamStatsCache.has(cacheKey)) {
-      return res.json(teamStatsCache.get(cacheKey));
-    }
 
     const project = await prisma.project.findUnique({
       where: { id },
@@ -143,7 +131,6 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
         });
 
         const result = { members };
-        teamStatsCache.set(cacheKey, result);
         return res.json(result);
       }
 
@@ -187,7 +174,6 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
       });
 
       const result = { members };
-      teamStatsCache.set(cacheKey, result);
       res.json(result);
     } catch (err: any) {
       if (err.message?.includes('compiling stats') || err.message?.includes('202')) {
@@ -220,7 +206,6 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
         });
 
         const result = { members };
-        teamStatsCache.set(cacheKey, result);
         return res.json(result);
       }
       throw err;

@@ -1,19 +1,21 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { getRepoInsights, getRepoContributorStats, getRepoCommits } from '../services/github.service.js';
-import { LRUCache } from 'lru-cache';
 import { calculateProjectProgress } from '../utils/progress.js';
+import { Redis } from '@upstash/redis';
 
-const statsCache = new LRUCache<string, any>({
-  max: 100, // Maximum 100 users in cache
-  ttl: 5 * 60 * 1000, // 5 minutes TTL
+const redis = new Redis({
+  url: process.env.UPSTASH_REDIS_REST_URL || '',
+  token: process.env.UPSTASH_REDIS_REST_TOKEN || '',
 });
 
-export const clearDashboardCache = (userId?: string) => {
-  if (userId) {
-    statsCache.delete(userId);
-  } else {
-    statsCache.clear();
+export const clearDashboardCache = async (userId?: string) => {
+  try {
+    if (userId) {
+      await redis.del(`dashboard-stats:${userId}`);
+    }
+  } catch (error) {
+    console.error(`[Dashboard Cache] Error clearing cache: ${error}`);
   }
 };
 
@@ -21,10 +23,15 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
   try {
     const userId = req.user.id;
 
-    const cached = statsCache.get(userId);
-    if (cached) {
-      res.json(cached);
-      return;
+    const cacheKey = `dashboard-stats:${userId}`;
+    try {
+      const cached = await redis.get(cacheKey);
+      if (cached) {
+        res.json(cached);
+        return;
+      }
+    } catch (error) {
+      console.warn(`[Dashboard Cache] Redis get error: ${error}`);
     }
 
     const user = await prisma.user.findUnique({
@@ -143,8 +150,12 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
       projectProgress
     };
 
-    // Store in LRU Cache
-    statsCache.set(userId, responseData);
+    // Store in Redis Cache (5 minutes TTL)
+    try {
+      await redis.set(cacheKey, responseData, { ex: 300 });
+    } catch (error) {
+      console.warn(`[Dashboard Cache] Redis set error: ${error}`);
+    }
 
     res.json(responseData);
   } catch (error) {

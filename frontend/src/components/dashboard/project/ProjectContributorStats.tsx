@@ -62,12 +62,11 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
     },
     enabled: !!repoUrl,
     refetchInterval: (query) => {
-      // If we have high-reliability data but it's still 'pending' full LOC details, poll every 5s
       const isPending = query.state.data?.meta?.pending;
-      const hasData = query.state.data?.data?.length > 0;
       
-      if (isPending && hasData) return 5000;
-      if (!hasData && !query.state.error) return 3000;
+      if (isPending) return 5000;
+      if (query.state.data === null && !query.state.error) return 3000;
+      
       return false;
     },
     retry: 3

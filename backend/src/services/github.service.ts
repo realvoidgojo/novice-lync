@@ -1,23 +1,11 @@
 import { App } from 'octokit';
-import { LRUCache } from 'lru-cache';
+import { Redis } from '@upstash/redis';
 
 let app: App | null = null;
 
-// Primary cache for contributor stats (15 minutes for SUCCESSFUL 200 OK)
-const contributorStatsCache = new LRUCache<string, any>({
-  max: 200,
-  ttl: 15 * 60 * 1000, 
-});
-
-// "Last Good" cache to implement Stale-While-Revalidate (24 hours)
-const lastGoodContributorStatsCache = new LRUCache<string, any>({
-  max: 200,
-  ttl: 24 * 60 * 60 * 1000, 
-});
-
-const insightsCache = new LRUCache<string, any>({
-  max: 200,
-  ttl: 15 * 60 * 1000,
+const redis = new Redis({
+  url: process.env.UPSTASH_REDIS_REST_URL || '',
+  token: process.env.UPSTASH_REDIS_REST_TOKEN || '',
 });
 
 // Deduplication: track active requests so multiple calls for the same repo share one promise
@@ -79,10 +67,14 @@ export async function getRepoInfo(installationId: string, owner: string, repo: s
 }
 
 export async function getRepoInsights(installationId: string, owner: string, repo: string) {
-  const cacheKey = `${owner}/${repo}`;
+  const cacheKey = `repo-insights:${owner}/${repo}`;
   
-  const cached = insightsCache.get(cacheKey);
-  if (cached) return cached;
+  try {
+    const cached = await redis.get<any>(cacheKey);
+    if (cached) return cached;
+  } catch (error) {
+    console.warn(`[GitHub Service] Redis get error: ${error}`);
+  }
 
   if (activeInsightsRequests.has(cacheKey)) {
     return activeInsightsRequests.get(cacheKey);
@@ -184,7 +176,11 @@ export async function getRepoInsights(installationId: string, owner: string, rep
         recentPRs
       };
 
-      insightsCache.set(cacheKey, result);
+      try {
+        await redis.set(cacheKey, result, { ex: 900 }); // 15 mins
+      } catch (error) {
+        console.warn(`[GitHub Service] Redis set error: ${error}`);
+      }
       return result;
     } catch (error: any) {
       return handleGithubError(error, owner, repo, installationId, "Insights");
@@ -262,11 +258,16 @@ export async function getRepoCollaborators(installationId: string, owner: string
  * 2. If busy, synthesizes REAL per-user weekly trends from recent commit history (100% real, no LOC).
  */
 export async function getRepoContributorStats(installationId: string, owner: string, repo: string) {
-  const cacheKey = `${owner}/${repo}`;
+  const cacheKey = `contributorStats:${owner}/${repo}`;
+  const lastGoodCacheKey = `lastGoodContributorStats:${owner}/${repo}`;
   
-  const cached = contributorStatsCache.get(cacheKey);
-  if (cached && cached.status === 200 && cached.data?.length > 0) {
-    return cached;
+  try {
+    const cached = await redis.get<any>(cacheKey);
+    if (cached && cached.status === 200 && cached.data?.length > 0) {
+      return cached;
+    }
+  } catch (error) {
+    console.warn(`[GitHub Service] Redis get error: ${error}`);
   }
 
   if (activeStatsRequests.has(cacheKey)) {
@@ -278,16 +279,29 @@ export async function getRepoContributorStats(installationId: string, owner: str
     const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
 
     try {
-      let response = await octokit.rest.repos.getContributorsStats({ owner, repo });
+      let response;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        response = await octokit.rest.repos.getContributorsStats({ owner, repo });
+        if (response.status === 200 && Array.isArray(response.data) && response.data.length > 0) {
+          break;
+        }
+        if (attempt < 4) {
+          await new Promise(r => setTimeout(r, 2000));
+        }
+      }
       
-      if (response.status === 200 && Array.isArray(response.data) && response.data.length > 0) {
+      if (response && response.status === 200 && Array.isArray(response.data) && response.data.length > 0) {
         const result = {
           status: 200,
           data: response.data,
           meta: { source: 'github', pending: false, timestamp: Date.now() }
         };
-        contributorStatsCache.set(cacheKey, result);
-        lastGoodContributorStatsCache.set(cacheKey, result);
+        try {
+          await redis.set(cacheKey, result, { ex: 900 });
+          await redis.set(lastGoodCacheKey, result, { ex: 86400 });
+        } catch (redisErr) {
+          console.warn(`[GitHub Service] Redis set error: ${redisErr}`);
+        }
         return result;
       }
 
@@ -299,10 +313,21 @@ export async function getRepoContributorStats(installationId: string, owner: str
         octokit.rest.repos.listCommits({ owner, repo, per_page: 100 })
       ]);
 
+      const commitShas = recentCommitsRes.data.map((c: any) => c.sha);
+      const commitStatsList: any[] = [];
+      const chunkSize = 10;
+      for (let i = 0; i < commitShas.length; i += chunkSize) {
+        const chunk = commitShas.slice(i, i + chunkSize);
+        const chunkResults = await Promise.all(chunk.map((sha: string) => 
+          octokit.rest.repos.getCommit({ owner, repo, ref: sha }).catch(() => null)
+        ));
+        commitStatsList.push(...chunkResults);
+      }
+
       // Group real commits by author and week
-      const userWeeklyCommits: Record<string, Record<number, number>> = {};
+      const userWeeklyStats: Record<string, Record<number, { c: number, a: number, d: number }>> = {};
       
-      recentCommitsRes.data.forEach((c: any) => {
+      recentCommitsRes.data.forEach((c: any, index: number) => {
         const login = c.author?.login;
         const dateStr = c.commit?.author?.date;
         if (!login || !dateStr) return;
@@ -315,16 +340,24 @@ export async function getRepoContributorStats(installationId: string, owner: str
         startOfWeek.setHours(0, 0, 0, 0);
         const weekTs = Math.floor(startOfWeek.getTime() / 1000);
 
-        if (!userWeeklyCommits[login]) userWeeklyCommits[login] = {};
-        userWeeklyCommits[login][weekTs] = (userWeeklyCommits[login][weekTs] || 0) + 1;
+        if (!userWeeklyStats[login]) userWeeklyStats[login] = {};
+        if (!userWeeklyStats[login][weekTs]) userWeeklyStats[login][weekTs] = { c: 0, a: 0, d: 0 };
+        
+        userWeeklyStats[login][weekTs].c += 1;
+        
+        const detailedCommit = commitStatsList[index];
+        if (detailedCommit?.data?.stats) {
+          userWeeklyStats[login][weekTs].a += detailedCommit.data.stats.additions || 0;
+          userWeeklyStats[login][weekTs].d += detailedCommit.data.stats.deletions || 0;
+        }
       });
 
       const resultData = contributorsRes.data.map((c: any) => {
-        const weeks = Object.entries(userWeeklyCommits[c.login] || {}).map(([ts, count]) => ({
+        const weeks = Object.entries(userWeeklyStats[c.login] || {}).map(([ts, stats]) => ({
           w: parseInt(ts),
-          a: 0, // No LOC in this synchronous path
-          d: 0,
-          c: count
+          a: stats.a, // LOC additions from detailed stats
+          d: stats.d, // LOC deletions from detailed stats
+          c: stats.c
         })).sort((a, b) => a.w - b.w);
 
         return {
@@ -345,7 +378,11 @@ export async function getRepoContributorStats(installationId: string, owner: str
         }
       };
 
-      contributorStatsCache.set(cacheKey, highReliabilityResult, { ttl: 30 * 1000 }); // Retry for full stats soon
+      try {
+        await redis.set(cacheKey, highReliabilityResult, { ex: 30 }); // Retry for full stats soon
+      } catch (redisErr) {
+        console.warn(`[GitHub Service] Redis set error: ${redisErr}`);
+      }
       return highReliabilityResult;
 
     } catch (error: any) {

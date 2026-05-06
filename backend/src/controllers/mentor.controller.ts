@@ -335,7 +335,8 @@ export const getTeamProjectOverview = async (req: any, res: Response): Promise<v
     }, 0);
     
     const contributions = team.members.map(member => {
-      const userStats = statsData.find(s => s.author?.login?.toLowerCase() === member.user.githubUsername?.toLowerCase());
+      const dbUsername = (member.user.githubUsername || "").trim().toLowerCase().replace(/^@/, '');
+      const userStats = statsData.find(s => (s.author?.login || "").toLowerCase() === dbUsername && dbUsername !== "");
       
       const additions = userStats?.weeks?.reduce((sum: number, w: any) => sum + (w.a || 0), 0) || 0;
       const deletions = userStats?.weeks?.reduce((sum: number, w: any) => sum + (w.d || 0), 0) || 0;
@@ -384,115 +385,12 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
     }
 
     const repoUrl = team.projects.githubRepo;
-    const match = repoUrl.match(/github\.com\/([^/]+)\/([^/.]+)/);
-    const installationId = team.lead.githubInstallationId;
-
-    if (!installationId || !match) {
-      res.json({
-        githubConnected: false,
-        logs: team.weeklyLogs
-      });
-      return;
-    }
-
-    const owner = match[1]!;
-    const repo = match[2]!;
-
-    const { startOfWeek, subWeeks, differenceInWeeks, format, endOfWeek } = await import('date-fns');
-    const { getRepoCommits, getRepoInfo } = await import('../services/github.service.js');
-
-    // Dynamic week generation: Start from the project's start date, the repo's creation date, or our record's creation date
-    let projectStartDate = team.projects.startDate;
-    if (!projectStartDate) {
-      try {
-        const repoInfo = await getRepoInfo(installationId, owner, repo);
-        projectStartDate = new Date(repoInfo.created_at);
-      } catch (e) {
-        projectStartDate = team.projects.createdAt;
-      }
-    }
-
-    const currentWeekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
-    const projectWeekStart = startOfWeek(new Date(projectStartDate!), { weekStartsOn: 1 });
-    
-    // Calculate total weeks since project started. Capped at 156 weeks (3 years) for extreme safety.
-    const totalWeeks = Math.min(Math.max(differenceInWeeks(currentWeekStart, projectWeekStart), 0), 156);
-    const weekOffsets = Array.from({ length: totalWeeks + 1 }, (_, i) => i);
-
-    const logPromises = weekOffsets.map(async (i) => {
-      const weekDate = subWeeks(new Date(), i);
-      const tempStart = startOfWeek(weekDate, { weekStartsOn: 1 });
-      const weekStart = new Date(Date.UTC(tempStart.getFullYear(), tempStart.getMonth(), tempStart.getDate()));
-      const weekStartStr = format(tempStart, 'yyyy-MM-dd');
-
-      let log = (team.weeklyLogs as any[]).find(l => 
-        format(new Date(l.weekStart), 'yyyy-MM-dd') === weekStartStr
-      );
-
-      const isCurrentWeek = weekStartStr === format(currentWeekStart, 'yyyy-MM-dd');
-      
-      const isStaleLog = (l: any) => {
-        if (!l) return true;
-        const s = l.summary || "";
-        const isFailed = s.includes("Summary generation failed") || s.includes("Failed to fetch activity from GitHub.");
-        const isFallback = s.includes("Auto-generated fallback due to AI service unavailability");
-        const isTruncated = /[,]\s*$/.test(s.trim()) || /\s(and|with|or|the|including)\s*$/i.test(s.trim()) || (s.length > 0 && !/[.!?]$/.test(s.trim()));
-        return isFailed || isFallback || isTruncated;
-      };
-
-      if (!log || isStaleLog(log) || isCurrentWeek) {
-        try {
-          const weekEnd = endOfWeek(weekDate, { weekStartsOn: 1 });
-          const since = new Date(weekStart.getTime() - (6 * 60 * 60 * 1000)).toISOString();
-          const until = weekEnd.toISOString();
-          
-          const commitData = await getRepoCommits(installationId, owner, repo, { since, until });
-          const commits = commitData.commits;
-
-          if (commits.length > 0) {
-            const commitsByMember: Record<string, number> = {};
-            commits.forEach((c: any) => {
-              const author = (c.author?.login || c.author?.name || 'Unknown').trim();
-              commitsByMember[author] = (commitsByMember[author] || 0) + 1;
-            });
-
-            let existingSummary = log ? log.summary : null;
-            if (existingSummary && existingSummary.includes("Auto-generated fallback due to AI service unavailability")) {
-              existingSummary = null;
-            }
-
-            return await prisma.weeklyLog.upsert({
-              where: { teamId_weekStart: { teamId, weekStart } },
-              update: { summary: existingSummary, commits: commitsByMember as any, updatedAt: new Date() },
-              create: { teamId, weekStart, summary: existingSummary, commits: commitsByMember as any, notes: "" }
-            });
-          } else {
-            // If no commits, only return the log if it already exists and has notes/content
-            // This "ignores" empty weeks while preserving historical reviews
-            if (log && (log.notes || log.summary)) {
-              return log;
-            }
-            return null;
-          }
-        } catch (error: any) {
-           console.error(`[Weekly Logs] Sync error for week ${weekStartStr}:`, error.message);
-        }
-      }
-      
-      // If it's an existing log with no commits and no notes, we might want to filter it out here too
-      if (log && Object.keys(log.commits || {}).length === 0 && !log.notes) {
-        return null;
-      }
-
-      return log;
-    });
-
-    const results = await Promise.allSettled(logPromises);
-    const logs = results.map(r => r.status === 'fulfilled' ? r.value : null).filter(Boolean);
+    const match = repoUrl?.match(/github\.com\/([^/]+)\/([^/.]+)/);
+    const installationId = team.lead?.githubInstallationId;
 
     res.json({
-      githubConnected: true,
-      logs
+      githubConnected: !!(installationId && match),
+      logs: team.weeklyLogs
     });
   } catch (error) {
     console.error('Get weekly logs error:', error);
