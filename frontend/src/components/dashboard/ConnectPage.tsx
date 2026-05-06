@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { 
   Search, UserPlus, X, Users, Check, MapPin, Filter, Clock, 
   UserCheck, MessageCircle, Send, GraduationCap, Github, Sparkles, Lock, Unlock, Eye
@@ -113,6 +113,7 @@ const MessageContent = ({ message, isMe, friendPublicKey }: { message: any, isMe
 };
 
 const ConnectPage = () => {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { socket, onlineUsers } = useChatSocket(user?.id);
@@ -134,14 +135,28 @@ const ConnectPage = () => {
   const [isViewOnce, setIsViewOnce] = useState(false);
   // Private key state removed as it is handled by the crypto utility directly via IndexedDB
   
+  const { friendId } = useParams();
   const chatScrollRef = useRef<HTMLDivElement>(null);
-
+  
   // Auto-scroll chat
   useEffect(() => {
     if (chatScrollRef.current) {
       chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
     }
   }, [activeChat, chatScrollRef]);
+
+  // Fetch specific user if friendId is in URL
+  const { data: directUser } = useQuery({
+    queryKey: ['user', friendId],
+    queryFn: () => api.get(`/dashboard/connections/user/${friendId}`),
+    enabled: !!friendId && !activeChat
+  });
+
+  useEffect(() => {
+    if (friendId && directUser && !activeChat) {
+      setActiveChat(directUser);
+    }
+  }, [directUser, activeChat, friendId]);
 
   // Data Fetching
   const { data: dbRecommended } = useQuery({
@@ -644,7 +659,14 @@ const ConnectPage = () => {
       </Tabs>
 
       {/* Slide-out Chat Sheet */}
-      <Sheet open={!!activeChat} onOpenChange={(open) => !open && setActiveChat(null)}>
+      <Sheet open={!!activeChat} onOpenChange={(open) => {
+        if (!open) {
+          setActiveChat(null);
+          if (friendId) {
+            navigate("/dashboard/connect");
+          }
+        }
+      }}>
         <SheetContent className="w-full sm:max-w-md p-0 flex flex-col border-l shadow-md border border-border/50 h-[100dvh]">
           <SheetHeader className="p-4 border-b bg-card flex-row justify-between items-center space-y-0 text-left">
             <div className="flex items-center gap-3">

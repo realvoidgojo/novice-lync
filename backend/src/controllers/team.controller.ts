@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
+import { NotificationService } from '../services/notification.service.js';
 
 export const getMyTeams = async (req: any, res: Response) => {
   try {
@@ -151,6 +152,18 @@ export const createTeam = async (req: any, res: Response) => {
         members: { include: { user: true } }
       }
     });
+
+    // Create notifications for team members
+    const lead = await prisma.user.findUnique({ where: { id: userId } });
+    for (const mId of (memberIds || [])) {
+      await NotificationService.createNotification({
+        userId: mId,
+        title: 'Team Invitation',
+        message: `${lead?.fullName || 'Someone'} invited you to join the team "${name}".`,
+        type: 'REQUEST',
+        link: '/dashboard/teams'
+      });
+    }
     
     res.json(team);
   } catch (error) {
@@ -215,6 +228,18 @@ export const acceptInvite = async (req: any, res: Response) => {
       where: { id: teamMember.id },
       data: { status: 'ACCEPTED' }
     });
+
+    // Notify team lead
+    if (team) {
+      const joiningUser = await prisma.user.findUnique({ where: { id: userId } });
+      await NotificationService.createNotification({
+        userId: team.leadId,
+        title: 'Team Member Joined',
+        message: `${joiningUser?.fullName || 'A member'} has accepted the invite to join "${team.name}".`,
+        type: 'SYSTEM',
+        link: '/dashboard/teams'
+      });
+    }
     
     res.json(updated);
   } catch (error) {

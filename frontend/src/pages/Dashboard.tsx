@@ -12,6 +12,7 @@ const ProjectDashboard = lazy(() => import("@/components/dashboard/ProjectDashbo
 const SettingsPage = lazy(() => import("@/components/dashboard/SettingsPage"));
 const CommunitiesPage = lazy(() => import("@/components/dashboard/CommunitiesPage"));
 const AchievementsPage = lazy(() => import("@/components/dashboard/achievements/AchievementsPage"));
+const NotificationsPage = lazy(() => import("@/components/dashboard/NotificationsPage"));
 
 const PageLoader = () => (
   <div className="flex items-center justify-center h-[60vh]">
@@ -26,12 +27,15 @@ const Dashboard = () => {
         <Routes>
           <Route path="/" element={<DashboardHome />} />
           <Route path="/connect" element={<ConnectPage />} />
+          <Route path="/connect/:friendId" element={<ConnectPage />} />
+          <Route path="/connections/chat/:friendId" element={<ConnectPage />} />
           <Route path="/events" element={<EventsPage />} />
           <Route path="/teams" element={<TeamsPage />} />
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:projectId" element={<ProjectDashboard />} />
           <Route path="/communities" element={<CommunitiesPage />} />
           <Route path="/achievements" element={<AchievementsPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
       </Suspense>

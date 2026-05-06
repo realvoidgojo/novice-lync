@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { io, userSocketMap } from '../index.js';
+import { NotificationService } from '../services/notification.service.js';
 export const getRecommendedConnections = async (req: any, res: Response) => {
   try {
     const userId = req.user.id;
@@ -157,6 +158,17 @@ export const acceptConnection = async (req: any, res: Response) => {
       where: { id: requestId },
       data: { status: "ACCEPTED" }
     });
+
+    // Notify the sender
+    const accepter = await prisma.user.findUnique({ where: { id: userId } });
+    await NotificationService.createNotification({
+      userId: request.senderId,
+      title: 'Connection Accepted',
+      message: `${accepter?.fullName || 'Someone'} accepted your connection request.`,
+      type: 'SYSTEM',
+      link: '/dashboard/connections/friends'
+    });
+
     res.json(updatedRequest);
   } catch (error) {
     console.error('Accept Connection Error:', error);
@@ -245,6 +257,16 @@ export const requestConnection = async (req: any, res: Response) => {
         receiverId,
         status: "PENDING"
       }
+    });
+
+    // Create Notification
+    const sender = await prisma.user.findUnique({ where: { id: senderId } });
+    await NotificationService.createNotification({
+      userId: receiverId,
+      title: 'New Connection Request',
+      message: `${sender?.fullName || 'Someone'} wants to connect with you.`,
+      type: 'REQUEST',
+      link: '/dashboard/connections'
     });
     
     res.json(request);
@@ -536,6 +558,16 @@ export const sendMessage = async (req: any, res: Response) => {
     if (receiverSocketId) {
       io.to(receiverSocketId).emit('new_message', formattedMessage);
     }
+
+    // Create Notification
+    const sender = await prisma.user.findUnique({ where: { id: userId } });
+    await NotificationService.createNotification({
+      userId: friendId,
+      title: 'New Message',
+      message: `You have a new message from ${sender?.fullName || 'a friend'}.`,
+      type: 'MESSAGE',
+      link: `/dashboard/connect/${userId}`
+    });
     
     res.json(formattedMessage);
   } catch (error) {
@@ -578,9 +610,53 @@ export const markViewOnceRead = async (req: any, res: Response) => {
       io.to(senderSocketId).emit('message_read', { messageId: id });
     }
 
-    res.json({ success: true, message: 'Message permanently deleted from database' });
+    res.json({ success: true, message: "View-once message marked as read and deleted permanently" });
   } catch (error) {
     console.error('MarkViewOnceRead Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+export const getUserById = async (req: any, res: Response) => {
+  try {
+    const { userId } = req.params;
+    
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        teams: {
+          include: {
+            team: true
+          }
+        }
+      }
+    });
+
+    if (!user) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+
+    const hasAcademicTeam = user.teams?.some((tm: any) => 
+      tm.team.type === 'ACADEMIC' && tm.status === 'ACCEPTED'
+    );
+
+    const formattedUser = {
+      id: user.id,
+      name: user.fullName || "Unknown",
+      email: user.email,
+      avatar: user.avatar,
+      location: user.department || "Unknown Location",
+      githubUsername: user.githubUsername,
+      primarySkill: user.primarySkill || "Student",
+      skills: user.secondarySkills?.map((s: string) => ({ id: s, name: s })) || [],
+      publicKey: (user as any).publicKey,
+      hasAcademicTeam: !!hasAcademicTeam
+    };
+
+    res.json(formattedUser);
+  } catch (error) {
+    console.error('GetUserById Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };

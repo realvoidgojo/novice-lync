@@ -26,10 +26,12 @@ import {
   Menu,
   Zap,
   BarChart3,
-  Shield
+  Shield,
+  Bell
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { useQuery } from "@tanstack/react-query";
 import {
   Sheet,
   SheetContent,
@@ -43,6 +45,23 @@ const DashboardSidebar = () => {
   const location = useLocation();
   const { user, logout } = useAuth();
   
+  const { data: notificationsData } = useQuery({
+    queryKey: ["notifications"],
+    queryFn: async () => {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/notifications`, {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+      });
+      if (!response.ok) throw new Error("Failed to fetch notifications");
+      return response.json();
+    },
+    enabled: !!user,
+    refetchInterval: 30000,
+  });
+
+  const unreadCount = notificationsData?.unreadCount || 0;
+
   const handleLogout = () => {
     logout();
     toast.success("Logged out successfully");
@@ -102,6 +121,12 @@ const DashboardSidebar = () => {
       icon: Award, 
       path: "/dashboard/achievements", 
       tooltip: "Achievements" 
+    },
+    { 
+      icon: Bell, 
+      path: "/dashboard/notifications", 
+      tooltip: "Notifications",
+      essential: true
     },
     { 
       icon: Settings, 
@@ -192,9 +217,15 @@ const DashboardSidebar = () => {
                     onClick={() => {
                       navigate(item.path);
                     }}
+                    className="relative"
                   >
                     <item.icon />
                     <span>{item.tooltip}</span>
+                    {item.path === "/dashboard/notifications" && unreadCount > 0 && (
+                      <span className="absolute right-2 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground animate-in zoom-in duration-300">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </span>
+                    )}
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}

@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { isUrlSafe } from '../utils/urlValidator.js';
 import { validateCertificate } from '../services/certificationValidator.service.js';
+import { NotificationService } from '../services/notification.service.js';
 
 export const getAchievements = async (req: any, res: Response) => {
   try {
@@ -141,6 +142,15 @@ export const createCertification = async (req: any, res: Response) => {
       } as any
     });
 
+    // Notify user
+    await NotificationService.createNotification({
+      userId,
+      title: 'Certification Verified',
+      message: `Your certification "${finalName}" has been successfully verified and added to your profile.`,
+      type: 'ACHIEVEMENT',
+      link: '/dashboard/achievements'
+    });
+
     res.status(201).json(certification);
   } catch (error) {
     console.error('Create Certification Error:', error);
@@ -165,6 +175,15 @@ export const createAchievement = async (req: any, res: Response) => {
         status: 'APPROVED',
         points
       }
+    });
+
+    // Notify user
+    await NotificationService.createNotification({
+      userId,
+      title: 'Achievement Added',
+      message: `Your achievement "${eventName}" has been recorded.`,
+      type: 'ACHIEVEMENT',
+      link: '/dashboard/achievements'
     });
 
     res.status(201).json(achievement);

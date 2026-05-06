@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma.js';
 import { getRepoInsights, getRepoCommits, getRepoContributorStats } from '../services/github.service.js';
 import { startOfWeek, endOfWeek, subWeeks, format, subMonths, startOfMonth } from 'date-fns';
 import { calculateProjectProgress } from '../utils/progress.js';
+import { NotificationService } from '../services/notification.service.js';
 
 export const getMentees = async (req: any, res: Response): Promise<void> => {
   try {
@@ -85,6 +86,27 @@ export const submitReview = async (req: any, res: Response): Promise<void> => {
         rating: rating ? parseInt(rating) : null
       }
     });
+
+    // Notify team
+    const team = await prisma.team.findUnique({
+      where: { id: teamId },
+      include: { members: { where: { status: 'ACCEPTED' } } }
+    });
+    
+    if (team) {
+      const mentor = await prisma.user.findUnique({ where: { id: mentorId } });
+      const recipients = [...team.members.map(m => m.userId), team.leadId];
+      
+      for (const rId of recipients) {
+        await NotificationService.createNotification({
+          userId: rId,
+          title: 'New Mentor Review',
+          message: `Mentor ${mentor?.fullName || 'Someone'} has submitted a new review for your team "${team.name}".`,
+          type: 'SYSTEM',
+          link: '/dashboard/teams'
+        });
+      }
+    }
 
     res.status(201).json(review);
   } catch (error) {
@@ -409,8 +431,20 @@ export const updateWeeklyLogNote = async (req: any, res: Response): Promise<void
 
     const log = await prisma.weeklyLog.update({
       where: { id: logId },
-      data: dataToUpdate
+      data: dataToUpdate,
+      include: { team: true }
     });
+
+    // Notify team lead if notes were added
+    if (notes && log.team) {
+      await NotificationService.createNotification({
+        userId: log.team.leadId,
+        title: 'New Mentor Note',
+        message: `A mentor has added a note to your weekly log for "${log.team.name}".`,
+        type: 'SYSTEM',
+        link: '/dashboard/projects'
+      });
+    }
 
     res.json(log);
   } catch (error) {

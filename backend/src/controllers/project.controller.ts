@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma.js';
 import { supabase } from '../lib/supabase.js';
 import { getRepoContributorStats } from '../services/github.service.js';
 import { io } from '../index.js';
+import { NotificationService } from '../services/notification.service.js';
 
 export const getProjectTeamStats = async (req: any, res: Response) => {
   try {
@@ -580,15 +581,23 @@ export const updateProjectTasks = async (req: any, res: Response) => {
 
     const project = await prisma.project.findUnique({
       where: { id },
-      include: { team: true }
+      include: { 
+        team: {
+          include: {
+            lead: true,
+            members: { include: { user: true } }
+          }
+        }
+      }
     });
 
     if (!project) return res.status(404).json({ error: 'Project not found' });
     const isLead = project.team.leadId === userId;
     const isMentor = project.team.mentorId === userId;
+    const isMember = project.team.members.some((m: any) => m.userId === userId && m.status === 'ACCEPTED');
 
-    if (!isLead && !isMentor) {
-      return res.status(403).json({ error: 'Only the Team Lead or Mentor can update tasks.' });
+    if (!isLead && !isMentor && !isMember) {
+      return res.status(403).json({ error: 'Only team members, the Lead, or the Mentor can update tasks.' });
     }
 
     const currentAnalytics: any = project.analytics || {};
@@ -598,6 +607,47 @@ export const updateProjectTasks = async (req: any, res: Response) => {
       where: { id },
       data: { analytics: updatedAnalytics }
     });
+
+    // Detect new assignments for notifications
+    try {
+      const oldTasks = (project.analytics as any)?.tasks || [];
+      const newTasks = tasks || [];
+      
+      const team = project.team;
+
+
+      if (team) {
+        const nameToId: Record<string, string> = {};
+        nameToId[team.lead.fullName || ""] = team.leadId;
+        team.members.forEach(m => {
+          if (m.status === 'ACCEPTED' && m.user.fullName) {
+            nameToId[m.user.fullName] = m.userId;
+          }
+        });
+
+        for (const task of newTasks) {
+          if (!task.assignee || task.assignee === 'Unassigned') continue;
+
+          const oldTask = oldTasks.find((t: any) => t.id === task.id);
+          const isNewAssignment = !oldTask || oldTask.assignee !== task.assignee;
+
+          if (isNewAssignment) {
+            const assigneeId = nameToId[task.assignee];
+            if (assigneeId && assigneeId !== userId) { // Don't notify self
+              await NotificationService.createNotification({
+                userId: assigneeId,
+                title: 'New Task Assigned',
+                message: `You have been assigned to task: ${task.name} in project "${project.title}"`,
+                type: 'ASSIGNMENT',
+                link: `/dashboard/projects/${id}`
+              });
+            }
+          }
+        }
+      }
+    } catch (notifyError) {
+      console.error('[Notification] Failed to process task assignment notifications:', notifyError);
+    }
 
     // Emit socket event for real-time team sync
     io.emit('tasksUpdated', { projectId: id, tasks });

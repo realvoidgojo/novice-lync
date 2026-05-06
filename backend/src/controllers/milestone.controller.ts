@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma.js';
 import { io } from '../index.js';
 import { clearDashboardCache } from './dashboard.controller.js';
 import { calculateProjectProgress } from '../utils/progress.js';
+import { NotificationService } from '../services/notification.service.js';
 
 const emitProjectUpdate = async (projectId: string) => {
   // 1. Calculate new progress
@@ -103,6 +104,23 @@ export const createMilestone = async (req: any, res: Response) => {
         subTasks: true
       }
     });
+
+    // Create notifications for team members
+    const creator = await prisma.user.findUnique({ where: { id: userId } });
+    const teamMembers = project.team.members;
+    const leadId = project.team.leadId;
+
+    const recipients = [...teamMembers.map(m => m.userId), leadId].filter(id => id !== userId);
+    
+    for (const recipientId of recipients) {
+      await NotificationService.createNotification({
+        userId: recipientId,
+        title: 'New Project Task',
+        message: `${creator?.fullName || 'A team member'} added a new milestone: ${title}`,
+        type: 'ASSIGNMENT',
+        link: `/dashboard/projects/${projectId}`
+      });
+    }
 
     emitProjectUpdate(projectId);
     res.status(201).json(milestone);

@@ -9,7 +9,7 @@ import { getRecommendedConnections, getPendingRequests, getAllUsers, getFriends,
 import { getMyCommunities, getExploreCommunities, joinCommunity, submitCommunity, updateCommunityStatus, getCommunityById } from './controllers/community.controller.js';
 import { getAchievements, createCertification, createAchievement, getRankings, deleteCertification, deleteAchievement, updateCertification, updateAchievement } from './controllers/achievement.controller.js';
 import { getMyTeams, getAllTeams, createTeam, deleteTeam, acceptInvite, getMentors } from './controllers/team.controller.js';
-import { requestConnection, acceptConnection, declineConnection } from './controllers/connection.controller.js';
+import { requestConnection, acceptConnection, declineConnection, getUserById } from './controllers/connection.controller.js';
 import { updateProfile, changePassword, verifyAndUpdateGithub, getPublicProfile, updatePublicKey } from './controllers/user.controller.js';
 import { handleGithubCallback, saveGithubInstallation, deleteGithubInstallation, getStudentInsights, handleGithubWebhook, syncGithubInstallation, getProjectCommits, getProjectBranches, getProjectCollaborators, getProjectContributorStats } from './controllers/github.controller.js';
 import { getMentees, submitReview, getMentorAnalytics, getMentorRecommendations, getTeamProjectOverview, getWeeklyLogs, updateWeeklyLogNote } from './controllers/mentor.controller.js';
@@ -18,6 +18,7 @@ import { getMilestones, createMilestone, toggleMilestone, toggleSubMilestone, de
 import { validateCertificateHandler } from './controllers/certificationValidator.controller.js';
 import { roleMiddleware } from './middleware/role.middleware.js';
 import { registerDeviceKey, saveKeyBackup, getKeyBackup } from './controllers/e2e.controller.js';
+import { getNotifications, markAsRead, markAllAsRead, clearAllNotifications } from './controllers/notification.controller.js';
 
 const router = Router();
 
@@ -65,6 +66,7 @@ router.patch('/dashboard/connections/chat/message/:id/view', authMiddleware, mar
 router.post('/dashboard/connections/request', authMiddleware, requestConnection);
 router.post('/dashboard/connections/accept', authMiddleware, acceptConnection);
 router.post('/dashboard/connections/decline', authMiddleware, declineConnection);
+router.get('/dashboard/connections/user/:userId', authMiddleware, getUserById);
 router.get('/dashboard/communities/mine', authMiddleware, getMyCommunities);
 router.get('/dashboard/communities/explore', authMiddleware, getExploreCommunities);
 router.get('/dashboard/communities/:id', authMiddleware, getCommunityById);
@@ -99,6 +101,12 @@ router.get('/e2e/backup', authMiddleware, getKeyBackup);
 
 // Secure the match route with the Auth Middleware
 router.post('/match/projects', authMiddleware, matchProjects);
+
+// Notification Routes
+router.get('/notifications', authMiddleware, getNotifications);
+router.patch('/notifications/:id/read', authMiddleware, markAsRead);
+router.post('/notifications/read-all', authMiddleware, markAllAsRead);
+router.delete('/notifications', authMiddleware, clearAllNotifications);
 
 // GitHub Integration Routes
 router.get('/github/callback', handleGithubCallback);
