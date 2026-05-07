@@ -64,4 +64,10 @@ export class NotificationService {
       where: { userId },
     });
   }
+
+  static async deleteNotification(notificationId: string) {
+    return await db.notification.delete({
+      where: { id: notificationId },
+    });
+  }
 }

@@ -40,8 +40,8 @@ export const getRecommendedConnections = async (req: any, res: Response) => {
       return;
     }
 
-    // Calculate Compatibility Score
-    const scoredUsers = potentialUsers.map(user => {
+    // Calculate Compatibility Score and unread counts
+    const scoredUsers = await Promise.all(potentialUsers.map(async user => {
       let score = 0;
 
       // Skill Overlap (+3 points per matching skill)
@@ -62,6 +62,14 @@ export const getRecommendedConnections = async (req: any, res: Response) => {
         score += sharedTeams.length * 4;
       }
 
+      const unreadCount = await (prisma as any).message.count({
+        where: {
+          senderId: user.id,
+          receiverId: userId,
+          isRead: false
+        }
+      });
+
       return {
         id: user.id,
         name: user.fullName || "Unknown",
@@ -71,9 +79,10 @@ export const getRecommendedConnections = async (req: any, res: Response) => {
         primarySkill: user.primarySkill || "Student",
         skills: user.secondarySkills ? user.secondarySkills.map((s: string) => ({ id: s, name: s })) : [],
         timeAgo: "Recently active",
-        score: score
+        score: score,
+        unreadCount
       };
-    });
+    }));
 
     // Sort descending by score
     scoredUsers.sort((a, b) => b.score - a.score);
@@ -324,11 +333,19 @@ export const getAllUsers = async (req: any, res: Response) => {
       nextCursor = nextItem?.id;
     }
 
-    const data = users.map(user => {
+    const data = await Promise.all(users.map(async user => {
       const requestSentByMe = user.receivedRequests[0];
       const requestSentByThem = user.sentRequests[0];
       const request = requestSentByMe || requestSentByThem;
       
+      const unreadCount = await (prisma as any).message.count({
+        where: {
+          senderId: user.id,
+          receiverId: userId,
+          isRead: false
+        }
+      });
+
       return {
         id: user.id,
         name: user.fullName || "Unknown",
@@ -340,9 +357,10 @@ export const getAllUsers = async (req: any, res: Response) => {
         timeAgo: "Joined recently",
         connectionStatus: request ? request.status : null,
         isFriend: request?.status === "ACCEPTED",
-        isPending: request?.status === "PENDING"
+        isPending: request?.status === "PENDING",
+        unreadCount
       };
-    });
+    }));
     
     res.json({
       data,
@@ -406,11 +424,19 @@ export const getFriends = async (req: any, res: Response) => {
       nextCursor = nextItem?.id;
     }
 
-    let friends = requests.map(req => {
+    let friends = await Promise.all(requests.map(async req => {
       const friend = req.senderId === userId ? req.receiver : req.sender;
       const hasAcademicTeam = friend.teams?.some((tm: any) => 
         tm.team.type === 'ACADEMIC' && tm.status === 'ACCEPTED'
       );
+
+      const unreadCount = await (prisma as any).message.count({
+        where: {
+          senderId: friend.id,
+          receiverId: userId,
+          isRead: false
+        }
+      });
 
       return {
         id: friend.id,
@@ -422,9 +448,10 @@ export const getFriends = async (req: any, res: Response) => {
         primarySkill: friend.primarySkill || "Student",
         skills: friend.secondarySkills?.map((s: string) => ({ id: s, name: s })) || [],
         publicKey: (friend as any).publicKey,
-        hasAcademicTeam: !!hasAcademicTeam
+        hasAcademicTeam: !!hasAcademicTeam,
+        unreadCount
       };
-    });
+    }));
 
     // Client-side small filtering since Prisma schema doesn't allow easy nested conditional OR queries efficiently on relations
     if (search) {
@@ -613,6 +640,27 @@ export const markViewOnceRead = async (req: any, res: Response) => {
     res.json({ success: true, message: "View-once message marked as read and deleted permanently" });
   } catch (error) {
     console.error('MarkViewOnceRead Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+export const markMessagesAsRead = async (req: any, res: Response) => {
+  try {
+    const userId = req.user.id;
+    const { friendId } = req.params;
+
+    await (prisma as any).message.updateMany({
+      where: {
+        senderId: friendId,
+        receiverId: userId,
+        isRead: false
+      },
+      data: { isRead: true }
+    });
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('MarkMessagesAsRead Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };

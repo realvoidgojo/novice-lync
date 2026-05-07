@@ -210,6 +210,37 @@ const ProjectsPage = () => {
     createProjectMutation.mutate({ ...data, type: 'TEMPORARY' });
   };
 
+  const ProjectSkeleton = () => (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
+      {[1, 2, 3].map((i) => (
+        <Card key={i} className="animate-pulse border-border/50 bg-card/40 overflow-hidden flex flex-col h-full min-h-[280px]">
+          <CardHeader className="pb-4">
+            <div className="flex justify-between items-start mb-8">
+              <div className="h-6 w-32 bg-muted/70 rounded-full" />
+              <div className="h-9 w-9 bg-muted/70 rounded-full" />
+            </div>
+            <div className="h-8 w-[90%] bg-muted/80 rounded-lg mb-4" />
+            <div className="space-y-2">
+              <div className="h-4 w-full bg-muted/40 rounded-md" />
+              <div className="h-4 w-[85%] bg-muted/40 rounded-md" />
+            </div>
+          </CardHeader>
+          <CardContent className="flex-1 py-6">
+            <div className="flex gap-3">
+              <div className="h-6 w-16 bg-muted/50 rounded-md" />
+              <div className="h-6 w-20 bg-muted/50 rounded-md" />
+              <div className="h-6 w-14 bg-muted/50 rounded-md" />
+            </div>
+          </CardContent>
+          <CardFooter className="pt-6 border-t border-border/20 flex justify-between items-center bg-muted/5">
+            <div className="h-5 w-40 bg-muted/40 rounded-md" />
+            <div className="h-9 w-24 bg-muted/40 rounded-lg" />
+          </CardFooter>
+        </Card>
+      ))}
+    </div>
+  );
+
   const renderProjectCard = (project: any) => {
     const isLead = currentUser?.id === project.team.leadId;
     const isAdmin = currentUser?.role === 'ADMIN' || currentUser?.role === 'INSTITUTION';
@@ -218,10 +249,13 @@ const ProjectsPage = () => {
     if (location.pathname.startsWith('/mentor')) basePath = "/mentor/projects";
     
     return (
-      <Card key={project.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`${basePath}/${project.id}`)}>
-        <CardHeader className="pb-2">
+      <Card key={project.id} className="group hover:shadow-xl hover:border-primary/30 transition-all duration-300 cursor-pointer overflow-hidden relative" onClick={() => navigate(`${basePath}/${project.id}`)}>
+        {/* Hover Highlight */}
+        <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+        
+        <CardHeader className="pb-2 relative z-10">
           <div className="flex justify-between items-start">
-            <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
+            <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 px-2.5 py-0.5 font-bold tracking-wider text-[10px] uppercase">
               {project.team.name}
             </Badge>
             {(isLead || isAdmin) && (
@@ -231,7 +265,7 @@ const ProjectsPage = () => {
                     <Button 
                       variant="ghost" 
                       size="icon" 
-                      className="h-8 w-8 text-muted-foreground hover:text-primary" 
+                      className="h-8 w-8 rounded-full text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors" 
                       onClick={(e) => {
                         e.stopPropagation();
                         setEditingProjectId(project.id);
@@ -252,7 +286,7 @@ const ProjectsPage = () => {
                     </Button>
                   </DialogTrigger>
                   <DialogContent 
-                    className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 -md border-primary/20 shadow-md border border-border/50"
+                    className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-background/95 border-primary/20 shadow-2xl border border-border/50"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <DialogHeader className="p-6 pb-2">
@@ -269,7 +303,7 @@ const ProjectsPage = () => {
                         type="submit" 
                         form={`edit-project-form-${project.id}`}
                         disabled={updateProjectMutation.isPending}
-                        className="w-full sm:w-auto px-8 h-11 font-bold"
+                        className="w-full sm:w-auto px-8 h-11 font-bold shadow-lg shadow-primary/20"
                       >
                         {updateProjectMutation.isPending ? "Saving..." : "Save Changes"}
                       </Button>
@@ -280,7 +314,7 @@ const ProjectsPage = () => {
                 {(project.type === 'TEMPORARY' || isAdmin) && (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={(e) => e.stopPropagation()}>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors" onClick={(e) => e.stopPropagation()}>
                         <Trash2 size={16} />
                       </Button>
                     </AlertDialogTrigger>
@@ -307,17 +341,17 @@ const ProjectsPage = () => {
               </div>
             )}
           </div>
-          <CardTitle className="mt-2 text-xl">{project.title}</CardTitle>
-          <CardDescription className="line-clamp-2">{project.description}</CardDescription>
+          <CardTitle className="mt-4 text-xl font-bold tracking-tight group-hover:text-primary transition-colors">{project.title}</CardTitle>
+          <CardDescription className="line-clamp-2 mt-2 leading-relaxed text-muted-foreground/90">{project.description}</CardDescription>
         </CardHeader>
         {project.techStack && project.techStack.split(',').some(t => t.trim() !== "") && (
-          <CardContent>
-            <div className="flex flex-wrap gap-1 mt-4">
+          <CardContent className="relative z-10">
+            <div className="flex flex-wrap gap-1.5 mt-4">
               {project.techStack.split(',')
                 .map((tech: string) => tech.trim())
                 .filter((tech: string) => tech !== "")
                 .map((tech: string, i: number) => (
-                  <Badge key={i} variant="secondary" className="text-xs">
+                  <Badge key={i} variant="secondary" className="text-[10px] px-2 py-0 font-medium bg-muted/50 border-border/50">
                     {tech}
                   </Badge>
                 ))
@@ -325,17 +359,17 @@ const ProjectsPage = () => {
             </div>
           </CardContent>
         )}
-        <CardFooter className="flex justify-between text-sm text-muted-foreground pt-4 border-t">
+        <CardFooter className="flex justify-between text-xs font-medium text-muted-foreground pt-4 border-t border-border/30 relative z-10 mt-2">
           {project.targetDeadline && (
-            <div className="flex items-center gap-1">
-              <Clock size={14} />
-              <span>Due: {new Date(project.targetDeadline).toLocaleDateString()}</span>
+            <div className="flex items-center gap-1.5">
+              <Clock size={14} className="text-primary/60" />
+              <span>Due: {new Date(project.targetDeadline).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span>
             </div>
           )}
           {project.githubRepo && (
-            <a href={project.githubRepo} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-primary transition-colors">
+            <a href={project.githubRepo} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 hover:text-primary transition-colors py-1 px-2 bg-muted/30 rounded-md border border-border/50">
               <Github size={14} />
-              <span>Repo</span>
+              <span>Repository</span>
             </a>
           )}
         </CardFooter>
@@ -379,8 +413,12 @@ const ProjectsPage = () => {
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {academicProjects.map(project => renderProjectCard(project))}
-            {academicProjects.length === 0 && (
+            {loadingProjects ? (
+              <ProjectSkeleton />
+            ) : (
+              academicProjects.map(project => renderProjectCard(project))
+            )}
+            {!loadingProjects && academicProjects.length === 0 && (
               <div className="col-span-full py-20 text-center bg-muted/10 rounded-xl border-2 border-dashed border-muted/30">
                 <div className="bg-background shadow-inner p-4 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4 border border-muted/20">
                   <FolderKanban className="text-muted-foreground" size={24} />
@@ -455,8 +493,12 @@ const ProjectsPage = () => {
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {academicProjects.map(project => renderProjectCard(project))}
-              {academicProjects.length === 0 && (
+              {loadingProjects ? (
+                <ProjectSkeleton />
+              ) : (
+                academicProjects.map(project => renderProjectCard(project))
+              )}
+              {!loadingProjects && academicProjects.length === 0 && (
                 <div className="col-span-full py-16 text-center bg-card rounded-xl border border-border/40 shadow-sm flex flex-col items-center justify-center">
                   <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center mb-4">
                     <FolderKanban className="h-6 w-6 text-muted-foreground" />
@@ -506,8 +548,12 @@ const ProjectsPage = () => {
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {tempProjects.map(project => renderProjectCard(project))}
-              {tempProjects.length === 0 && (
+              {loadingProjects ? (
+                <ProjectSkeleton />
+              ) : (
+                tempProjects.map(project => renderProjectCard(project))
+              )}
+              {!loadingProjects && tempProjects.length === 0 && (
                 <div className="col-span-full py-16 text-center bg-card rounded-xl border border-border/40 shadow-sm flex flex-col items-center justify-center">
                   <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center mb-4">
                     <FolderKanban className="h-6 w-6 text-muted-foreground" />

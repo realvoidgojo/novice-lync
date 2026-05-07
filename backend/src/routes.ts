@@ -5,7 +5,7 @@ import { login, registerStudent, registerStaff, registerMentor, verifyGithub, ge
 import { getStats, getActivity } from './controllers/dashboard.controller.js';
 import { getProjects, getProjectById, updateProject, createProject, deleteProject, updateProjectMilestones, updateProjectTasks, getProjectTeamStats, getProjectWeeklyLogs } from './controllers/project.controller.js';
 import { getAllEvents, createEvent, deleteEvent, joinEvent } from './controllers/event.controller.js';
-import { getRecommendedConnections, getPendingRequests, getAllUsers, getFriends, getMessages, sendMessage, markViewOnceRead } from './controllers/connection.controller.js';
+import { getRecommendedConnections, getPendingRequests, getAllUsers, getFriends, getMessages, sendMessage, markViewOnceRead, markMessagesAsRead } from './controllers/connection.controller.js';
 import { getMyCommunities, getExploreCommunities, joinCommunity, submitCommunity, updateCommunityStatus, getCommunityById } from './controllers/community.controller.js';
 import { getAchievements, createCertification, createAchievement, getRankings, deleteCertification, deleteAchievement, updateCertification, updateAchievement } from './controllers/achievement.controller.js';
 import { getMyTeams, getAllTeams, createTeam, deleteTeam, acceptInvite, getMentors } from './controllers/team.controller.js';
@@ -18,7 +18,7 @@ import { getMilestones, createMilestone, toggleMilestone, toggleSubMilestone, de
 import { validateCertificateHandler } from './controllers/certificationValidator.controller.js';
 import { roleMiddleware } from './middleware/role.middleware.js';
 import { registerDeviceKey, saveKeyBackup, getKeyBackup } from './controllers/e2e.controller.js';
-import { getNotifications, markAsRead, markAllAsRead, clearAllNotifications } from './controllers/notification.controller.js';
+import { getNotifications, markAsRead, markAllAsRead, clearAllNotifications, deleteNotification } from './controllers/notification.controller.js';
 
 const router = Router();
 
@@ -63,6 +63,7 @@ router.get('/dashboard/connections/friends', authMiddleware, getFriends);
 router.get('/dashboard/connections/chat/:friendId', authMiddleware, getMessages);
 router.post('/dashboard/connections/chat/:friendId', authMiddleware, sendMessage);
 router.patch('/dashboard/connections/chat/message/:id/view', authMiddleware, markViewOnceRead);
+router.patch('/dashboard/connections/chat/:friendId/read', authMiddleware, markMessagesAsRead);
 router.post('/dashboard/connections/request', authMiddleware, requestConnection);
 router.post('/dashboard/connections/accept', authMiddleware, acceptConnection);
 router.post('/dashboard/connections/decline', authMiddleware, declineConnection);
@@ -107,6 +108,7 @@ router.get('/notifications', authMiddleware, getNotifications);
 router.patch('/notifications/:id/read', authMiddleware, markAsRead);
 router.post('/notifications/read-all', authMiddleware, markAllAsRead);
 router.delete('/notifications', authMiddleware, clearAllNotifications);
+router.delete('/notifications/:id', authMiddleware, deleteNotification);
 
 // GitHub Integration Routes
 router.get('/github/callback', handleGithubCallback);

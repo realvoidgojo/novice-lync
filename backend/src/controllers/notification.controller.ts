@@ -48,3 +48,13 @@ export const clearAllNotifications = async (req: any, res: Response) => {
     res.status(500).json({ message: error.message });
   }
 };
+
+export const deleteNotification = async (req: any, res: Response) => {
+  try {
+    const { id } = req.params;
+    await NotificationService.deleteNotification(id);
+    res.json({ message: 'Notification deleted' });
+  } catch (error: any) {
+    res.status(500).json({ message: error.message });
+  }
+};

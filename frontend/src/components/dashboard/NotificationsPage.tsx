@@ -11,8 +11,10 @@ import {
   ExternalLink,
   Briefcase,
   Trophy,
-  Info
+  Info,
+  ChevronRight
 } from "lucide-react";
+import { motion, AnimatePresence, useMotionValue, useTransform } from "framer-motion";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -49,7 +51,7 @@ const NotificationsPage = () => {
       if (!response.ok) throw new Error("Failed to fetch notifications");
       return response.json() as Promise<{ notifications: Notification[], unreadCount: number }>;
     },
-    refetchInterval: 30000, // Refetch every 30 seconds
+    refetchInterval: 30000,
   });
 
   const markReadMutation = useMutation({
@@ -98,17 +100,33 @@ const NotificationsPage = () => {
       toast.success("All notifications cleared");
     },
   });
+  
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/notifications/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+      });
+      if (!response.ok) throw new Error("Failed to delete notification");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
 
   const notifications = data?.notifications || [];
   const unreadCount = data?.unreadCount || 0;
 
-  const getIcon = (type: string) => {
+  const getIcon = (type: string, isRead: boolean) => {
+    const iconClass = `h-4 w-4 ${!isRead ? "text-blue-500" : "text-muted-foreground"}`;
     switch (type) {
-      case 'MESSAGE': return <MessageSquare className="h-5 w-5 text-blue-500" />;
-      case 'REQUEST': return <UserPlus className="h-5 w-5 text-purple-500" />;
-      case 'ASSIGNMENT': return <Briefcase className="h-5 w-5 text-orange-500" />;
-      case 'ACHIEVEMENT': return <Trophy className="h-5 w-5 text-yellow-500" />;
-      default: return <Info className="h-5 w-5 text-gray-500" />;
+      case 'MESSAGE': return <MessageSquare className={iconClass} />;
+      case 'REQUEST': return <UserPlus className={iconClass} />;
+      case 'ASSIGNMENT': return <Briefcase className={iconClass} />;
+      case 'ACHIEVEMENT': return <Trophy className={iconClass} />;
+      default: return <Info className={iconClass} />;
     }
   };
 
@@ -126,27 +144,98 @@ const NotificationsPage = () => {
     }
   };
 
+  const NotificationItem = ({ notification }: { notification: Notification }) => {
+    const x = useMotionValue(0);
+    const background = useTransform(x, [0, -100], ["rgba(0,0,0,0)", "rgba(239, 68, 68, 1)"]);
+
+    return (
+      <div className="relative overflow-hidden bg-background border-b border-border/60 hover:bg-muted/30 transition-colors group">
+        {/* Swipe Delete Background */}
+        <motion.div 
+          style={{ background }}
+          className="absolute inset-0 flex items-center justify-end px-6 text-white"
+        >
+          <div className="flex flex-col items-center gap-1">
+            <Trash2 className="h-4 w-4" />
+            <span className="text-[10px] font-bold uppercase tracking-tight">Delete</span>
+          </div>
+        </motion.div>
+
+        <motion.div
+          drag="x"
+          dragConstraints={{ left: -100, right: 0 }}
+          style={{ x }}
+          onDragEnd={(_, info) => {
+            if (info.offset.x < -70) {
+              deleteMutation.mutate(notification.id);
+            }
+          }}
+          onClick={() => handleNotificationClick(notification)}
+          className="relative z-10 bg-background flex items-start gap-3 p-3 sm:p-4 cursor-pointer"
+        >
+          {/* GitHub style Unread indicator */}
+          <div className="flex-shrink-0 mt-1.5 w-4 h-4 flex items-center justify-center">
+            {!notification.isRead ? (
+              <div className="w-2.5 h-2.5 bg-blue-500 rounded-full" />
+            ) : (
+              <div className="w-2.5 h-2.5 bg-transparent" />
+            )}
+          </div>
+
+          {/* Type Icon */}
+          <div className="flex-shrink-0 mt-1">
+            {getIcon(notification.type, notification.isRead)}
+          </div>
+
+          {/* Content */}
+          <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex flex-col">
+              <span className={`text-sm sm:text-base font-semibold leading-tight ${!notification.isRead ? "text-foreground" : "text-muted-foreground"}`}>
+                {notification.title}
+              </span>
+              <p className="text-xs sm:text-sm text-muted-foreground line-clamp-1 mt-0.5">
+                {notification.message}
+              </p>
+            </div>
+            
+            <div className="flex items-center gap-3 shrink-0">
+              <span className="text-[11px] text-muted-foreground/60 font-medium whitespace-nowrap">
+                {format(new Date(notification.createdAt), 'MMM d')}
+              </span>
+              <button 
+                onClick={(e) => {
+                  e.stopPropagation();
+                  deleteMutation.mutate(notification.id);
+                }}
+                className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-destructive/10 hover:text-destructive rounded-md transition-all sm:flex hidden"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </motion.div>
+      </div>
+    );
+  };
+
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="max-w-5xl mx-auto space-y-6 py-4 animate-in fade-in duration-500">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1">
         <div>
-          <h1 className="text-4xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-foreground to-foreground/70">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+            <Bell className="h-6 w-6 text-muted-foreground" />
             Notifications
           </h1>
-          <p className="text-muted-foreground mt-2 text-lg">
-            Stay updated with your latest activities and requests
-          </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {unreadCount > 0 && (
             <Button 
-              variant="outline" 
+              variant="ghost" 
               size="sm" 
-              className="rounded-full bg-primary/5 border-primary/20 hover:bg-primary/10 transition-all"
+              className="text-xs font-medium hover:bg-blue-500/10 hover:text-blue-500 h-8 rounded-md"
               onClick={() => markAllReadMutation.mutate()}
-              disabled={markAllReadMutation.isPending}
             >
-              <CheckCircle2 className="mr-2 h-4 w-4" />
+              <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
               Mark all as read
             </Button>
           )}
@@ -154,167 +243,90 @@ const NotificationsPage = () => {
             <Button 
               variant="ghost" 
               size="sm" 
-              className="rounded-full text-destructive hover:text-destructive hover:bg-destructive/10 transition-all"
+              className="text-xs font-medium text-destructive hover:bg-destructive/10 h-8 rounded-md"
               onClick={() => {
-                if (window.confirm("Are you sure you want to clear all notifications?")) {
-                  clearAllMutation.mutate();
-                }
+                if (window.confirm("Clear all notifications?")) clearAllMutation.mutate();
               }}
-              disabled={clearAllMutation.isPending}
             >
-              <Trash2 className="mr-2 h-4 w-4" />
+              <Trash2 className="mr-1.5 h-3.5 w-3.5" />
               Clear all
             </Button>
           )}
         </div>
       </div>
 
-      <Tabs defaultValue="all" className="w-full" onValueChange={setActiveTab}>
-        <div className="flex items-center justify-between mb-6">
-          <TabsList className="bg-muted/50 backdrop-blur-sm p-1">
-            <TabsTrigger value="all" className="rounded-md">All</TabsTrigger>
-            <TabsTrigger value="unread" className="rounded-md flex gap-2">
-              Unread
-              {unreadCount > 0 && (
-                <Badge variant="secondary" className="h-5 min-w-[20px] px-1 justify-center rounded-full bg-primary text-primary-foreground">
-                  {unreadCount}
-                </Badge>
-              )}
-            </TabsTrigger>
-          </TabsList>
+      <div className="border border-border rounded-lg overflow-hidden bg-background shadow-sm">
+        <div className="bg-muted/30 border-b border-border p-1 flex items-center justify-between">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-auto">
+            <TabsList className="bg-transparent h-9 p-0">
+              <TabsTrigger 
+                value="all" 
+                className="data-[state=active]:bg-background data-[state=active]:shadow-sm rounded-md px-4 text-xs font-medium h-7"
+              >
+                All
+              </TabsTrigger>
+              <TabsTrigger 
+                value="unread" 
+                className="data-[state=active]:bg-background data-[state=active]:shadow-sm rounded-md px-4 text-xs font-medium h-7 flex gap-1.5"
+              >
+                Unread
+                {unreadCount > 0 && (
+                  <span className="bg-blue-500 text-white text-[10px] font-bold px-1.5 rounded-full min-w-[16px] h-4 flex items-center justify-center">
+                    {unreadCount}
+                  </span>
+                )}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
         </div>
 
-        <TabsContent value="all" className="mt-0">
-          <Card className="border-none bg-card/50 backdrop-blur-xl shadow-2xl shadow-primary/5 overflow-hidden">
-            <CardContent className="p-0">
-              {isLoading ? (
-                <div className="p-6 space-y-4">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="flex gap-4">
-                      <Skeleton className="h-12 w-12 rounded-full" />
-                      <div className="space-y-2 flex-1">
-                        <Skeleton className="h-4 w-1/4" />
-                        <Skeleton className="h-3 w-3/4" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : filteredNotifications.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-20 text-center px-4">
-                  <div className="h-20 w-20 rounded-full bg-muted/50 flex items-center justify-center mb-4">
-                    <Bell className="h-10 w-10 text-muted-foreground opacity-50" />
+        <div className="flex flex-col min-h-[300px]">
+          {isLoading ? (
+            <div className="p-4 space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="flex gap-4">
+                  <Skeleton className="h-10 w-10 rounded-md" />
+                  <div className="space-y-2 flex-1">
+                    <Skeleton className="h-4 w-1/4" />
+                    <Skeleton className="h-3 w-3/4" />
                   </div>
-                  <h3 className="text-xl font-semibold text-foreground/80">No notifications found</h3>
-                  <p className="text-muted-foreground mt-1 max-w-[250px]">
-                    We'll let you know when something important happens.
-                  </p>
                 </div>
-              ) : (
-                <div className="divide-y divide-border/50">
-                  {filteredNotifications.map((notification) => (
-                    <div
-                      key={notification.id}
-                      onClick={() => handleNotificationClick(notification)}
-                      className={`group flex items-start gap-4 p-6 transition-all hover:bg-primary/5 cursor-pointer relative overflow-hidden ${
-                        !notification.isRead ? "bg-primary/5" : ""
-                      }`}
-                    >
-                      {!notification.isRead && (
-                        <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary" />
-                      )}
-                      
-                      <div className={`p-3 rounded-2xl shrink-0 transition-transform group-hover:scale-110 ${
-                        !notification.isRead ? "bg-primary/20" : "bg-muted"
-                      }`}>
-                        {getIcon(notification.type)}
-                      </div>
-
-                      <div className="flex-1 space-y-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className={`text-base font-bold truncate ${
-                            !notification.isRead ? "text-foreground" : "text-foreground/70"
-                          }`}>
-                            {notification.title}
-                          </h4>
-                          <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground/60 whitespace-nowrap">
-                            {format(new Date(notification.createdAt), 'MMM d, h:mm a')}
-                          </span>
-                        </div>
-                        <p className={`text-sm leading-relaxed line-clamp-2 ${
-                          !notification.isRead ? "text-foreground/80" : "text-muted-foreground"
-                        }`}>
-                          {notification.message}
-                        </p>
-                        {notification.link && (
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-primary mt-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                            View Details
-                            <ExternalLink className="h-3 w-3" />
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="unread" className="mt-0">
-          {/* Content is filtered in the same list but using filteredNotifications */}
-          <Card className="border-none bg-card/50 backdrop-blur-xl shadow-2xl shadow-primary/5 overflow-hidden">
-            <CardContent className="p-0">
-              {filteredNotifications.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-20 text-center px-4">
-                  <div className="h-20 w-20 rounded-full bg-muted/50 flex items-center justify-center mb-4">
-                    <CheckCircle2 className="h-10 w-10 text-muted-foreground opacity-50" />
-                  </div>
-                  <h3 className="text-xl font-semibold text-foreground/80">You're all caught up!</h3>
-                  <p className="text-muted-foreground mt-1 max-w-[250px]">
-                    No unread notifications at the moment.
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-border/50">
-                  {filteredNotifications.map((notification) => (
-                    <div
-                      key={notification.id}
-                      onClick={() => handleNotificationClick(notification)}
-                      className="group flex items-start gap-4 p-6 transition-all hover:bg-primary/5 cursor-pointer relative overflow-hidden bg-primary/5"
-                    >
-                      <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary" />
-                      
-                      <div className="p-3 rounded-2xl shrink-0 transition-transform group-hover:scale-110 bg-primary/20">
-                        {getIcon(notification.type)}
-                      </div>
-
-                      <div className="flex-1 space-y-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className="text-base font-bold truncate text-foreground">
-                            {notification.title}
-                          </h4>
-                          <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground/60 whitespace-nowrap">
-                            {format(new Date(notification.createdAt), 'MMM d, h:mm a')}
-                          </span>
-                        </div>
-                        <p className="text-sm leading-relaxed line-clamp-2 text-foreground/80">
-                          {notification.message}
-                        </p>
-                        {notification.link && (
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-primary mt-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                            View Details
-                            <ExternalLink className="h-3 w-3" />
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+              ))}
+            </div>
+          ) : filteredNotifications.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-center px-4 bg-muted/10">
+              <Bell className="h-12 w-12 text-muted-foreground/30 mb-4" />
+              <h3 className="text-base font-semibold text-foreground">
+                {activeTab === "unread" ? "No unread notifications" : "No notifications found"}
+              </h3>
+              <p className="text-muted-foreground text-sm mt-1 max-w-[250px]">
+                {activeTab === "unread" ? "You're all caught up!" : "We'll let you know when something important happens."}
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col divide-y divide-border/40">
+              <AnimatePresence initial={false}>
+                {filteredNotifications.map((notification) => (
+                  <motion.div
+                    key={notification.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0, x: -100 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <NotificationItem notification={notification} />
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+          )}
+        </div>
+      </div>
+      
+      <p className="text-[11px] text-muted-foreground text-center flex items-center justify-center gap-1 px-4">
+        <Info className="h-3 w-3" />
+        Tip: You can swipe left on a notification to quickly delete it.
+      </p>
     </div>
   );
 };

@@ -107,19 +107,27 @@ const AchievementsPage = () => {
 
         {/* Stats Overview */}
         {!isLoading && achievementData && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-4xl">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {[
-              { label: 'Certifications', value: achievementData.certifications.length, icon: Award, color: 'text-blue-500', bg: 'bg-blue-500/10' },
-              { label: 'Achievements', value: achievementData.achievements.length, icon: Trophy, color: 'text-amber-500', bg: 'bg-amber-500/10' },
+              { label: 'Certifications', sub: 'Academic & Professional', value: achievementData.certifications.length, icon: Award, color: 'text-blue-500', bg: 'bg-blue-500/10', border: 'border-blue-500/20' },
+              { label: 'Achievements', sub: 'Wins & Milestones', value: achievementData.achievements.length, icon: Trophy, color: 'text-amber-500', bg: 'bg-amber-500/10', border: 'border-amber-500/20' },
             ].map((stat, i) => (
-              <Card key={i} className="border-border/50 bg-card/50 backdrop-blur-sm group hover:border-primary/30 transition-all">
-                <CardContent className="p-6 flex items-center gap-6">
-                  <div className={`p-4 rounded-2xl ${stat.bg} ${stat.color} border border-current/10 shadow-lg shadow-current/5`}>
-                    <stat.icon className="w-8 h-8" />
+              <Card key={i} className={`border-2 ${stat.border} bg-card/40 backdrop-blur-md group hover:scale-[1.01] transition-all duration-300 relative overflow-hidden rounded-3xl`}>
+                {/* Decorative background glow */}
+                <div className={`absolute top-0 right-0 w-32 h-32 ${stat.bg} blur-[60px] opacity-30 -mr-10 -mt-10 group-hover:opacity-50 transition-opacity`} />
+                
+                <CardContent className="p-8 flex items-center justify-between">
+                  <div className="flex items-center gap-8">
+                    <div className={`p-5 rounded-2xl ${stat.bg} ${stat.color} border border-current/10 shadow-xl shadow-current/5 transition-transform group-hover:rotate-6`}>
+                      <stat.icon className="w-10 h-10" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-muted-foreground uppercase tracking-[0.2em] mb-1">{stat.label}</p>
+                      <p className="text-xs text-muted-foreground/60 font-medium">{stat.sub}</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-semibold text-muted-foreground uppercase tracking-widest">{stat.label}</p>
-                    <p className="text-4xl font-black">{stat.value}</p>
+                  <div className="text-right">
+                    <p className={`text-6xl font-black ${stat.color} tracking-tighter`}>{stat.value}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -158,75 +166,81 @@ const AchievementsPage = () => {
             )}
 
             {activeForm === 'none' && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                {/* 1. Certifications Section */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between px-2">
-                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-500 border border-blue-500/20 shadow-inner">
-                        <Award className="h-6 w-6" />
-                      </div>
-                      <h2 className="text-xl font-bold">Certifications</h2>
-                    </div>
-                    <Button
-                      onClick={() => setActiveForm('certification')}
-                      variant="outline"
-                      className="rounded-xl border-blue-500/20 bg-blue-500/5 hover:bg-blue-500/10 text-blue-500 gap-2"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Add New
-                    </Button>
-                  </div>
-
-                  <div className="min-h-[400px]">
-                    {filteredCertifications.length === 0 ? (
-                      <Card className="border-dashed border-2 bg-muted/20 h-[400px] flex flex-col items-center justify-center text-center p-8">
-                        <Award className="h-12 w-12 text-muted-foreground/30 mb-4" />
-                        <h3 className="font-semibold text-muted-foreground">No certifications yet</h3>
-                        <p className="text-sm text-muted-foreground/60 mt-1 max-w-[200px]">
-                          Add your professional credentials to boost your profile.
-                        </p>
-                      </Card>
-                    ) : (
-                      <CertificationList items={filteredCertifications} />
-                    )}
-                  </div>
-                </div>
-
-                {/* 2. Achievements Section */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between px-2">
-                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-500 border border-amber-500/20 shadow-inner">
-                        <Trophy className="h-6 w-6" />
-                      </div>
-                      <h2 className="text-xl font-bold">Achievements</h2>
-                    </div>
-                    <Button
-                      onClick={() => setActiveForm('achievement')}
-                      variant="outline"
-                      className="rounded-xl border-amber-500/20 bg-amber-500/5 hover:bg-amber-500/10 text-amber-500 gap-2"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Add New
-                    </Button>
-                  </div>
-
-                  <div className="min-h-[400px]">
-                    {filteredAchievements.length === 0 ? (
-                      <Card className="border-dashed border-2 bg-muted/20 h-[400px] flex flex-col items-center justify-center text-center p-8">
-                        <Trophy className="h-12 w-12 text-muted-foreground/30 mb-4" />
-                        <h3 className="font-semibold text-muted-foreground">No achievements yet</h3>
-                        <p className="text-sm text-muted-foreground/60 mt-1 max-w-[200px]">
-                          Record your competition wins and milestones.
-                        </p>
-                      </Card>
-                    ) : (
-                      <CertificationList items={filteredAchievements} />
-                    )}
-                  </div>
-                </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+        {/* 1. Certifications Section */}
+        <div className="space-y-6">
+          <div className="flex items-center justify-between border-b border-blue-500/10 pb-4">
+            <div className="flex items-center gap-4">
+              <div className="h-12 w-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-500 border border-blue-500/20 shadow-lg shadow-blue-500/5">
+                <Award className="h-7 w-7" />
               </div>
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">Certifications</h2>
+                <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Academic & Professional</p>
+              </div>
+            </div>
+            <Button
+              onClick={() => setActiveForm('certification')}
+              variant="outline"
+              className="rounded-xl border-blue-500/20 bg-blue-500/5 hover:bg-blue-500/10 text-blue-500 gap-2 font-bold text-xs"
+            >
+              <Plus className="h-4 w-4" />
+              Add New
+            </Button>
+          </div>
+
+          <div className="min-h-[400px] animate-in fade-in duration-500">
+            {filteredCertifications.length === 0 ? (
+              <Card className="border-dashed border-2 bg-blue-500/[0.02] border-blue-500/10 h-[400px] flex flex-col items-center justify-center text-center p-8 rounded-3xl">
+                <Award className="h-16 w-16 text-blue-500/20 mb-6" />
+                <h3 className="text-lg font-bold text-muted-foreground">No certifications yet</h3>
+                <p className="text-sm text-muted-foreground/60 mt-2 max-w-[240px]">
+                  Showcase your professional credentials and stand out from the crowd.
+                </p>
+              </Card>
+            ) : (
+              <CertificationList items={filteredCertifications} />
+            )}
+          </div>
+        </div>
+
+        {/* 2. Achievements Section */}
+        <div className="space-y-6">
+          <div className="flex items-center justify-between border-b border-amber-500/10 pb-4">
+            <div className="flex items-center gap-4">
+              <div className="h-12 w-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-500 border border-amber-500/20 shadow-lg shadow-amber-500/5">
+                <Trophy className="h-7 w-7" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">Achievements</h2>
+                <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Wins & Milestones</p>
+              </div>
+            </div>
+            <Button
+              onClick={() => setActiveForm('achievement')}
+              variant="outline"
+              className="rounded-xl border-amber-500/20 bg-amber-500/5 hover:bg-amber-500/10 text-amber-500 gap-2 font-bold text-xs"
+            >
+              <Plus className="h-4 w-4" />
+              Add New
+            </Button>
+          </div>
+
+          <div className="min-h-[400px] animate-in fade-in duration-500">
+            {filteredAchievements.length === 0 ? (
+              <Card className="border-dashed border-2 bg-amber-500/[0.02] border-amber-500/10 h-[400px] flex flex-col items-center justify-center text-center p-8 rounded-3xl">
+                <Trophy className="h-16 w-16 text-amber-500/20 mb-6" />
+                <h3 className="text-lg font-bold text-muted-foreground">No achievements yet</h3>
+                <p className="text-sm text-muted-foreground/60 mt-2 max-w-[240px]">
+                  Share your competition wins and significant professional milestones.
+                </p>
+              </Card>
+            ) : (
+              <CertificationList items={filteredAchievements} />
+            )}
+          </div>
+        </div>
+      </div>
             )}
           </>
         )}

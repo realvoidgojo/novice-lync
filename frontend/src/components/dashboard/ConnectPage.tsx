@@ -36,7 +36,7 @@ type Skill = { id: string; name: string };
 type Student = {
   id: string; name: string; avatar?: string; location: string;
   githubUsername?: string; primarySkill: string; skills: Skill[]; timeAgo: string;
-  isFriend?: boolean; isPending?: boolean; publicKey?: string;
+  isFriend?: boolean; isPending?: boolean; publicKey?: string; unreadCount?: number;
 };
 type PendingRequest = Student & { type: "incoming" | "outgoing" };
 
@@ -47,7 +47,7 @@ const MessageContent = ({ message, isMe, friendPublicKey }: { message: any, isMe
 
   useEffect(() => {
     const decrypt = async () => {
-      if (!message.content || message.content === '[Deleted]') {
+      if (message.isOptimistic || !message.content || message.content === '[Deleted]') {
         setDecrypted(message.content);
         return;
       }
@@ -121,6 +121,10 @@ const ConnectPage = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState("recommended");
+  const [activeChat, setActiveChat] = useState<Student | null>(null);
+  const [messageText, setMessageText] = useState("");
+  const [isViewOnce, setIsViewOnce] = useState(false);
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -129,12 +133,59 @@ const ConnectPage = () => {
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  const [activeTab, setActiveTab] = useState("recommended");
-  const [activeChat, setActiveChat] = useState<Student | null>(null);
-  const [messageText, setMessageText] = useState("");
-  const [isViewOnce, setIsViewOnce] = useState(false);
-  // Private key state removed as it is handled by the crypto utility directly via IndexedDB
-  
+  // Handle incoming messages for unread counts
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleNewMessage = (message: any) => {
+      // If we are currently chatting with this person, we don't increment unread
+      // (The message will be marked as read immediately anyway or is already being viewed)
+      if (activeChat?.id === message.senderId) {
+        return;
+      }
+
+      // Update unread count in all relevant query caches
+      const queryKeys = [
+        ['friendsConnections', debouncedSearchQuery, selectedSkills],
+        ['allConnections', debouncedSearchQuery, selectedSkills],
+        ['recommendedConnections']
+      ];
+
+      queryKeys.forEach(key => {
+        queryClient.setQueryData(key, (old: any) => {
+          if (!old) return old;
+          
+          // Handle both infinite and simple queries
+          if (old.pages) {
+            return {
+              ...old,
+              pages: old.pages.map((page: any) => ({
+                ...page,
+                data: page.data.map((item: any) => 
+                  item.id === message.senderId 
+                    ? { ...item, unreadCount: (item.unreadCount || 0) + 1 } 
+                    : item
+                )
+              }))
+            };
+          } else if (Array.isArray(old)) {
+            return old.map((item: any) => 
+              item.id === message.senderId 
+                ? { ...item, unreadCount: (item.unreadCount || 0) + 1 } 
+                : item
+            );
+          }
+          return old;
+        });
+      });
+    };
+
+    socket.on('new_message', handleNewMessage);
+    return () => {
+      socket.off('new_message', handleNewMessage);
+    };
+  }, [socket, activeChat?.id, queryClient]);
+
   const { friendId } = useParams();
   const chatScrollRef = useRef<HTMLDivElement>(null);
   
@@ -216,6 +267,52 @@ const ConnectPage = () => {
     enabled: !!activeChat,
   });
 
+  const markReadMutation = useMutation({
+    mutationFn: (friendId: string) => api.patch(`/dashboard/connections/chat/${friendId}/read`, {}),
+    onMutate: async (friendId) => {
+      // Optimistically update the unread count in ALL relevant caches
+      const queryKeys = [
+        ['friendsConnections', debouncedSearchQuery, selectedSkills],
+        ['allConnections', debouncedSearchQuery, selectedSkills],
+        ['recommendedConnections']
+      ];
+
+      queryKeys.forEach(key => {
+        queryClient.setQueryData(key, (old: any) => {
+          if (!old) return old;
+          if (old.pages) {
+            return {
+              ...old,
+              pages: old.pages.map((page: any) => ({
+                ...page,
+                data: page.data.map((item: any) => 
+                  item.id === friendId ? { ...item, unreadCount: 0 } : item
+                )
+              }))
+            };
+          } else if (Array.isArray(old)) {
+            return old.map((item: any) => 
+              item.id === friendId ? { ...item, unreadCount: 0 } : item
+            );
+          }
+          return old;
+        });
+      });
+      
+      const previousFriends = queryClient.getQueryData(['friendsConnections', debouncedSearchQuery, selectedSkills]);
+      return { previousFriends };
+    },
+    onError: (err, friendId, context) => {
+      queryClient.setQueryData(['friendsConnections'], context?.previousFriends);
+    }
+  });
+
+  useEffect(() => {
+    if (activeChat) {
+      markReadMutation.mutate(activeChat.id);
+    }
+  }, [activeChat?.id]);
+
   // Mutations
   const sendMessageMutation = useMutation({
     mutationFn: async (content: string) => {
@@ -223,16 +320,13 @@ const ConnectPage = () => {
       const { getDeviceId } = await import("@/utils/crypto");
       const senderDeviceId = getDeviceId();
 
-      // Always attempt encryption if public key is available
       if (activeChat?.publicKey) {
         try {
           const { getIdentityPrivateKey } = await import("@/utils/crypto");
           const privKey = await getIdentityPrivateKey(user!.id);
           if (!privKey) throw new Error("No identity key found. Please re-login.");
-
           const pubKey = await importExternalPublicKey(activeChat.publicKey);
           const aesKey = await deriveAESKey(privKey, pubKey);
-          
           finalContent = await encryptE2E(content, aesKey);
         } catch (e: any) {
           console.error("Encryption failed", e);
@@ -246,12 +340,39 @@ const ConnectPage = () => {
         senderDeviceId
       });
     },
-    onSuccess: (newMessage) => {
+    onMutate: async (content) => {
+      // Optimistically add the message to the chat
+      await queryClient.cancelQueries({ queryKey: ['chatMessages', activeChat?.id] });
+      const previousMessages = queryClient.getQueryData(['chatMessages', activeChat?.id]);
+
+      const tempId = Date.now().toString();
+      const newMessage = {
+        id: tempId,
+        senderId: user?.id,
+        receiverId: activeChat?.id,
+        content: content, // Showing raw content optimistically (it will be replaced by server version anyway)
+        createdAt: new Date().toISOString(),
+        isOptimistic: true
+      };
+
+      queryClient.setQueryData(['chatMessages', activeChat?.id], (old: any) => {
+        return [...(old || []), newMessage];
+      });
+
       setMessageText("");
       setIsViewOnce(false);
-      queryClient.setQueryData(['chatMessages', activeChat?.id], (oldData: any) => {
-        if (!oldData) return [newMessage];
-        return [...oldData, newMessage];
+
+      return { previousMessages };
+    },
+    onError: (err, content, context) => {
+      queryClient.setQueryData(['chatMessages', activeChat?.id], context?.previousMessages);
+      toast.error("Failed to send message");
+    },
+    onSuccess: (serverMessage, content, context) => {
+      // Replace optimistic message with server message
+      queryClient.setQueryData(['chatMessages', activeChat?.id], (old: any) => {
+        if (!old) return [serverMessage];
+        return old.map((msg: any) => msg.isOptimistic ? serverMessage : msg);
       });
     }
   });
@@ -407,9 +528,9 @@ const ConnectPage = () => {
     setSelectedSkills(prev => prev.includes(skillId) ? prev.filter(id => id !== skillId) : [...prev, skillId]);
   };
 
-  // Card UI Render
-  const renderStudentCard = (student: Student, actionSlot?: React.ReactNode) => (
-    <Card key={student.id} className="relative overflow-hidden group hover:border-primary/50 transition-all shadow-sm">
+  // Memoized Student Card for performance
+  const StudentCard = useCallback(({ student, actionSlot, showBadge = false }: { student: Student, actionSlot?: React.ReactNode, showBadge?: boolean }) => (
+    <Card key={student.id} className="relative group hover:border-primary/50 transition-all shadow-sm">
       <CardContent className="p-5 flex items-start gap-4">
         <div className="relative">
           {student.githubUsername ? (
@@ -426,7 +547,7 @@ const ConnectPage = () => {
             </Avatar>
           )}
           {onlineUsers.includes(student.id) && (
-            <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-background rounded-full"></span>
+            <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-background rounded-full z-10"></span>
           )}
         </div>
         <div className="flex-1 min-w-0">
@@ -459,12 +580,17 @@ const ConnectPage = () => {
             )}
           </div>
         </div>
-        <div>
+        <div className="relative">
           {actionSlot}
+          {showBadge && student.unreadCount && student.unreadCount > 0 ? (
+            <div className="absolute -top-1.5 -right-1.5 bg-green-500 text-white text-[11px] font-bold h-6 min-w-[24px] px-1.5 flex items-center justify-center rounded-full border-2 border-background shadow-lg animate-in zoom-in duration-300 z-50 ring-2 ring-background">
+              {student.unreadCount}
+            </div>
+          ) : null}
         </div>
       </CardContent>
     </Card>
-  );
+  ), [onlineUsers]);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
@@ -540,11 +666,11 @@ const ConnectPage = () => {
         <TabsContent value="recommended" className="space-y-4 outline-none">
           {filteredRecommended.length > 0 ? (
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredRecommended.map(student => renderStudentCard(student, (
+              {filteredRecommended.map(student => <StudentCard key={student.id} student={student} actionSlot={(
                 <Button size="icon" variant="secondary" className="rounded-full shadow-sm" onClick={() => connectMutation.mutate(student.id)}>
                   <UserPlus className="h-4 w-4" />
                 </Button>
-              )))}
+              )} />)}
             </div>
           ) : (
             <div className="col-span-full py-16 text-center bg-card rounded-xl border border-border/40 shadow-sm flex flex-col items-center justify-center">
@@ -562,7 +688,7 @@ const ConnectPage = () => {
         {/* All Users */}
         <TabsContent value="all" className="space-y-4 outline-none">
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-            {allUsers.map((student: any) => renderStudentCard(student, (
+            {allUsers.map((student: any) => <StudentCard key={student.id} student={student} actionSlot={(
               student.isFriend ? (
                 <Button size="icon" variant="ghost" className="rounded-full bg-green-500/10 text-green-600 cursor-default hover:bg-green-500/10">
                   <UserCheck className="h-4 w-4" />
@@ -576,7 +702,7 @@ const ConnectPage = () => {
                   <UserPlus className="h-4 w-4" />
                 </Button>
               )
-            )))}
+            )} />)}
           </div>
           {hasNextAllUsers && (
             <div className="flex justify-center pt-6 pb-2">
@@ -594,11 +720,11 @@ const ConnectPage = () => {
         <TabsContent value="friends" className="space-y-4 outline-none">
           {friends.length > 0 ? (
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-              {friends.map((student: any) => renderStudentCard(student, (
+              {friends.map((student: any) => <StudentCard key={student.id} student={student} showBadge={true} actionSlot={(
                 <Button size="icon" variant="default" className="rounded-full shadow-md" onClick={() => setActiveChat(student)}>
                   <MessageCircle className="h-4 w-4" />
                 </Button>
-              )))}
+              )} />)}
             </div>
           ) : (
             <div className="col-span-full py-16 text-center bg-card rounded-xl border border-border/40 shadow-sm flex flex-col items-center justify-center">
@@ -625,7 +751,7 @@ const ConnectPage = () => {
         <TabsContent value="pending" className="space-y-6 outline-none">
           {filteredPending.length > 0 ? (
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredPending.map(request => renderStudentCard(request, (
+              {filteredPending.map(request => <StudentCard key={request.id} student={request} actionSlot={(
                 <div className="flex flex-col gap-2">
                   {request.type === "incoming" ? (
                     <>
@@ -642,7 +768,7 @@ const ConnectPage = () => {
                     </Button>
                   )}
                 </div>
-              )))}
+              )} />)}
             </div>
           ) : (
             <div className="col-span-full py-16 text-center bg-card rounded-xl border border-border/40 shadow-sm flex flex-col items-center justify-center">
@@ -668,14 +794,22 @@ const ConnectPage = () => {
         }
       }}>
         <SheetContent className="w-full sm:max-w-md p-0 flex flex-col border-l shadow-md border border-border/50 h-[100dvh]">
-          <SheetHeader className="p-4 border-b bg-card flex-row justify-between items-center space-y-0 text-left">
+          <SheetHeader className="p-4 border-b bg-card flex-row justify-between items-center space-y-0 text-left shrink-0">
             <div className="flex items-center gap-3">
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                className="h-8 w-8 sm:hidden -ml-2" 
+                onClick={() => setActiveChat(null)}
+              >
+                <X className="h-5 w-5" />
+              </Button>
               <Avatar className="h-10 w-10 border shadow-sm">
                 <AvatarImage src={activeChat?.avatar} />
                 <AvatarFallback>{activeChat?.name.substring(0, 2).toUpperCase()}</AvatarFallback>
               </Avatar>
               <div>
-                <SheetTitle className="text-base">{activeChat?.name}</SheetTitle>
+                <SheetTitle className="text-base truncate max-w-[150px] sm:max-w-none">{activeChat?.name}</SheetTitle>
                 {activeChat && onlineUsers.includes(activeChat.id) ? (
                   <div className="flex items-center text-xs text-green-500 font-medium">
                     <span className="w-1.5 h-1.5 rounded-full bg-green-500 mr-1.5 -ml-0.5 animate-pulse"></span>

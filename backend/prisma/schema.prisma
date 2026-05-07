@@ -242,6 +242,7 @@ model Message {
   content    String
   isViewOnce Boolean  @default(false)
   isViewed   Boolean  @default(false)
+  isRead     Boolean  @default(false)
   createdAt  DateTime @default(now())
   senderDeviceId        String?
   receiverDeviceId      String?
