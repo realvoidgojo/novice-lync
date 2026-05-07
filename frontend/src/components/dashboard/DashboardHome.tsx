@@ -33,8 +33,10 @@ const DashboardHome = () => {
     };
 
     socket.on('milestoneUpdated', handleUpdate);
+    socket.on('tasksUpdated', handleUpdate);
     return () => {
       socket.off('milestoneUpdated', handleUpdate);
+      socket.off('tasksUpdated', handleUpdate);
     };
   }, [socket, queryClient]);
 

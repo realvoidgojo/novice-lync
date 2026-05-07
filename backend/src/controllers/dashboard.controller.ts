@@ -27,22 +27,26 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
     try {
       const cached = await redis.get(cacheKey);
       if (cached) {
+        console.log(`[Dashboard Stats] Cache HIT for user ${userId}`);
         res.json(cached);
         return;
       }
+      console.log(`[Dashboard Stats] Cache MISS for user ${userId}`);
     } catch (error) {
       console.warn(`[Dashboard Cache] Redis get error: ${error}`);
     }
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { fullName: true, githubUsername: true, githubInstallationId: true }
+      select: { fullName: true, role: true, githubUsername: true, githubInstallationId: true }
     });
 
     if (!user) {
       res.status(404).json({ error: 'User not found' });
       return;
     }
+
+    console.log(`[Dashboard Stats] User: ${user.fullName}, Role: ${user.role}`);
 
     // 1. Connected Students (Accepted Friends count only)
     const connectedStudents = await prisma.connectionRequest.count({
@@ -56,13 +60,21 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
     });
 
     // 2. Find projects the user is involved in
+    let projectWhere: any = {
+      OR: [
+        { team: { leadId: userId } },
+        { team: { mentorId: userId } },
+        { team: { members: { some: { userId: userId, status: 'ACCEPTED' } } } }
+      ]
+    };
+
+    // Admins see all projects to find their tasks
+    if (user.role === 'ADMIN' || user.role === 'INSTITUTION') {
+      projectWhere = {};
+    }
+
     const userProjects = await prisma.project.findMany({
-      where: {
-        OR: [
-          { team: { leadId: userId } },
-          { team: { members: { some: { userId: userId, status: 'ACCEPTED' } } } }
-        ]
-      },
+      where: projectWhere,
       include: {
         team: {
           include: {
@@ -77,13 +89,42 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
       }
     });
 
+    console.log(`[Dashboard Stats] Found ${userProjects.length} projects for user ${user.fullName}: ${userProjects.map(p => p.title).join(', ')}`);
+
     // 3. Filter for Active count based on user's projects
     const activeProjectsCount = (userProjects as any[]).filter((p: any) => p.status !== 'Completed').length;
 
     // 4. Parallelize GitHub API calls and Milestone Calculations
     const projectDataResults = await Promise.allSettled((userProjects as any[]).map(async (project) => {
       const progressValue = calculateProjectProgress(project.milestones);
+      
+      // Calculate pending tasks from Kanban board (analytics.tasks) assigned to user
+      let kanbanPendingTasks = 0;
+      if (project.analytics && typeof project.analytics === 'object') {
+        const tasks = (project.analytics as any).tasks;
+        if (Array.isArray(tasks)) {
+          const userTasks = tasks.filter((t: any) => {
+            const isNotDone = t.status !== 'Done';
+            const assignee = (t.assignee || "").trim().toLowerCase();
+            const userName = (user.fullName || "").trim().toLowerCase();
+            const isAssigned = assignee === userName;
+            
+            if (isNotDone && assignee && userName) {
+               console.log(`[Dashboard Stats] Task: "${t.name}", Assignee: "${assignee}", User: "${userName}", Match: ${isAssigned}`);
+            }
+            return isNotDone && isAssigned;
+          });
+          kanbanPendingTasks = userTasks.length;
+          console.log(`[Dashboard Stats] Project ${project.title}: ${kanbanPendingTasks} kanban tasks for ${user.fullName}`);
+        }
+      }
+
+      // Legacy sub-milestones (might still be used for overall progress)
       const incompleteSubTasks = (project.milestones || []).reduce((sum: number, m: any) => sum + (m.subTasks?.filter((s: any) => !s.isCompleted).length || 0), 0);
+      
+      if (kanbanPendingTasks > 0 || incompleteSubTasks > 0) {
+        console.log(`[Dashboard Stats] Project ${project.title}: ${kanbanPendingTasks} kanban, ${incompleteSubTasks} subtasks`);
+      }
 
       let projectCommits = 0;
       if (project.githubRepo) {
@@ -124,7 +165,7 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
           total: 100,
           percentage: progressValue
         },
-        pendingTasks: incompleteSubTasks,
+        pendingTasks: kanbanPendingTasks + incompleteSubTasks,
         commits: projectCommits
       };
     }));

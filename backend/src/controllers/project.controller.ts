@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase.js';
 import { getRepoContributorStats } from '../services/github.service.js';
 import { io } from '../index.js';
 import { NotificationService } from '../services/notification.service.js';
+import { clearDashboardCache } from './dashboard.controller.js';
 
 export const getProjectTeamStats = async (req: any, res: Response) => {
   try {
@@ -651,6 +652,14 @@ export const updateProjectTasks = async (req: any, res: Response) => {
 
     // Emit socket event for real-time team sync
     io.emit('tasksUpdated', { projectId: id, tasks });
+    
+    // Clear dashboard cache for all involved users
+    await clearDashboardCache(project.team.leadId);
+    if (project.team.members) {
+      for (const m of project.team.members) {
+        await clearDashboardCache(m.userId);
+      }
+    }
 
     res.json(updated);
   } catch (error: any) {

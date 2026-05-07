@@ -530,8 +530,8 @@ const ConnectPage = () => {
 
   // Memoized Student Card for performance
   const StudentCard = useCallback(({ student, actionSlot, showBadge = false }: { student: Student, actionSlot?: React.ReactNode, showBadge?: boolean }) => (
-    <Card key={student.id} className="relative group hover:border-primary/50 transition-all shadow-sm">
-      <CardContent className="p-5 flex items-start gap-4">
+    <Card key={student.id} className="relative group hover:border-primary/50 transition-all shadow-sm overflow-hidden">
+      <CardContent className="p-4 sm:p-5 flex items-start gap-3 sm:gap-4">
         <div className="relative">
           {student.githubUsername ? (
             <Link to={`/u/@${student.githubUsername}`} className="inline-block">
@@ -552,11 +552,11 @@ const ConnectPage = () => {
         </div>
         <div className="flex-1 min-w-0">
           {student.githubUsername ? (
-            <Link to={`/u/@${student.githubUsername}`} className="hover:text-primary transition-colors inline-block">
-              <h3 className="font-semibold text-lg leading-tight truncate">{student.name}</h3>
+            <Link to={`/u/@${student.githubUsername}`} className="hover:text-primary transition-colors block w-full max-w-full">
+              <h3 className="font-semibold text-base sm:text-lg leading-tight truncate">{student.name}</h3>
             </Link>
           ) : (
-            <h3 className="font-semibold text-lg leading-tight truncate">{student.name}</h3>
+            <h3 className="font-semibold text-base sm:text-lg leading-tight truncate">{student.name}</h3>
           )}
           <div className="flex flex-col gap-1 mt-1">
             <div className="flex items-center text-sm text-muted-foreground">
@@ -580,7 +580,7 @@ const ConnectPage = () => {
             )}
           </div>
         </div>
-        <div className="relative">
+        <div className="flex-shrink-0 relative">
           {actionSlot}
           {showBadge && student.unreadCount && student.unreadCount > 0 ? (
             <div className="absolute -top-1.5 -right-1.5 bg-green-500 text-white text-[11px] font-bold h-6 min-w-[24px] px-1.5 flex items-center justify-center rounded-full border-2 border-background shadow-lg animate-in zoom-in duration-300 z-50 ring-2 ring-background">

@@ -25,9 +25,9 @@ export const getRecommendedConnections = async (req: any, res: Response) => {
       where: { 
         role: "STUDENT",
         id: { not: userId },
-        // Exclude those with existing requests (either direction)
-        sentRequests: { none: { receiverId: userId } },
-        receivedRequests: { none: { senderId: userId } }
+        // Exclude those with existing active requests (PENDING or ACCEPTED)
+        sentRequests: { none: { receiverId: userId, status: { in: ["PENDING", "ACCEPTED"] } } },
+        receivedRequests: { none: { senderId: userId, status: { in: ["PENDING", "ACCEPTED"] } } }
       },
       include: { 
         teams: true
@@ -255,6 +255,31 @@ export const requestConnection = async (req: any, res: Response) => {
     });
 
     if (existing) {
+      if (existing.status === "REJECTED") {
+        console.log(`[Connection Debug] Re-activating rejected request ${existing.id}`);
+        const updatedRequest = await prisma.connectionRequest.update({
+          where: { id: existing.id },
+          data: {
+            senderId,
+            receiverId,
+            status: "PENDING",
+            createdAt: new Date()
+          }
+        });
+
+        // Create Notification
+        const sender = await prisma.user.findUnique({ where: { id: senderId } });
+        await NotificationService.createNotification({
+          userId: receiverId,
+          title: 'New Connection Request',
+          message: `${sender?.fullName || 'Someone'} wants to connect with you.`,
+          type: 'REQUEST',
+          link: '/dashboard/connections'
+        });
+
+        res.json(updatedRequest);
+        return;
+      }
       console.log(`[Connection Debug] Rejected: Request already exists (Status: ${existing.status})`);
       res.status(400).json({ error: "Connection request or friendship already exists" });
       return;
