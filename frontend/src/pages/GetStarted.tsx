@@ -202,7 +202,7 @@ const GetStarted = () => {
       <div className="min-h-screen flex flex-col items-center justify-center p-6 relative">
         <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-secondary/10 -z-10" />
         <Link to="/" className="absolute top-8 left-8 flex items-center gap-2">
-          <img src="/logo_title_light.png" alt="Novice Lync" className="h-10 w-auto" />
+          <img src="/logo_title_dark.png" alt="Novice Lync" className="h-10 w-auto" />
         </Link>
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center max-w-lg mb-12">
