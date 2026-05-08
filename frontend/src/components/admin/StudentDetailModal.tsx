@@ -27,7 +27,7 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-3xl w-[95vw] h-auto max-h-[90vh] overflow-hidden flex flex-col p-0 bg-card border-border">
+      <DialogContent className="max-w-3xl w-[95vw] max-h-[90vh] overflow-hidden flex flex-col p-0 bg-card border-border">
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-xl font-bold">Student Profile</DialogTitle>
           <DialogDescription className="text-muted-foreground">
@@ -35,7 +35,7 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 w-full">
+        <ScrollArea className="flex-1 w-full min-h-0">
           <div className="p-6 pt-0">
             {isLoading ? (
               <div className="flex flex-col items-center justify-center py-12 space-y-4">
@@ -92,19 +92,19 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
                   </div>
                 </div>
 
-                {/* Stats Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="p-3 rounded-xl bg-muted/50 border border-border text-center">
-                    <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Achievements</div>
-                    <div className="text-xl font-bold text-amber-500">{student._count.achievements}</div>
+                {/* Stats Horizontal Scroll on Mobile */}
+                <div className="flex overflow-x-auto gap-4 pb-4 -mx-2 px-2 no-scrollbar sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0 sm:mx-0 sm:px-0">
+                  <div className="min-w-[120px] flex-1 p-3 rounded-xl bg-muted/50 border border-border text-center shrink-0">
+                    <div className="text-[10px] sm:text-xs text-muted-foreground uppercase tracking-wider mb-1">Achievements</div>
+                    <div className="text-lg sm:text-xl font-bold text-amber-500">{student._count.achievements}</div>
                   </div>
-                  <div className="p-3 rounded-xl bg-muted/50 border border-border text-center">
-                    <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Certifications</div>
-                    <div className="text-xl font-bold text-blue-500">{student._count.certifications}</div>
+                  <div className="min-w-[120px] flex-1 p-3 rounded-xl bg-muted/50 border border-border text-center shrink-0">
+                    <div className="text-[10px] sm:text-xs text-muted-foreground uppercase tracking-wider mb-1">Certifications</div>
+                    <div className="text-lg sm:text-xl font-bold text-blue-500">{student._count.certifications}</div>
                   </div>
-                  <div className="p-3 rounded-xl bg-muted/50 border border-border text-center">
-                    <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Teams</div>
-                    <div className="text-xl font-bold text-emerald-500">{student._count.teams}</div>
+                  <div className="min-w-[120px] flex-1 p-3 rounded-xl bg-muted/50 border border-border text-center shrink-0">
+                    <div className="text-[10px] sm:text-xs text-muted-foreground uppercase tracking-wider mb-1">Teams</div>
+                    <div className="text-lg sm:text-xl font-bold text-emerald-500">{student._count.teams}</div>
                   </div>
                 </div>
 

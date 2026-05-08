@@ -53,8 +53,9 @@ const AdminAnalytics = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 lg:gap-6">
-        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden">
+      {/* Metrics Cards - Horizontal Scroll on Mobile */}
+      <div className="flex overflow-x-auto gap-4 pb-4 -mx-4 px-4 no-scrollbar lg:grid lg:grid-cols-3 xl:grid-cols-5 lg:gap-6 lg:overflow-visible lg:pb-0 lg:mx-0 lg:px-0">
+        <Card className="min-w-[140px] flex-1 bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden shrink-0">
           <CardContent className="p-4 sm:p-6 flex flex-col items-center text-center justify-center space-y-2 sm:space-y-3">
             <div className="p-2 sm:p-3 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
               <Users className="h-4 w-4 sm:h-6 sm:w-6" />
@@ -66,7 +67,7 @@ const AdminAnalytics = () => {
           </CardContent>
         </Card>
 
-        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden">
+        <Card className="min-w-[140px] flex-1 bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden shrink-0">
           <CardContent className="p-4 sm:p-6 flex flex-col items-center text-center justify-center space-y-2 sm:space-y-3">
             <div className="p-2 sm:p-3 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
               <Building className="h-4 w-4 sm:h-6 sm:w-6" />
@@ -78,7 +79,7 @@ const AdminAnalytics = () => {
           </CardContent>
         </Card>
 
-        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden">
+        <Card className="min-w-[140px] flex-1 bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden shrink-0">
           <CardContent className="p-4 sm:p-6 flex flex-col items-center text-center justify-center space-y-2 sm:space-y-3">
             <div className="p-2 sm:p-3 rounded-xl bg-green-500/10 text-green-500 border border-green-500/20">
               <Briefcase className="h-4 w-4 sm:h-6 sm:w-6" />
@@ -90,7 +91,7 @@ const AdminAnalytics = () => {
           </CardContent>
         </Card>
 
-        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden">
+        <Card className="min-w-[140px] flex-1 bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden shrink-0">
           <CardContent className="p-4 sm:p-6 flex flex-col items-center text-center justify-center space-y-2 sm:space-y-3">
             <div className="p-2 sm:p-3 rounded-xl bg-purple-500/10 text-purple-500 border border-purple-500/20">
               <Globe className="h-4 w-4 sm:h-6 sm:w-6" />
@@ -102,7 +103,7 @@ const AdminAnalytics = () => {
           </CardContent>
         </Card>
 
-        <Card className="bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden col-span-2 sm:col-span-1 xl:col-span-1">
+        <Card className="min-w-[140px] flex-1 bg-card/40 border-border/50 shadow-sm hover:border-primary/30 transition-all duration-300 overflow-hidden shrink-0">
           <CardContent className="p-4 sm:p-6 flex flex-col items-center text-center justify-center space-y-2 sm:space-y-3">
             <div className="p-2 sm:p-3 rounded-xl bg-red-500/10 text-red-500 border border-red-500/20">
               <Calendar className="h-4 w-4 sm:h-6 sm:w-6" />

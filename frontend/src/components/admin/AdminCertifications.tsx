@@ -202,89 +202,91 @@ const AdminCertifications = () => {
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
                 </div>
               ) : (
-                <Table>
-                  <TableHeader className="bg-muted/50">
-                    <TableRow className="hover:bg-transparent border-border">
-                      <TableHead className="text-xs font-bold py-4 text-foreground pl-6">Student</TableHead>
-                      <TableHead className="text-xs font-bold text-foreground">Certification</TableHead>
-                      <TableHead className="text-xs font-bold text-foreground">Issuer</TableHead>
-                      <TableHead className="text-xs font-bold text-foreground">Domain</TableHead>
-                      <TableHead className="text-xs font-bold text-foreground">Date</TableHead>
-                      <TableHead className="text-right text-xs font-bold text-foreground pr-6">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {certifications.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                          No certifications submitted yet.
-                        </TableCell>
+                <div className="w-full overflow-x-auto no-scrollbar">
+                  <Table className="min-w-[800px]">
+                    <TableHeader className="bg-muted/50">
+                      <TableRow className="hover:bg-transparent border-border">
+                        <TableHead className="text-xs font-bold py-4 text-foreground pl-6">Student</TableHead>
+                        <TableHead className="text-xs font-bold text-foreground">Certification</TableHead>
+                        <TableHead className="text-xs font-bold text-foreground">Issuer</TableHead>
+                        <TableHead className="text-xs font-bold text-foreground">Domain</TableHead>
+                        <TableHead className="text-xs font-bold text-foreground">Date</TableHead>
+                        <TableHead className="text-right text-xs font-bold text-foreground pr-6">Actions</TableHead>
                       </TableRow>
-                    ) : (
-                      certifications.map((cert) => (
-                        <TableRow key={cert.id}>
-                          <TableCell 
-                            className="font-bold cursor-pointer hover:text-primary transition-colors"
-                            onClick={() => handleViewStudent(cert.userId)}
-                          >
-                            {cert.user?.fullName || cert.user?.email || "Unknown"}
-                          </TableCell>
-                          <TableCell>{cert.name}</TableCell>
-                          <TableCell>{cert.issuer}</TableCell>
-                          <TableCell>
-                            <Badge variant="secondary">{cert.domain}</Badge>
-                          </TableCell>
-                          <TableCell>
-                            {cert.date ? new Date(cert.date).toLocaleDateString() : "—"}
-                          </TableCell>
-                          <TableCell className="text-right flex items-center justify-end gap-2">
-                            {(user?.role === 'ADMIN' || user?.role === 'INSTITUTION' || user?.role === 'STAFF') && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 text-primary hover:bg-primary/10"
-                                onClick={() => handleEdit(cert, 'certification')}
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                            )}
-                            {cert.verificationUrl && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 text-primary border-primary/20 hover:bg-primary/5"
-                                asChild
-                              >
-                                <a href={cert.verificationUrl} target="_blank" rel="noreferrer">
-                                  Show Credential
-                                </a>
-                              </Button>
-                            )}
-                            {(user?.role === 'ADMIN' || user?.role === 'INSTITUTION' || user?.role === 'STAFF') && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 text-destructive hover:bg-destructive/10"
-                                onClick={() => handleDeleteCert(cert.id)}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            )}
+                    </TableHeader>
+                    <TableBody>
+                      {certifications.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                            No certifications submitted yet.
                           </TableCell>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
+                      ) : (
+                        certifications.map((cert) => (
+                          <TableRow key={cert.id}>
+                            <TableCell 
+                              className="font-bold cursor-pointer hover:text-primary transition-colors"
+                              onClick={() => handleViewStudent(cert.userId)}
+                            >
+                              {cert.user?.fullName || cert.user?.email || "Unknown"}
+                            </TableCell>
+                            <TableCell className="max-w-[300px] break-words">{cert.name}</TableCell>
+                            <TableCell>{cert.issuer}</TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">{cert.domain}</Badge>
+                            </TableCell>
+                            <TableCell>
+                              {cert.date ? new Date(cert.date).toLocaleDateString() : "—"}
+                            </TableCell>
+                            <TableCell className="text-right flex items-center justify-end gap-2 pr-6">
+                              {(user?.role === 'ADMIN' || user?.role === 'INSTITUTION' || user?.role === 'STAFF') && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 text-primary hover:bg-primary/10"
+                                  onClick={() => handleEdit(cert, 'certification')}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                              )}
+                              {cert.verificationUrl && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-primary border-primary/20 hover:bg-primary/5"
+                                  asChild
+                                >
+                                  <a href={cert.verificationUrl} target="_blank" rel="noreferrer">
+                                    Show Credential
+                                  </a>
+                                </Button>
+                              )}
+                              {(user?.role === 'ADMIN' || user?.role === 'INSTITUTION' || user?.role === 'STAFF') && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 text-destructive hover:bg-destructive/10"
+                                  onClick={() => handleDeleteCert(cert.id)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
               )}
             </CardContent>
           </Card>
         </TabsContent>
 
         <TabsContent value="achievements">
-          <Card>
-            <CardHeader>
-              <CardTitle>Submitted Achievements</CardTitle>
+          <Card className="bg-card/30 border-border shadow-sm overflow-hidden">
+            <CardHeader className="bg-muted/30 border-b border-border py-4 px-6">
+              <CardTitle className="text-sm font-bold text-muted-foreground">Submitted Achievements</CardTitle>
             </CardHeader>
             <CardContent>
               {isLoadingAchievements ? (
@@ -292,75 +294,77 @@ const AdminCertifications = () => {
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
                 </div>
               ) : (
-                <Table>
-                  <TableHeader className="bg-muted/50">
-                    <TableRow className="hover:bg-transparent border-border">
-                      <TableHead className="text-xs font-bold py-4 text-foreground pl-6">Student</TableHead>
-                      <TableHead className="text-xs font-bold text-foreground">Event Name</TableHead>
-                      <TableHead className="text-xs font-bold text-foreground">Organization</TableHead>
-                      <TableHead className="text-xs font-bold text-foreground">Tags</TableHead>
-                      <TableHead className="text-xs font-bold text-foreground">Date</TableHead>
-                      <TableHead className="text-right text-xs font-bold text-foreground pr-6">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {achievements.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                          No achievements submitted yet.
-                        </TableCell>
+                <div className="w-full overflow-x-auto no-scrollbar">
+                  <Table className="min-w-[800px]">
+                    <TableHeader className="bg-muted/50">
+                      <TableRow className="hover:bg-transparent border-border">
+                        <TableHead className="text-xs font-bold py-4 text-foreground pl-6">Student</TableHead>
+                        <TableHead className="text-xs font-bold text-foreground">Event Name</TableHead>
+                        <TableHead className="text-xs font-bold text-foreground">Organization</TableHead>
+                        <TableHead className="text-xs font-bold text-foreground">Tags</TableHead>
+                        <TableHead className="text-xs font-bold text-foreground">Date</TableHead>
+                        <TableHead className="text-right text-xs font-bold text-foreground pr-6">Actions</TableHead>
                       </TableRow>
-                    ) : (
-                      achievements.map((ach) => (
-                        <TableRow key={ach.id}>
-                          <TableCell 
-                            className="font-bold cursor-pointer hover:text-primary transition-colors"
-                            onClick={() => handleViewStudent(ach.userId)}
-                          >
-                            {ach.user?.fullName || ach.user?.email || "Unknown"}
-                          </TableCell>
-                          <TableCell>{ach.eventName}</TableCell>
-                          <TableCell>{ach.organizationName}</TableCell>
-                          <TableCell>
-                            <div className="flex flex-wrap gap-1">
-                              {(ach.tags || []).map((tag: string, i: number) => (
-                                <Badge key={i} variant="outline" className="text-[10px]">
-                                  {tag}
-                                </Badge>
-                              ))}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            {ach.createdAt ? new Date(ach.createdAt).toLocaleDateString() : "—"}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {(user?.role === 'ADMIN' || user?.role === 'INSTITUTION' || user?.role === 'STAFF') && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 text-primary hover:bg-primary/10"
-                                onClick={() => handleEdit(ach, 'achievement')}
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                            )}
-                            {/* Auto-approval system: Approval/Rejection buttons removed */}
-                            {(user?.role === 'ADMIN' || user?.role === 'INSTITUTION' || user?.role === 'STAFF') && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 text-destructive hover:bg-destructive/10 ml-2"
-                                onClick={() => handleDeleteAchievement(ach.id)}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            )}
+                    </TableHeader>
+                    <TableBody>
+                      {achievements.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                            No achievements submitted yet.
                           </TableCell>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
+                      ) : (
+                        achievements.map((ach) => (
+                          <TableRow key={ach.id}>
+                            <TableCell 
+                              className="font-bold cursor-pointer hover:text-primary transition-colors"
+                              onClick={() => handleViewStudent(ach.userId)}
+                            >
+                              {ach.user?.fullName || ach.user?.email || "Unknown"}
+                            </TableCell>
+                            <TableCell className="max-w-[300px] break-words">{ach.eventName}</TableCell>
+                            <TableCell>{ach.organizationName}</TableCell>
+                            <TableCell>
+                              <div className="flex flex-wrap gap-1">
+                                {(ach.tags || []).map((tag: string, i: number) => (
+                                  <Badge key={i} variant="outline" className="text-[10px]">
+                                    {tag}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              {ach.createdAt ? new Date(ach.createdAt).toLocaleDateString() : "—"}
+                            </TableCell>
+                            <TableCell className="text-right pr-6">
+                              {(user?.role === 'ADMIN' || user?.role === 'INSTITUTION' || user?.role === 'STAFF') && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 text-primary hover:bg-primary/10"
+                                  onClick={() => handleEdit(ach, 'achievement')}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                              )}
+                              {/* Auto-approval system: Approval/Rejection buttons removed */}
+                              {(user?.role === 'ADMIN' || user?.role === 'INSTITUTION' || user?.role === 'STAFF') && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 text-destructive hover:bg-destructive/10 ml-2"
+                                  onClick={() => handleDeleteAchievement(ach.id)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
               )}
             </CardContent>
           </Card>

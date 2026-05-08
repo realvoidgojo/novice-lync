@@ -83,9 +83,9 @@ const AdminDashboard = () => {
         </div>
       </div>
 
-      {/* Statistics Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
-        <Card className="hover:bg-muted/10 border-border/40 shadow-sm overflow-hidden">
+      {/* Statistics Cards - Horizontal Scroll on Mobile */}
+      <div className="flex overflow-x-auto gap-4 pb-4 -mx-4 px-4 no-scrollbar lg:grid lg:grid-cols-4 lg:gap-6 lg:overflow-visible lg:pb-0 lg:mx-0 lg:px-0">
+        <Card className="min-w-[160px] flex-1 hover:bg-muted/10 border-border/40 shadow-sm overflow-hidden shrink-0">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 sm:pb-2">
             <CardTitle className="text-[10px] sm:text-sm font-bold uppercase tracking-tight text-muted-foreground">Students</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
@@ -96,7 +96,7 @@ const AdminDashboard = () => {
           </CardContent>
         </Card>
 
-        <Card className="hover:bg-muted/10 border-border/40 shadow-sm overflow-hidden">
+        <Card className="min-w-[160px] flex-1 hover:bg-muted/10 border-border/40 shadow-sm overflow-hidden shrink-0">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 sm:pb-2">
             <CardTitle className="text-[10px] sm:text-sm font-bold uppercase tracking-tight text-muted-foreground">Certs</CardTitle>
             <Award className="h-4 w-4 text-muted-foreground" />
@@ -107,7 +107,7 @@ const AdminDashboard = () => {
           </CardContent>
         </Card>
 
-        <Card className="hover:bg-muted/10 border-border/40 shadow-sm overflow-hidden">
+        <Card className="min-w-[160px] flex-1 hover:bg-muted/10 border-border/40 shadow-sm overflow-hidden shrink-0">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 sm:pb-2">
             <CardTitle className="text-[10px] sm:text-sm font-bold uppercase tracking-tight text-muted-foreground">Pending</CardTitle>
             <Clock className="h-4 w-4 text-muted-foreground" />
@@ -118,7 +118,7 @@ const AdminDashboard = () => {
           </CardContent>
         </Card>
 
-        <Card className="hover:bg-muted/10 border-border/40 shadow-sm overflow-hidden">
+        <Card className="min-w-[160px] flex-1 hover:bg-muted/10 border-border/40 shadow-sm overflow-hidden shrink-0">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 sm:pb-2">
             <CardTitle className="text-[10px] sm:text-sm font-bold uppercase tracking-tight text-muted-foreground">Achieve</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
