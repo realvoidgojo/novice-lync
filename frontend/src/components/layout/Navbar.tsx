@@ -29,10 +29,7 @@ const Navbar = () => {
     >
       <div className="container mx-auto px-4 flex justify-between items-center">
         <Link to="/" className="flex items-center gap-2">
-          <GraduationCap size={28} className="text-primary" />
-          <span className="text-xl font-bold tracking-tight text-gradient-primary">
-            Novice Lync
-          </span>
+          <img src="/logo_title_dark.png" alt="Novice Lync" className="h-10 w-auto" />
         </Link>
 
         {/* Desktop Menu */}

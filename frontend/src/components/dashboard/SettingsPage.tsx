@@ -254,7 +254,7 @@ const SettingsPage = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-        <GraduationCap size={28} className="text-primary" />
+        <img src="/header_logo.png" alt="Logo" className="size-8 object-contain" />
       </div>
 
       <p className="text-muted-foreground">
@@ -333,7 +333,7 @@ const SettingsPage = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email" className="text-muted-foreground/70">Account Email</Label>
-                  <Input id="email" type="email" value={email} disabled className="bg-muted/30 border-muted text-muted-foreground font-mono text-sm opacity-100 cursor-not-allowed" />
+                  <Input id="email" type="email" value={email} disabled className="bg-muted/30 border-muted text-muted-foreground text-sm opacity-100 cursor-not-allowed" />
                 </div>
                 
                 {user?.role !== 'MENTOR' && (

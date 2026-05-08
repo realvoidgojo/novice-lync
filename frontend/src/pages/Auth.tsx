@@ -37,12 +37,7 @@ const Auth = () => {
         {/* Content */}
         <div className="relative z-10 flex flex-col h-full p-12">
           <Link to="/" className="flex items-center gap-3 w-fit group">
-            <div className="bg-primary/20 p-2.5 rounded-xl -sm border border-primary/20 transition-transform group-hover:scale-105">
-              <GraduationCap size={28} className="text-primary" />
-            </div>
-            <span className="text-2xl font-bold tracking-tight text-white">
-              Novice Lync
-            </span>
+            <img src="/logo_title_dark.png" alt="Novice Lync" className="h-12 w-auto transition-transform group-hover:scale-105" />
           </Link>
 
           <div className="flex-1 flex flex-col justify-center max-w-lg mt-12">
@@ -76,10 +71,7 @@ const Auth = () => {
       <div className="w-full lg:w-1/2 flex flex-col relative bg-background">
         <div className="lg:hidden p-6 absolute top-0 left-0 w-full flex justify-between items-center z-10">
           <Link to="/" className="flex items-center gap-2">
-            <GraduationCap size={24} className="text-primary" />
-            <span className="text-lg font-bold tracking-tight text-gradient-primary">
-              Novice Lync
-            </span>
+            <img src="/logo_title_light.png" alt="Novice Lync" className="h-8 w-auto" />
           </Link>
         </div>
         

@@ -36,7 +36,7 @@ const CTASection = () => {
               
               <div className="flex-shrink-0 flex items-center justify-center">
                 <div className="bg-muted/50 rounded-full p-8 animate-pulse-slow">
-                  <GraduationCap className="h-20 w-20 text-primary" />
+                  <img src="/logo.png" alt="Logo" className="h-20 w-20 object-contain" />
                 </div>
               </div>
             </div>

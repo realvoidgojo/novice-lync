@@ -53,7 +53,7 @@ const DashboardHome = () => {
   // Calculate studentData based on user
   const studentData = {
     name: user?.fullName || "Unknown User",
-    profilePic: user?.avatar || "/lovable-uploads/35718b0a-d8ec-44fc-909d-67a2b6b3ba04.png",
+    profilePic: user?.avatar || "/logo_128.png",
     role: user?.primaryRole || "Student",
     department: user?.department || "University",
     skill: user?.primarySkill || "Computer Science",

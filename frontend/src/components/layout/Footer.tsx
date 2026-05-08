@@ -9,10 +9,7 @@ const Footer = () => {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-10">
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <GraduationCap size={24} className="text-primary" />
-              <span className="text-lg font-bold tracking-tight text-gradient-primary">
-                Novice Lync
-              </span>
+              <img src="/logo_title_dark.png" alt="Novice Lync" className="h-8 w-auto" />
             </div>
             <p className="text-sm text-muted-foreground max-w-xs">
               Connecting college students for collaboration, upskilling, and 

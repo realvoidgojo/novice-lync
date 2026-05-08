@@ -63,9 +63,7 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
               </Button>
             )}
             <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-primary/10">
-                <GraduationCap size={20} className="text-primary" />
-              </div>
+              <img src="/header_logo.png" alt="Logo" className="size-8 object-contain" />
               <span className="font-bold text-sm tracking-tight">Novice Lync</span>
             </div>
           </div>

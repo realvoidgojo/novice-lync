@@ -26,7 +26,7 @@ const useCases = {
     {
       title: "Skill Development",
       description: "Identify skill gaps and collaborate with peers to enhance your knowledge and abilities.",
-      icon: <GraduationCap className="h-8 w-8 text-primary" />,
+      icon: <img src="/header_logo.png" className="h-8 w-8 object-contain" />,
       tags: ["Learning", "Upskilling", "Peer Mentoring"]
     },
   ],

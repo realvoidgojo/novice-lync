@@ -97,9 +97,7 @@ const AdminSidebar = () => {
             <div className="flex flex-col gap-4 p-2">
               {/* Brand Logo */}
               <div className="flex items-center gap-2 px-2 py-1">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm border border-border/40 shadow-primary/20">
-                  <Shield className="size-5" />
-                </div>
+                <img src="/header_logo.png" alt="Logo" className="size-8 object-contain" />
                 <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden animate-in fade-in duration-500">
                   <span className="truncate font-bold text-foreground">Novice Lync</span>
                   <span className="truncate text-[10px] text-muted-foreground uppercase tracking-widest font-bold opacity-70">Admin Portal</span>

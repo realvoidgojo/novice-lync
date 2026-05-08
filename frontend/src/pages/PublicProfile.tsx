@@ -78,7 +78,7 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
         </div>
         <h1 className="text-3xl font-bold mb-2 tracking-tight">404 - Profile Not Found</h1>
         <p className="text-muted-foreground max-w-md mx-auto mb-8">
-          We couldn't find a user registered with the GitHub username <span className="font-mono bg-card px-1 py-0.5 rounded text-foreground">@{githubUsername}</span>.
+          We couldn't find a user registered with the GitHub username <span className="font-semibold bg-card px-1 py-0.5 rounded text-foreground">@{githubUsername}</span>.
         </p>
         <Button onClick={() => navigate('/dashboard/connect')} variant="default" className="gap-2 bg-primary hover:bg-primary/90">
           <ArrowLeft className="w-4 h-4" /> Go back to Connect
@@ -95,7 +95,7 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
           <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="flex gap-2 text-muted-foreground hover:text-foreground hover:bg-muted -ml-2 shrink-0">
             <ChevronLeft className="w-5 h-5" /> <span className="hidden sm:inline">Back</span>
           </Button>
-          <span className="font-mono font-semibold text-xs sm:text-sm text-muted-foreground truncate">
+          <span className="font-semibold text-xs sm:text-sm text-muted-foreground truncate">
             novice lync / <span className="text-primary">@{profile.githubUsername}</span>
           </span>
         </div>
@@ -121,7 +121,7 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
                   {/* Identity */}
                   <div className="space-y-1 mb-4">
                     <h1 className="text-2xl font-bold text-foreground tracking-tight leading-none">{profile.fullName}</h1>
-                    <p className="text-muted-foreground font-mono text-sm flex items-center gap-1.5 mt-2">
+                    <p className="text-muted-foreground font-semibold text-sm flex items-center gap-1.5 mt-2">
                       <Github className="w-4 h-4" /> @{profile.githubUsername}
                     </p>
                   </div>
@@ -229,7 +229,7 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
                   <CardTitle className="text-sm font-bold flex items-center gap-2 text-muted-foreground">
                     <Award className="w-4 h-4 text-amber-500" /> Achievements
                   </CardTitle>
-                  <Badge variant="outline" className="bg-muted border-border text-muted-foreground text-[10px] px-2 font-mono">
+                  <Badge variant="outline" className="bg-muted border-border text-muted-foreground text-[10px] px-2 font-semibold">
                     {profile.achievements?.filter((a: any) => a.status !== 'REJECTED').length || 0}
                   </Badge>
                 </CardHeader>
@@ -272,7 +272,7 @@ const PublicProfileImpl = ({ githubUsername }: { githubUsername: string }) => {
                   <CardTitle className="text-sm font-bold flex items-center gap-2 text-muted-foreground">
                     <Shield className="w-4 h-4 text-blue-500" /> Certifications
                   </CardTitle>
-                  <Badge variant="outline" className="bg-muted border-border text-muted-foreground text-[10px] px-2 font-mono">
+                  <Badge variant="outline" className="bg-muted border-border text-muted-foreground text-[10px] px-2 font-semibold">
                     {profile.certifications?.filter((c: any) => c.status !== 'REJECTED').length || 0}
                   </Badge>
                 </CardHeader>

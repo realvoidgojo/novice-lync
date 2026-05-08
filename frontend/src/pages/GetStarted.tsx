@@ -202,10 +202,7 @@ const GetStarted = () => {
       <div className="min-h-screen flex flex-col items-center justify-center p-6 relative">
         <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-secondary/10 -z-10" />
         <Link to="/" className="absolute top-8 left-8 flex items-center gap-2">
-          <GraduationCap size={28} className="text-primary" />
-          <span className="text-xl font-bold tracking-tight text-gradient-primary">
-            Novice Lync
-          </span>
+          <img src="/logo_title_light.png" alt="Novice Lync" className="h-10 w-auto" />
         </Link>
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center max-w-lg mb-12">
@@ -220,7 +217,7 @@ const GetStarted = () => {
               className="glass p-8 rounded-xl cursor-pointer hover:border-primary/50 transition-all text-center h-full flex flex-col items-center justify-center"
             >
               <div className="w-20 h-20 bg-primary/20 rounded-full flex items-center justify-center mb-6">
-                <GraduationCap size={40} className="text-primary" />
+                <img src="/header_logo.png" alt="Student" className="w-12 h-12 object-contain" />
               </div>
               <h2 className="text-2xl font-bold mb-2">Student</h2>
               <p className="text-muted-foreground text-sm">Join to find teammates, display your projects, participate in hackathons, and expand your skills.</p>
