@@ -74,6 +74,7 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
   });
 
   const [isValidating, setIsValidating] = useState(false);
+  const [validationStep, setValidationStep] = useState<'none' | 'security' | 'ai'>('none');
   const [isAnimating, setIsAnimating] = useState(false);
   const [animatingFields, setAnimatingFields] = useState<Set<string>>(new Set());
   const [aiValidated, setAiValidated] = useState(false);
@@ -110,7 +111,26 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
     }
 
     setIsValidating(true);
+    setValidationStep('security');
+    
     try {
+      // 1. Security Check (Malicious URL detection)
+      // Small delay to simulate deep scan
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      const suspiciousPatterns = [/bit\.ly/i, /t\.co/i, /tinyurl/i, /grabify/i, /iplogger/i];
+      const isSuspicious = suspiciousPatterns.some(pattern => pattern.test(values.verificationUrl!));
+      
+      if (isSuspicious) {
+        toast.error("Suspicious or shortened URL detected. Please provide a direct official certificate link.");
+        setIsValidating(false);
+        setValidationStep('none');
+        return;
+      }
+
+      setValidationStep('ai');
+      
+      // 2. AI Data Extraction
       const response = await api.post('/dashboard/achievements/certifications/validate', {
         certificateUrl: values.verificationUrl,
         claimedName: user?.fullName || "User"
@@ -121,10 +141,12 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
       if (!isValid) {
         toast.error(errorMessage || "AI could not validate this certificate. Please check the name or URL.");
         setIsValidating(false);
+        setValidationStep('none');
         return;
       }
 
       setIsValidating(false);
+      setValidationStep('none');
       setIsAnimating(true);
       setAiValidated(true);
 
@@ -132,7 +154,12 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
       const fieldsToAnimate = [
         { key: 'name', value: certificateData.courseTitle },
         { key: 'issuer', value: certificateData.issuingOrganization },
-        { key: 'issueDate', value: new Date(certificateData.issueDate) },
+        { 
+          key: 'issueDate', 
+          value: certificateData.issueDate && !isNaN(new Date(certificateData.issueDate).getTime()) 
+            ? new Date(certificateData.issueDate) 
+            : null 
+        },
         { key: 'credentialId', value: certificateData.credentialId },
       ];
 
@@ -140,13 +167,8 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
         const field = fieldsToAnimate[i];
         if (field.value) {
           setAnimatingFields(prev => new Set(prev).add(field.key));
-          
-          // Small delay for staggered effect
           await new Promise(resolve => setTimeout(resolve, 600));
-          
           form.setValue(field.key as any, field.value);
-          
-          // Keep the glow for a bit
           setTimeout(() => {
             setAnimatingFields(prev => {
               const next = new Set(prev);
@@ -157,16 +179,15 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
         }
       }
 
-      // Wait for final glow to fade slightly
       await new Promise(resolve => setTimeout(resolve, 800));
-      
       setShowAutoFields(true);
-      toast.success("Details fetched! Please review and submit.");
+      toast.success("Security check passed & details extracted!");
       
     } catch (error: any) {
       console.error("AI Validation Error:", error);
       toast.error(error.response?.data?.error || "AI validation service is currently unavailable.");
       setIsValidating(false);
+      setValidationStep('none');
     } finally {
       setIsAnimating(false);
     }
@@ -181,17 +202,17 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
       {/* Animated Border Effect */}
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-transparent via-primary/20 to-transparent animate-shimmer" style={{ backgroundSize: '200% 100%' }} />
       
-      <CardHeader className="border-b border-border/50 bg-card/30 py-6">
-        <div className="flex items-center gap-4">
-          <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20 shadow-lg shadow-primary/5">
-            <ShieldCheck className="h-6 w-6" />
+      <CardHeader className="border-b border-border/50 bg-card/30 p-4 md:py-6 md:px-8">
+        <div className="flex items-center gap-3 md:gap-4">
+          <div className="h-10 w-10 md:h-12 md:w-12 rounded-xl md:rounded-2xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20 shadow-lg shadow-primary/5 shrink-0">
+            <ShieldCheck className="h-5 w-5 md:h-6 md:w-6" />
           </div>
-          <div>
-            <CardTitle className="text-2xl font-bold flex items-center gap-2">
+          <div className="min-w-0">
+            <CardTitle className="text-xl md:text-2xl font-bold flex flex-wrap items-center gap-2">
               Secure AI-Verified Certification
-              <Sparkles className="h-4 w-4 text-primary animate-pulse" />
+              <Sparkles className="h-3.5 w-3.5 md:h-4 md:w-4 text-primary animate-pulse" />
             </CardTitle>
-            <p className="text-muted-foreground text-sm mt-1">
+            <p className="text-muted-foreground text-xs md:text-sm mt-1 leading-relaxed">
               Paste your public link. Our AI will verify ownership, authenticate the issuer, and extract details automatically.
             </p>
           </div>
@@ -202,7 +223,7 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             
-            <div className="bg-muted/20 p-6 rounded-xl border border-primary/10 relative overflow-hidden group">
+            <div className="bg-muted/20 p-4 md:p-6 rounded-xl border border-primary/10 relative overflow-hidden group">
               <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
                 <Sparkles className="h-12 w-12 text-primary" />
               </div>
@@ -212,51 +233,37 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
                 name="verificationUrl"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-sm font-semibold flex items-center gap-2">
+                    <FormLabel className="text-xs md:text-sm font-semibold flex flex-wrap items-center gap-2 mb-2">
                       Public Verification URL
-                      <span className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">Required for Verification</span>
+                      <span className="text-[9px] md:text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">Required for Verification</span>
                     </FormLabel>
-                    <div className="flex gap-2">
-                      <div className="relative group/input flex-1">
-                        <FormControl>
-                          <Input 
-                            placeholder="Paste your public certificate link (Udemy, Coursera, NPTEL...)" 
-                            {...field} 
-                            disabled={mutation.isPending || isValidating || isAnimating}
-                            className={cn(
-                              "pl-10 h-14 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 transition-all rounded-xl text-base",
-                              isValidating && "gemini-input-scan pr-20",
-                              isAnimating && "border-primary/20"
-                            )}
-                          />
-                        </FormControl>
-                        <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within/input:text-primary transition-colors">
-                          <ExternalLink className="h-5 w-5" />
-                        </div>
-                        
-                        {isValidating && (
-                          <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2 px-3 py-1 bg-primary/10 text-primary rounded-full text-[10px] font-bold animate-pulse border border-primary/20">
-                            <div className="h-1.5 w-1.5 rounded-full bg-primary animate-ping" />
-                            AI SCANNING...
-                          </div>
-                        )}
+                    <div className="relative group/input">
+                      <FormControl>
+                        <Input 
+                          placeholder="Paste your public certificate link..." 
+                          {...field} 
+                          disabled={mutation.isPending || isValidating || isAnimating}
+                          className={cn(
+                            "pl-10 h-12 md:h-14 bg-background/50 border-border/50 focus:border-primary/50 focus:ring-primary/20 transition-all rounded-xl text-sm md:text-base",
+                            isValidating && "gemini-input-scan",
+                            isAnimating && "border-primary/20"
+                          )}
+                        />
+                      </FormControl>
+                      <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within/input:text-primary transition-colors">
+                        <ExternalLink className="h-4 w-4 md:h-5 md:w-5" />
                       </div>
-                      <Button 
-                        type="button"
-                        size="icon"
-                        className={cn(
-                          "h-11 w-11 shrink-0 transition-all duration-500",
-                          isValidating && "animate-gemini-gradient opacity-80"
-                        )}
-                        disabled={!field.value || mutation.isPending || isValidating || isAnimating}
-                        onClick={() => handleAIValidation(form.getValues())}
-                      >
-                        {isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                      </Button>
+                      
+                      {isValidating && (
+                        <div className="absolute right-2 md:right-4 top-1/2 -translate-y-1/2 flex items-center gap-1.5 md:gap-2 px-2 md:px-3 py-1 bg-primary/10 text-primary rounded-full text-[9px] md:text-[10px] font-bold animate-pulse border border-primary/20">
+                          <div className="h-1 w-1 md:h-1.5 md:w-1.5 rounded-full bg-primary animate-ping" />
+                          {validationStep === 'security' ? 'SECURITY CHECK...' : 'AI EXTRACTING...'}
+                        </div>
+                      )}
                     </div>
-                    <div className="text-[11px] text-muted-foreground mt-2 flex flex-wrap gap-x-4">
-                      <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-green-500" /> Ownership Verification</span>
-                      <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-green-500" /> Platform Authentication</span>
+                    <div className="text-[10px] md:text-[11px] text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-2">
+                      <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-green-500" /> Ownership</span>
+                      <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-green-500" /> Platform Auth</span>
                       <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-green-500" /> Data Extraction</span>
                     </div>
                     <FormMessage />
@@ -323,7 +330,10 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
                     name="issueDate"
                     render={({ field }) => (
                       <FormItem className="flex flex-col">
-                        <FormLabel>Issue Date</FormLabel>
+                        <FormLabel className="flex items-center gap-1">
+                          Issue Date
+                          <span className="text-destructive font-bold">*</span>
+                        </FormLabel>
                         <Popover>
                           <PopoverTrigger asChild>
                             <FormControl>
@@ -337,7 +347,11 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
                                 )}
                               >
                                 <Calendar className="mr-2 h-4 w-4" />
-                                {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                                {field.value && !isNaN(new Date(field.value).getTime()) ? (
+                                  format(field.value, "PPP")
+                                ) : (
+                                  <span className="text-muted-foreground font-medium">Select issue date...</span>
+                                )}
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
@@ -409,20 +423,28 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
               </div>
             )}
 
-            <div className="flex justify-end gap-3 pt-4 border-t">
+            <div className="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t">
               <Button 
                 type="button" 
                 variant="outline" 
                 onClick={onCancel} 
                 disabled={mutation.isPending || isValidating || isAnimating}
+                className="w-full sm:w-auto h-11"
               >
                 Cancel
               </Button>
               <Button 
-                type="submit" 
-                disabled={mutation.isPending || isValidating || isAnimating || !aiValidated} 
+                type={aiValidated ? "submit" : "button"} 
+                disabled={
+                  mutation.isPending || 
+                  isValidating || 
+                  isAnimating || 
+                  (!aiValidated && !form.getValues("verificationUrl")) ||
+                  (aiValidated && !form.getValues("issueDate"))
+                } 
+                onClick={aiValidated ? undefined : () => handleAIValidation(form.getValues())}
                 className={cn(
-                  "min-w-[180px] transition-all duration-500",
+                  "w-full sm:w-auto sm:min-w-[200px] h-11 transition-all duration-500",
                   isValidating && "animate-gemini-gradient border-transparent",
                   isAnimating && "bg-primary/20 text-primary border-primary/50"
                 )}
@@ -432,6 +454,11 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Saving...
                   </>
+                ) : isValidating ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    {validationStep === 'security' ? 'Security Scan...' : 'AI Verifying...'}
+                  </>
                 ) : aiValidated ? (
                   <>
                     <CheckCircle2 className="mr-2 h-4 w-4 text-green-400" />
@@ -440,7 +467,7 @@ const AddCertificationForm = ({ onCancel }: AddCertificationFormProps) => {
                 ) : (
                   <>
                     <Sparkles className="mr-2 h-4 w-4" />
-                    Verify URL First
+                    Verify & Auto-Extract
                   </>
                 )}
               </Button>

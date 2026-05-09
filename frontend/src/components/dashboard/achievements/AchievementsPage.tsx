@@ -86,7 +86,7 @@ const AchievementsPage = () => {
     achievementData?.achievements.filter(a => a.status?.toUpperCase() === status.toUpperCase()).length ?? 0;
 
   return (
-    <div className="space-y-10 pb-10 relative">
+    <div className="space-y-6 md:space-y-10 pb-20 md:pb-10 relative">
       {/* Background Mesh Effect */}
       <div className="absolute inset-0 -z-10 overflow-hidden">
         <div className="absolute -top-[10%] -left-[10%] w-[40%] h-[40%] bg-primary/5 rounded-full blur-[120px]" />
@@ -95,11 +95,11 @@ const AchievementsPage = () => {
 
       <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-foreground via-foreground/80 to-muted-foreground bg-clip-text text-transparent">
+          <div className="space-y-1 md:space-y-2">
+            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-foreground via-foreground/80 to-muted-foreground bg-clip-text text-transparent">
               Certifications & Achievements
             </h1>
-            <p className="text-muted-foreground mt-2 text-lg">
+            <p className="text-muted-foreground text-sm md:text-lg">
               A verified showcase of your professional growth and milestones.
             </p>
           </div>
@@ -107,7 +107,7 @@ const AchievementsPage = () => {
 
         {/* Stats Overview */}
         {!isLoading && achievementData && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8">
             {[
               { label: 'Certifications', sub: 'Academic & Professional', value: achievementData.certifications.length, icon: Award, color: 'text-blue-500', bg: 'bg-blue-500/10', border: 'border-blue-500/20' },
               { label: 'Achievements', sub: 'Wins & Milestones', value: achievementData.achievements.length, icon: Trophy, color: 'text-amber-500', bg: 'bg-amber-500/10', border: 'border-amber-500/20' },
@@ -116,18 +116,18 @@ const AchievementsPage = () => {
                 {/* Decorative background glow */}
                 <div className={`absolute top-0 right-0 w-32 h-32 ${stat.bg} blur-[60px] opacity-30 -mr-10 -mt-10 group-hover:opacity-50 transition-opacity`} />
                 
-                <CardContent className="p-8 flex items-center justify-between">
-                  <div className="flex items-center gap-8">
-                    <div className={`p-5 rounded-2xl ${stat.bg} ${stat.color} border border-current/10 shadow-xl shadow-current/5 transition-transform group-hover:rotate-6`}>
-                      <stat.icon className="w-10 h-10" />
+                <CardContent className="p-5 md:p-8 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-4 md:gap-8">
+                    <div className={`p-3.5 md:p-5 rounded-2xl ${stat.bg} ${stat.color} border border-current/10 shadow-xl shadow-current/5 transition-transform group-hover:rotate-6 shrink-0`}>
+                      <stat.icon className="w-6 h-6 md:w-10 md:h-10" />
                     </div>
-                    <div>
-                      <p className="text-sm font-bold text-muted-foreground uppercase tracking-[0.2em] mb-1">{stat.label}</p>
-                      <p className="text-xs text-muted-foreground/60 font-medium">{stat.sub}</p>
+                    <div className="min-w-0">
+                      <p className="text-[10px] md:text-sm font-bold text-muted-foreground uppercase tracking-[0.2em] mb-1 truncate">{stat.label}</p>
+                      <p className="text-[9px] md:text-xs text-muted-foreground/60 font-medium truncate">{stat.sub}</p>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className={`text-6xl font-black ${stat.color} tracking-tighter`}>{stat.value}</p>
+                  <div className="text-right shrink-0">
+                    <p className={`text-4xl md:text-6xl font-black ${stat.color} tracking-tighter`}>{stat.value}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -168,21 +168,21 @@ const AchievementsPage = () => {
             {activeForm === 'none' && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
         {/* 1. Certifications Section */}
-        <div className="space-y-6">
-          <div className="flex items-center justify-between border-b border-blue-500/10 pb-4">
-            <div className="flex items-center gap-4">
-              <div className="h-12 w-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-500 border border-blue-500/20 shadow-lg shadow-blue-500/5">
-                <Award className="h-7 w-7" />
+        <div className="space-y-4 md:space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-blue-500/10 pb-4 gap-4">
+            <div className="flex items-center gap-3 md:gap-4">
+              <div className="h-10 w-10 md:h-12 md:w-12 rounded-xl md:rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-500 border border-blue-500/20 shadow-lg shadow-blue-500/5 shrink-0">
+                <Award className="h-6 w-6 md:h-7 md:w-7" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold tracking-tight">Certifications</h2>
-                <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Academic & Professional</p>
+                <h2 className="text-xl md:text-2xl font-bold tracking-tight">Certifications</h2>
+                <p className="text-[10px] md:text-xs text-muted-foreground font-medium uppercase tracking-widest">Academic & Professional</p>
               </div>
             </div>
             <Button
               onClick={() => setActiveForm('certification')}
               variant="outline"
-              className="rounded-xl border-blue-500/20 bg-blue-500/5 hover:bg-blue-500/10 text-blue-500 gap-2 font-bold text-xs"
+              className="w-full sm:w-auto rounded-xl border-blue-500/20 bg-blue-500/5 hover:bg-blue-500/10 text-blue-500 gap-2 font-bold text-xs"
             >
               <Plus className="h-4 w-4" />
               Add New
@@ -205,21 +205,21 @@ const AchievementsPage = () => {
         </div>
 
         {/* 2. Achievements Section */}
-        <div className="space-y-6">
-          <div className="flex items-center justify-between border-b border-amber-500/10 pb-4">
-            <div className="flex items-center gap-4">
-              <div className="h-12 w-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-500 border border-amber-500/20 shadow-lg shadow-amber-500/5">
-                <Trophy className="h-7 w-7" />
+        <div className="space-y-4 md:space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-amber-500/10 pb-4 gap-4">
+            <div className="flex items-center gap-3 md:gap-4">
+              <div className="h-10 w-10 md:h-12 md:w-12 rounded-xl md:rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-500 border border-amber-500/20 shadow-lg shadow-amber-500/5 shrink-0">
+                <Trophy className="h-6 w-6 md:h-7 md:w-7" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold tracking-tight">Achievements</h2>
-                <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Wins & Milestones</p>
+                <h2 className="text-xl md:text-2xl font-bold tracking-tight">Achievements</h2>
+                <p className="text-[10px] md:text-xs text-muted-foreground font-medium uppercase tracking-widest">Wins & Milestones</p>
               </div>
             </div>
             <Button
               onClick={() => setActiveForm('achievement')}
               variant="outline"
-              className="rounded-xl border-amber-500/20 bg-amber-500/5 hover:bg-amber-500/10 text-amber-500 gap-2 font-bold text-xs"
+              className="w-full sm:w-auto rounded-xl border-amber-500/20 bg-amber-500/5 hover:bg-amber-500/10 text-amber-500 gap-2 font-bold text-xs"
             >
               <Plus className="h-4 w-4" />
               Add New

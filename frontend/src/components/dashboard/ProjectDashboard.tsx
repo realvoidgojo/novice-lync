@@ -625,7 +625,7 @@ const ProjectDashboard = () => {
           <div className="flex-1 space-y-4">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-3xl md:text-4xl lg:text-5xl font-black tracking-tighter leading-[1.1] text-foreground">
+                <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black tracking-tighter leading-[1.1] text-foreground">
                   {project.title}
                 </h1>
                 {project.name && (

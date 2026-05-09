@@ -319,7 +319,7 @@ const SettingsPage = () => {
         <TabsContent value="account" className="space-y-4">
           {user?.role === 'MENTOR' && (!user?.designation || !user?.linkedinUrl) && (
             <Card className="border-primary/50 shadow-md bg-primary/5 mb-6 animate-in slide-in-from-top-4 fade-in duration-500">
-              <CardContent className="flex flex-col items-center justify-center p-10 text-center space-y-4">
+              <CardContent className="flex flex-col items-center justify-center p-6 md:p-10 text-center space-y-4">
                 <div className="bg-background shadow-inner shadow-primary/20 p-4 rounded-full border border-primary/20 text-primary">
                   <UserRoundCog size={48} />
                 </div>
@@ -338,7 +338,7 @@ const SettingsPage = () => {
 
           {user?.role !== 'MENTOR' && !githubUsername && new URLSearchParams(location.search).get("setup") === "true" && (
             <Card className="border-primary/50 shadow-md bg-primary/5 mb-6 animate-in slide-in-from-top-4 fade-in duration-500">
-              <CardContent className="flex flex-col items-center justify-center p-10 text-center space-y-4">
+              <CardContent className="flex flex-col items-center justify-center p-6 md:p-10 text-center space-y-4">
                 <div className="bg-background shadow-inner shadow-primary/20 p-4 rounded-full border border-primary/20">
                   <Github size={48} className="text-primary" />
                 </div>

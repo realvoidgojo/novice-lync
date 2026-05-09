@@ -341,8 +341,8 @@ const ProjectsPage = () => {
               </div>
             )}
           </div>
-          <CardTitle className="mt-4 text-xl font-bold tracking-tight group-hover:text-primary transition-colors">{project.title}</CardTitle>
-          <CardDescription className="line-clamp-2 mt-2 leading-relaxed text-muted-foreground/90">{project.description}</CardDescription>
+          <CardTitle className="mt-2 md:mt-4 text-lg md:text-xl font-bold tracking-tight group-hover:text-primary transition-colors">{project.title}</CardTitle>
+          <CardDescription className="line-clamp-2 mt-1.5 md:mt-2 leading-relaxed text-muted-foreground/90 text-xs md:text-sm">{project.description}</CardDescription>
         </CardHeader>
         {project.techStack && project.techStack.split(',').some(t => t.trim() !== "") && (
           <CardContent className="relative z-10">
@@ -382,15 +382,15 @@ const ProjectsPage = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-card/50 backdrop-blur-sm p-8 rounded-xl border border-border shadow-md">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6 bg-card/50 backdrop-blur-sm p-5 md:p-8 rounded-xl border border-border shadow-md">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 text-primary">
-              <FolderKanban size={24} />
+            <div className="h-9 w-9 md:h-10 md:w-10 rounded-lg md:rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 text-primary shrink-0">
+              <FolderKanban size={20} className="md:w-6 md:h-6" />
             </div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">Project Management</h1>
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">Project Management</h1>
           </div>
-          <p className="text-muted-foreground text-sm font-medium ml-1">
+          <p className="text-muted-foreground text-xs md:text-sm font-medium ml-1">
             Manage your academic records, hackathon builds, and team progress
           </p>
         </div>
@@ -433,16 +433,16 @@ const ProjectsPage = () => {
         </div>
       ) : (
         <Tabs defaultValue="academic" className="w-full">
-          <TabsList className="bg-muted p-1 h-auto rounded-xl border border-border/50 flex flex-wrap sm:inline-flex w-auto mb-2">
+          <TabsList className="bg-muted p-1 h-auto rounded-xl border border-border/50 flex w-full sm:w-max mb-2">
             <TabsTrigger 
               value="academic" 
-              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-6 py-2 rounded-lg transition-all font-semibold text-xs"
+              className="flex-1 sm:flex-none data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-4 sm:px-6 py-2.5 rounded-lg transition-all font-semibold text-xs"
             >
               Academic Projects
             </TabsTrigger>
             <TabsTrigger 
               value="temporary" 
-              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-6 py-2 rounded-lg transition-all font-semibold text-xs"
+              className="flex-1 sm:flex-none data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-4 sm:px-6 py-2.5 rounded-lg transition-all font-semibold text-xs"
             >
               Hackathon Projects
             </TabsTrigger>
@@ -450,19 +450,20 @@ const ProjectsPage = () => {
           
           {/* Academic Projects */}
           <TabsContent value="academic" className="mt-6 space-y-6">
-            <div className="flex justify-between items-center">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
               <h2 className="text-xl font-semibold">Your Academic Projects</h2>
               
               {isAcceptedAcademicMember ? (
-                <p className="text-sm text-amber-500 bg-amber-500/10 px-3 py-1 rounded-md font-medium">Your Team Lead must create the Academic Project.</p>
+                <p className="text-xs sm:text-sm text-amber-500 bg-amber-500/10 px-3 py-1.5 rounded-md font-medium w-fit">Your Team Lead must create the Academic Project.</p>
               ) : allAcademicTeamsHaveProject ? (
-                <p className="text-sm text-green-500 bg-green-500/10 px-3 py-1 rounded-md font-medium">✓ Your academic team already has a project.</p>
+                <p className="text-xs sm:text-sm text-green-500 bg-green-500/10 px-3 py-1.5 rounded-md font-medium w-fit">✓ Your academic team already has a project.</p>
               ) : (
                 <Dialog open={isAcademicDialogOpen} onOpenChange={setIsAcademicDialogOpen}>
                   <DialogTrigger asChild>
                     <Button
                       disabled={academicTeamsWithoutProject.length === 0}
                       onClick={() => { resetAcademic(); setIsAcademicDialogOpen(true); }}
+                      className="w-full sm:w-auto"
                     >
                       Create Academic Project
                     </Button>
@@ -514,12 +515,12 @@ const ProjectsPage = () => {
 
           {/* Temporary Projects */}
           <TabsContent value="temporary" className="mt-6 space-y-6">
-             <div className="flex justify-between items-center">
+             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
               <h2 className="text-xl font-semibold">Your Hackathon Projects</h2>
               
               <Dialog open={isTempDialogOpen} onOpenChange={setIsTempDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button disabled={tempTeamsLed.length === 0} onClick={() => {resetTemp(); setIsTempDialogOpen(true);}}>
+                  <Button disabled={tempTeamsLed.length === 0} onClick={() => {resetTemp(); setIsTempDialogOpen(true);}} className="w-full sm:w-auto">
                     Create Hackathon Project
                   </Button>
                 </DialogTrigger>

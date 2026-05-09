@@ -183,16 +183,17 @@ const AddAchievementForm = ({ onCancel }: AddAchievementFormProps) => {
               )}
             />
 
-            <div className="flex justify-end gap-3 pt-4">
+            <div className="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t">
               <Button 
                 type="button" 
                 variant="outline" 
                 onClick={onCancel} 
                 disabled={mutation.isPending}
+                className="w-full sm:w-auto h-11"
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={mutation.isPending}>
+              <Button type="submit" disabled={mutation.isPending} className="w-full sm:w-auto h-11">
                 {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Submit Achievement
               </Button>
