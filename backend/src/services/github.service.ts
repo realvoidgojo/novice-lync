@@ -327,14 +327,17 @@ export async function getRepoContributorStats(installationId: string, owner: str
       // HIGH-RELIABILITY REAL DATA PATH
       console.log(`[GitHub Service] Async stats busy for ${owner}/${repo}. Synthesizing real activity from commit history...`);
       
-      const [contributorsRes, recentCommitsRes] = await Promise.all([
+      // Fetch up to 250 commits to be more accurate (GitHub stats often busy for new/inactive repos)
+      const [contributorsRes, commitsPage1, commitsPage2] = await Promise.all([
         octokit.rest.repos.listContributors({ owner, repo, per_page: 100 }),
-        octokit.rest.repos.listCommits({ owner, repo, per_page: 100 })
+        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 1 }),
+        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 2 }).catch(() => ({ data: [] }))
       ]);
 
-      const commitShas = recentCommitsRes.data.map((c: any) => c.sha);
+      const allCommits = [...commitsPage1.data, ...commitsPage2.data];
+      const commitShas = allCommits.slice(0, 150).map((c: any) => c.sha); // Detail max 150 to stay fast
       const commitStatsList: any[] = [];
-      const chunkSize = 10;
+      const chunkSize = 15;
       for (let i = 0; i < commitShas.length; i += chunkSize) {
         const chunk = commitShas.slice(i, i + chunkSize);
         const chunkResults = await Promise.all(chunk.map((sha: string) => 
@@ -346,13 +349,12 @@ export async function getRepoContributorStats(installationId: string, owner: str
       // Group real commits by author and week
       const userWeeklyStats: Record<string, Record<number, { c: number, a: number, d: number }>> = {};
       
-      recentCommitsRes.data.forEach((c: any, index: number) => {
-        const login = c.author?.login;
+      allCommits.forEach((c: any, index: number) => {
+        const login = c.author?.login || c.commit?.author?.name; // Fallback to name if login missing
         const dateStr = c.commit?.author?.date;
         if (!login || !dateStr) return;
         
         const date = new Date(dateStr);
-        // Start of week (Sunday) timestamp
         const day = date.getDay();
         const diff = date.getDate() - day;
         const startOfWeek = new Date(date.setDate(diff));
@@ -364,7 +366,8 @@ export async function getRepoContributorStats(installationId: string, owner: str
         
         userWeeklyStats[login][weekTs].c += 1;
         
-        const detailedCommit = commitStatsList[index];
+        // Match detailed stats if available (only for the first 150 commits)
+        const detailedCommit = index < commitStatsList.length ? commitStatsList[index] : null;
         if (detailedCommit?.data?.stats) {
           userWeeklyStats[login][weekTs].a += detailedCommit.data.stats.additions || 0;
           userWeeklyStats[login][weekTs].d += detailedCommit.data.stats.deletions || 0;
