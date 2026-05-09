@@ -3,7 +3,6 @@
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Mail, Github, Linkedin, Globe, Award, Shield, FolderKanban, GraduationCap, MapPin, ExternalLink, Calendar } from "lucide-react";
@@ -27,7 +26,7 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-3xl w-[95vw] max-h-[90vh] overflow-hidden flex flex-col p-0 bg-card border-border">
+      <DialogContent className="max-w-3xl w-[95vw] max-h-[95vh] sm:max-h-[90vh] overflow-hidden flex flex-col p-0 bg-card border-border">
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-xl font-bold">Student Profile</DialogTitle>
           <DialogDescription className="text-muted-foreground">
@@ -35,7 +34,7 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 w-full min-h-0">
+        <div className="flex-1 overflow-y-auto min-h-0 styled-scrollbar">
           <div className="p-6 pt-0">
             {isLoading ? (
               <div className="flex flex-col items-center justify-center py-12 space-y-4">
@@ -232,7 +231,7 @@ const StudentDetailModal = ({ studentId, isOpen, onClose }: StudentDetailModalPr
               </div>
             )}
           </div>
-        </ScrollArea>
+        </div>
       </DialogContent>
     </Dialog>
   );
