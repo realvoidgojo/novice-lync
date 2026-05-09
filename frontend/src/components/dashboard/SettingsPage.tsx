@@ -19,6 +19,9 @@ import {
   ExternalLink,
   Search
 } from "lucide-react";
+import { Browser } from '@capacitor/browser';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import ThemeSelector from "./ThemeSelector";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -84,48 +87,69 @@ const SettingsPage = () => {
   }, [user?.githubInstallationId]);
 
   React.useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const isGithubConnected = params.get("github_connected");
-    const installationId = params.get("installation_id");
-    const githubError = params.get("github_error");
+    const handleParams = async (params: URLSearchParams) => {
+      const isGithubConnected = params.get("github_connected");
+      const installationId = params.get("installation_id");
+      const githubError = params.get("github_error");
 
-    if (isGithubConnected === "true" && installationId) {
-      // Save installation ID to database
-      api.post("/github/installation", { installationId })
-        .then(() => {
-          toast.success("GitHub repository successfully connected!");
-          setGithubConnected(true);
-          // clean URL
-          navigate("/dashboard/settings", { replace: true });
-        })
-        .catch(() => {
-          toast.error("Failed to save GitHub installation.");
-        });
-    } else if (githubError) {
-      toast.error(`GitHub Connection Failed: ${githubError}`);
-      navigate("/dashboard/settings", { replace: true });
-    }
+      if (isGithubConnected === "true" && installationId) {
+        // Save installation ID to database
+        api.post("/github/installation", { installationId })
+          .then(() => {
+            toast.success("GitHub repository successfully connected!");
+            setGithubConnected(true);
+            // clean URL
+            navigate("/dashboard/settings", { replace: true });
+          })
+          .catch(() => {
+            toast.error("Failed to save GitHub installation.");
+          });
+      } else if (githubError) {
+        toast.error(`GitHub Connection Failed: ${githubError}`);
+        navigate("/dashboard/settings", { replace: true });
+      }
 
-    // Handle GitHub User Verification Code
-    const code = params.get("code");
-    const isVerifying = sessionStorage.getItem("github_verifying") === "true";
-    
-    if (code && isVerifying) {
-      sessionStorage.removeItem("github_verifying");
-      toast("Finalizing GitHub verification...");
+      // Handle GitHub User Verification Code
+      const code = params.get("code");
+      const isVerifying = sessionStorage.getItem("github_verifying") === "true" || localStorage.getItem("github_verifying") === "true";
       
-      api.post("/users/verify-github", { code })
-        .then((res: any) => {
-          toast.success(res.message || "GitHub account verified!");
-          setGithubUsername(res.githubUsername);
-          // Invalidate user query to refresh context
-          queryClient.invalidateQueries({ queryKey: Array.from(['auth', 'me']) });
-          navigate("/dashboard/settings", { replace: true });
+      if (code && isVerifying) {
+        sessionStorage.removeItem("github_verifying");
+        localStorage.removeItem("github_verifying");
+        toast("Finalizing GitHub verification...");
+        
+        api.post("/users/verify-github", { 
+          code,
+          redirectUri: Capacitor.isNativePlatform() ? 'novicelync://oauth-callback' : window.location.origin + "/dashboard/settings"
         })
-        .catch((err: any) => {
-          toast.error(err.response?.data?.error || "Failed to verify GitHub account");
-          navigate("/dashboard/settings", { replace: true });
-        });
+          .then((res: any) => {
+            toast.success(res.message || "GitHub account verified!");
+            setGithubUsername(res.githubUsername);
+            // Invalidate user query to refresh context
+            queryClient.invalidateQueries({ queryKey: Array.from(['auth', 'me']) });
+            navigate("/dashboard/settings", { replace: true });
+          })
+          .catch((err: any) => {
+            toast.error(err.response?.data?.error || "Failed to verify GitHub account");
+            navigate("/dashboard/settings", { replace: true });
+          });
+      }
+    };
+
+    // Web check
+    handleParams(new URLSearchParams(location.search));
+
+    // Mobile deep link check
+    if (Capacitor.isNativePlatform()) {
+      const handler = App.addListener('appUrlOpen', async (data: any) => {
+        const url = new URL(data.url);
+        handleParams(url.searchParams);
+        await Browser.close();
+      });
+
+      return () => {
+        handler.then(h => h.remove());
+      };
     }
   }, [location, navigate, queryClient]);
 
@@ -152,7 +176,7 @@ const SettingsPage = () => {
     });
   };
 
-  const handleInitiateGithubVerify = () => {
+  const handleInitiateGithubVerify = async () => {
     const clientId = (import.meta as any).env.VITE_GITHUB_OAUTH_CLIENT_ID;
     if (!clientId) {
       toast.error("GitHub Client ID not configured");
@@ -160,8 +184,19 @@ const SettingsPage = () => {
     }
     
     sessionStorage.setItem("github_verifying", "true");
+    localStorage.setItem("github_verifying", "true");
+    
+    const isMobile = Capacitor.isNativePlatform();
+    const redirectUri = isMobile ? 'novicelync://oauth-callback' : window.location.origin + "/dashboard/settings";
     const state = `${window.location.origin}|/dashboard/settings`;
-    window.location.href = `https://github.com/login/oauth/authorize?client_id=${clientId}&state=${encodeURIComponent(state)}&scope=read:user`;
+    
+    const url = `https://github.com/login/oauth/authorize?client_id=${clientId}&state=${encodeURIComponent(state)}&scope=read:user&redirect_uri=${encodeURIComponent(redirectUri)}`;
+    
+    if (isMobile) {
+      await Browser.open({ url });
+    } else {
+      window.location.href = url;
+    }
   };
 
   const updatePasswordMutation = useMutation({
@@ -597,8 +632,16 @@ const SettingsPage = () => {
                     </>
                   ) : (
                     <>
-                      <Button onClick={() => {
-                        window.open("https://github.com/apps/novice-lync-project-validator/installations/new", "_blank");
+                      <Button onClick={async () => {
+                        const isMobile = Capacitor.isNativePlatform();
+                        const redirectUri = isMobile ? encodeURIComponent('novicelync://oauth-callback') : '';
+                        const url = `https://github.com/apps/novice-lync-project-validator/installations/new${redirectUri ? `?redirect_uri=${redirectUri}` : ''}`;
+                        
+                        if (isMobile) {
+                          await Browser.open({ url });
+                        } else {
+                          window.open(url, "_blank");
+                        }
                       }} className="h-12 px-8 shadow-sm border border-border/50 shadow-primary/30 font-bold bg-primary hover:bg-primary/90 text-white rounded-xl transition-all hover:scale-105 active:scale-95">
                         Connect GitHub
                       </Button>

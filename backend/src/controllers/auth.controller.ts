@@ -51,7 +51,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
 export const verifyGithub = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { code, expectedUsername } = req.body;
+    const { code, expectedUsername, redirectUri } = req.body;
     if (!code || !expectedUsername) {
       res.status(400).json({ error: 'Code and expectedUsername are required' });
       return;
@@ -59,9 +59,18 @@ export const verifyGithub = async (req: Request, res: Response): Promise<void> =
 
     if (!process.env.GITHUB_OAUTH_CLIENT_ID || !process.env.GITHUB_OAUTH_CLIENT_SECRET) {
       console.error("[GitHub Setup Error] Missing GITHUB_OAUTH_CLIENT_ID or GITHUB_OAUTH_CLIENT_SECRET in backend environment variables.");
-      res.status(500).json({ error: "Server authentication misconfigured: Missing secrets. Add GITHUB_OAUTH_CLIENT_SECRET to the Render/Server environment variables." });
+      res.status(500).json({ error: "Server authentication misconfigured: Missing secrets." });
       return;
     }
+
+    // Determine which credentials to use
+    const isMobile = redirectUri === 'novicelync://oauth-callback';
+    const clientId = isMobile 
+      ? (process.env.GITHUB_MOBILE_CLIENT_ID || process.env.GITHUB_OAUTH_CLIENT_ID) 
+      : process.env.GITHUB_OAUTH_CLIENT_ID;
+    const clientSecret = isMobile 
+      ? (process.env.GITHUB_MOBILE_CLIENT_SECRET || process.env.GITHUB_OAUTH_CLIENT_SECRET) 
+      : process.env.GITHUB_OAUTH_CLIENT_SECRET;
 
     const tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
       method: 'POST',
@@ -70,9 +79,10 @@ export const verifyGithub = async (req: Request, res: Response): Promise<void> =
         'Accept': 'application/json'
       },
       body: JSON.stringify({
-        client_id: process.env.GITHUB_OAUTH_CLIENT_ID,
-        client_secret: process.env.GITHUB_OAUTH_CLIENT_SECRET,
-        code
+        client_id: clientId,
+        client_secret: clientSecret,
+        code,
+        ...(redirectUri && { redirect_uri: redirectUri })
       })
     });
 

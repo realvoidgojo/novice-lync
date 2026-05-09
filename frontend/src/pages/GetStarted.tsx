@@ -9,6 +9,9 @@ import { GraduationCap, CheckCircle, ArrowRight, ArrowLeft, Github, Users, Eye, 
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
+import { Browser } from '@capacitor/browser';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 
 const DOMAINS = [
   "AI/Machine Learning", "Cybersecurity", "Data Science & Analytics", 
@@ -75,31 +78,56 @@ const GetStarted = () => {
 
   useEffect(() => {
     // Handle GitHub OAuth Redirect Back
-    const code = searchParams.get("code");
-    if (code && !codeProcessed.current) {
-      codeProcessed.current = true;
-      // Restore state from sessionStorage
-      const savedType = sessionStorage.getItem("signupType");
-      if (savedType === "student") {
-        setUserType("student");
-        const savedData = sessionStorage.getItem("signupStudentData");
-        if (savedData) {
-          setStudentData(JSON.parse(savedData));
-          setStep(3); // Go to verification step to process it
-          processGithubCode(code, JSON.parse(savedData).githubUsername);
+    const handleUrlParams = (params: URLSearchParams) => {
+      const code = params.get("code");
+      if (code && !codeProcessed.current) {
+        codeProcessed.current = true;
+        // Restore state (check both session and local storage for compatibility)
+        const savedType = sessionStorage.getItem("signupType") || localStorage.getItem("signupType");
+        if (savedType === "student") {
+          setUserType("student");
+          const savedData = sessionStorage.getItem("signupStudentData") || localStorage.getItem("signupStudentData");
+          if (savedData) {
+            const data = JSON.parse(savedData);
+            setStudentData(data);
+            setStep(3); // Go to verification step
+            processGithubCode(code, data.githubUsername);
+          }
         }
+        
+        // Clean up
+        sessionStorage.removeItem("signupType");
+        sessionStorage.removeItem("signupStudentData");
+        localStorage.removeItem("signupType");
+        localStorage.removeItem("signupStudentData");
       }
-      
-      // Clean up URL
-      searchParams.delete("code");
-      setSearchParams(searchParams);
+    };
+
+    // Web check
+    handleUrlParams(searchParams);
+
+    // Mobile deep link check
+    if (Capacitor.isNativePlatform()) {
+      const handler = App.addListener('appUrlOpen', async (data: any) => {
+        const url = new URL(data.url);
+        handleUrlParams(url.searchParams);
+        await Browser.close();
+      });
+
+      return () => {
+        handler.then(h => h.remove());
+      };
     }
   }, []);
 
   const processGithubCode = async (code: string, expectedUsername: string) => {
     setIsLoading(true);
     try {
-      const res = await api.post('/auth/github/verify', { code, expectedUsername });
+      const res = await api.post('/auth/github/verify', { 
+        code, 
+        expectedUsername,
+        redirectUri: Capacitor.isNativePlatform() ? 'novicelync://oauth-callback' : window.location.origin
+      });
       if (res.verified) {
         setStudentData(prev => ({ ...prev, githubVerified: true, avatar: res.avatarUrl }));
         toast({ title: "GitHub Verified!" });
@@ -117,19 +145,30 @@ const GetStarted = () => {
     }
   };
 
-  const handleStudentInitVerify = () => {
+  const handleStudentInitVerify = async () => {
     if (!studentData.githubUsername) {
       toast({ title: "Please enter your GitHub Username first", variant: "destructive" });
       return;
     }
     
     // Save state before redirecting to github
+    const storageData = JSON.stringify(studentData);
     sessionStorage.setItem("signupType", "student");
-    sessionStorage.setItem("signupStudentData", JSON.stringify(studentData));
+    sessionStorage.setItem("signupStudentData", storageData);
+    localStorage.setItem("signupType", "student");
+    localStorage.setItem("signupStudentData", storageData);
 
     const clientId = (import.meta as any).env.VITE_GITHUB_OAUTH_CLIENT_ID;
-    const returnPath = encodeURIComponent(window.location.origin);
-    window.open(`https://github.com/login/oauth/authorize?client_id=${clientId}&state=${returnPath}&scope=read:user`, '_blank');
+    const isMobile = Capacitor.isNativePlatform();
+    const redirectUri = isMobile ? 'novicelync://oauth-callback' : window.location.origin;
+    
+    const url = `https://github.com/login/oauth/authorize?client_id=${clientId}&scope=read:user&redirect_uri=${encodeURIComponent(redirectUri)}`;
+    
+    if (isMobile) {
+      await Browser.open({ url });
+    } else {
+      window.open(url, '_blank');
+    }
   };
 
   const handleStudentSubmit = async (e: React.FormEvent) => {

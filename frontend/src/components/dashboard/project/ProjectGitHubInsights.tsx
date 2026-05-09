@@ -21,6 +21,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { Progress } from "@/components/ui/progress";
+import { Browser } from '@capacitor/browser';
+import { Capacitor } from '@capacitor/core';
 import { 
   AreaChart, 
   Area, 
@@ -90,7 +92,17 @@ const ProjectGitHubInsights = ({ projectId, projectRepository, isGithubAppConnec
           <p className="text-muted-foreground max-w-md mx-auto mb-6">
             You need to install the Novice Lync GitHub App to view project insights and integrity scores.
           </p>
-          <Button onClick={() => window.open("https://github.com/apps/novice-lync-project-validator/installations/new", "_blank")}>
+          <Button onClick={async () => {
+            const isMobile = Capacitor.isNativePlatform();
+            const redirectUri = isMobile ? encodeURIComponent('novicelync://oauth-callback') : '';
+            const url = `https://github.com/apps/novice-lync-project-validator/installations/new${redirectUri ? `?redirect_uri=${redirectUri}` : ''}`;
+
+            if (isMobile) {
+              await Browser.open({ url });
+            } else {
+              window.open(url, "_blank");
+            }
+          }}>
             Connect GitHub
           </Button>
         </CardContent>

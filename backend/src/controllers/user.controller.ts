@@ -72,7 +72,7 @@ export const changePassword = async (req: any, res: Response): Promise<void> => 
 
 export const verifyAndUpdateGithub = async (req: any, res: Response): Promise<void> => {
   try {
-    const { code } = req.body;
+    const { code, redirectUri } = req.body;
     const userId = req.user.id;
 
     if (!code) {
@@ -85,6 +85,15 @@ export const verifyAndUpdateGithub = async (req: any, res: Response): Promise<vo
       return;
     }
 
+    // Determine which credentials to use
+    const isMobile = redirectUri === 'novicelync://oauth-callback';
+    const clientId = isMobile 
+      ? (process.env.GITHUB_MOBILE_CLIENT_ID || process.env.GITHUB_OAUTH_CLIENT_ID) 
+      : process.env.GITHUB_OAUTH_CLIENT_ID;
+    const clientSecret = isMobile 
+      ? (process.env.GITHUB_MOBILE_CLIENT_SECRET || process.env.GITHUB_OAUTH_CLIENT_SECRET) 
+      : process.env.GITHUB_OAUTH_CLIENT_SECRET;
+
     // 1. Exchange code for access token
     const tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
       method: 'POST',
@@ -93,9 +102,10 @@ export const verifyAndUpdateGithub = async (req: any, res: Response): Promise<vo
         'Accept': 'application/json'
       },
       body: JSON.stringify({
-        client_id: process.env.GITHUB_OAUTH_CLIENT_ID,
-        client_secret: process.env.GITHUB_OAUTH_CLIENT_SECRET,
-        code
+        client_id: clientId,
+        client_secret: clientSecret,
+        code,
+        ...(redirectUri && { redirect_uri: redirectUri })
       })
     });
 
