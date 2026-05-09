@@ -327,17 +327,18 @@ export async function getRepoContributorStats(installationId: string, owner: str
       // HIGH-RELIABILITY REAL DATA PATH
       console.log(`[GitHub Service] Async stats busy for ${owner}/${repo}. Synthesizing real activity from commit history...`);
       
-      // Fetch up to 250 commits to be more accurate (GitHub stats often busy for new/inactive repos)
-      const [contributorsRes, commitsPage1, commitsPage2] = await Promise.all([
+      // Fetch up to 300 commits to be more accurate (GitHub stats often busy for new/inactive repos)
+      const [contributorsRes, commitsPage1, commitsPage2, commitsPage3] = await Promise.all([
         octokit.rest.repos.listContributors({ owner, repo, per_page: 100 }),
         octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 1 }),
-        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 2 }).catch(() => ({ data: [] }))
+        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 2 }).catch(() => ({ data: [] })),
+        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 3 }).catch(() => ({ data: [] }))
       ]);
 
-      const allCommits = [...commitsPage1.data, ...commitsPage2.data];
-      const commitShas = allCommits.slice(0, 150).map((c: any) => c.sha); // Detail max 150 to stay fast
+      const allCommits = [...commitsPage1.data, ...commitsPage2.data, ...commitsPage3.data];
+      const commitShas = allCommits.slice(0, 200).map((c: any) => c.sha); // Detail max 200 to stay fast
       const commitStatsList: any[] = [];
-      const chunkSize = 15;
+      const chunkSize = 20;
       for (let i = 0; i < commitShas.length; i += chunkSize) {
         const chunk = commitShas.slice(i, i + chunkSize);
         const chunkResults = await Promise.all(chunk.map((sha: string) => 
