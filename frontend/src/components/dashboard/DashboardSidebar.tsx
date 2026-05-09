@@ -92,14 +92,12 @@ const DashboardSidebar = () => {
     { 
       icon: UserRound, 
       path: "/dashboard/connect", 
-      tooltip: "Connect",
-      essential: true
+      tooltip: "Connect"
     },
     { 
       icon: Users, 
       path: "/dashboard/teams", 
-      tooltip: "Teams",
-      essential: true
+      tooltip: "Teams"
     },
     { 
       icon: FolderKanban, 
@@ -256,21 +254,33 @@ const DashboardSidebar = () => {
               <button
                 key={item.path}
                 onClick={() => navigate(item.path)}
-                className={`flex flex-col items-center justify-center flex-1 h-full gap-1 transition-colors ${
-                  active ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                className={`flex flex-col items-center justify-center flex-1 h-full gap-0.5 transition-all relative ${
+                  active ? "text-primary scale-105" : "text-muted-foreground/80 hover:text-foreground"
                 }`}
               >
-                <item.icon size={20} />
-                <span className="text-[10px] font-medium">{item.tooltip}</span>
+                <div className="relative">
+                  <item.icon size={18} strokeWidth={active ? 2.5 : 2} />
+                  {item.path === "/dashboard/notifications" && unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary text-[8px] font-bold text-primary-foreground border-2 border-background">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </div>
+                <span className={`text-[9px] font-bold tracking-tight ${active ? "opacity-100" : "opacity-70"}`}>
+                  {item.tooltip}
+                </span>
+                {active && (
+                  <div className="absolute bottom-1 w-1 h-1 rounded-full bg-primary" />
+                )}
               </button>
             );
           })}
           
           <Sheet>
             <SheetTrigger asChild>
-              <button className="flex flex-col items-center justify-center flex-1 h-full gap-1 text-muted-foreground hover:text-foreground transition-colors">
-                <Menu size={20} />
-                <span className="text-[10px] font-medium">More</span>
+              <button className="flex flex-col items-center justify-center flex-1 h-full gap-0.5 text-muted-foreground/80 hover:text-foreground transition-all">
+                <Menu size={18} />
+                <span className="text-[9px] font-bold tracking-tight opacity-70">More</span>
               </button>
             </SheetTrigger>
             <SheetContent side="bottom" className="rounded-t-3xl border-t-2 border-primary/20 pb-10">
