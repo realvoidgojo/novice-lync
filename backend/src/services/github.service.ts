@@ -271,14 +271,12 @@ export async function getRepoCollaborators(installationId: string, owner: string
 }
 
 /**
- * High-Reliability fetch for contributor statistics.
- * Uses a hybrid approach:
- * 1. Tries async stats (accurate LOC).
- * 2. If busy, synthesizes REAL per-user weekly trends from recent commit history (100% real, no LOC).
+ * High-Reliability fetch for official contributor statistics.
+ * This engine waits for GitHub to finish calculations to ensure 100% data accuracy.
  */
 export async function getRepoContributorStats(installationId: string, owner: string, repo: string) {
-  const cacheKey = `contributorStats:${owner}/${repo}`;
-  const lastGoodCacheKey = `lastGoodContributorStats:${owner}/${repo}`;
+  const cacheKey = `contributorStats-v4:${owner}/${repo}`;
+  const lastGoodCacheKey = `lastGoodContributorStats-v4:${owner}/${repo}`;
   
   try {
     const cached = await redis.get<any>(cacheKey);
@@ -294,29 +292,45 @@ export async function getRepoContributorStats(installationId: string, owner: str
   }
 
   const requestPromise = (async () => {
-    const githubApp = getGithubApp();
-    const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
-
     try {
+      console.log(`[GitHub Service] Fetching OFFICIAL stats for ${owner}/${repo}...`);
+      
+      const githubApp = getGithubApp();
+      const octokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
+
       let response;
-      for (let attempt = 0; attempt < 5; attempt++) {
+      let attempts = 0;
+      const maxAttempts = 15; // Wait up to 30 seconds
+
+      while (attempts < maxAttempts) {
         response = await octokit.rest.repos.getContributorsStats({ owner, repo });
+        
         if (response.status === 200 && Array.isArray(response.data) && response.data.length > 0) {
+          console.log(`[GitHub Service] SUCCESS: Official stats received for ${owner}/${repo}`);
           break;
         }
-        if (attempt < 4) {
+
+        if (response.status === 202) {
+          console.log(`[GitHub Service] GitHub is calculating... attempt ${attempts + 1}/${maxAttempts}`);
           await new Promise(r => setTimeout(r, 2000));
+          attempts++;
+        } else {
+          break;
         }
       }
-      
+
       if (response && response.status === 200 && Array.isArray(response.data) && response.data.length > 0) {
         const result = {
           status: 200,
           data: response.data,
-          meta: { source: 'github', pending: false, timestamp: Date.now() }
+          meta: { 
+            source: 'github-official', 
+            timestamp: Date.now() 
+          }
         };
+
         try {
-          await redis.set(cacheKey, result, { ex: 900 });
+          await redis.set(cacheKey, result, { ex: 600 }); // Cache for 10 mins
           await redis.set(lastGoodCacheKey, result, { ex: 86400 });
         } catch (redisErr) {
           console.warn(`[GitHub Service] Redis set error: ${redisErr}`);
@@ -324,110 +338,20 @@ export async function getRepoContributorStats(installationId: string, owner: str
         return result;
       }
 
-      // HIGH-RELIABILITY REAL DATA PATH
-      console.log(`[GitHub Service] Async stats busy for ${owner}/${repo}. Synthesizing real activity from commit history...`);
-      
-      // Fetch up to 1000 commits for high accuracy (10 pages)
-      const commitPages = await Promise.all([
-        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 1 }),
-        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 2 }).catch(() => ({ data: [] })),
-        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 3 }).catch(() => ({ data: [] })),
-        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 4 }).catch(() => ({ data: [] })),
-        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 5 }).catch(() => ({ data: [] })),
-        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 6 }).catch(() => ({ data: [] })),
-        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 7 }).catch(() => ({ data: [] })),
-        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 8 }).catch(() => ({ data: [] })),
-        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 9 }).catch(() => ({ data: [] })),
-        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 10 }).catch(() => ({ data: [] }))
-      ]);
-      
-      const [contributorsRes] = await Promise.all([
-        octokit.rest.repos.listContributors({ owner, repo, per_page: 100 })
-      ]);
-
-      const allCommits = commitPages.flatMap(p => p.data);
-      // Detail as many as we can without timing out, but prioritize the first 500 for LOC
-      const commitShas = allCommits.slice(0, 500).map((c: any) => c.sha); 
-      const commitStatsMap = new Map<string, any>();
-      const chunkSize = 40; // Increased chunk size for speed
-      
-      for (let i = 0; i < commitShas.length; i += chunkSize) {
-        const chunk = commitShas.slice(i, i + chunkSize);
-        const chunkResults = await Promise.all(chunk.map((sha: string) => 
-          octokit.rest.repos.getCommit({ owner, repo, ref: sha }).catch(() => null)
-        ));
-        chunkResults.forEach((res, idx) => {
-          if (res?.data) commitStatsMap.set(chunk[idx], res.data);
-        });
-      }
-
-      // Group real commits by author and week
-      const userWeeklyStats: Record<string, Record<number, { c: number, a: number, d: number }>> = {};
-      
-      allCommits.forEach((c: any) => {
-        const login = c.author?.login || c.commit?.author?.name; 
-        const dateStr = c.commit?.author?.date;
-        if (!login || !dateStr) return;
-        
-        const date = new Date(dateStr);
-        const day = date.getDay();
-        const diff = date.getDate() - day;
-        const startOfWeek = new Date(date.setDate(diff));
-        startOfWeek.setHours(0, 0, 0, 0);
-        const weekTs = Math.floor(startOfWeek.getTime() / 1000);
-
-        if (!userWeeklyStats[login]) userWeeklyStats[login] = {};
-        if (!userWeeklyStats[login][weekTs]) userWeeklyStats[login][weekTs] = { c: 0, a: 0, d: 0 };
-        
-        userWeeklyStats[login][weekTs].c += 1;
-        
-        const detailedCommit = commitStatsMap.get(c.sha);
-        if (detailedCommit?.stats) {
-          userWeeklyStats[login][weekTs].a += detailedCommit.stats.additions || 0;
-          userWeeklyStats[login][weekTs].d += detailedCommit.stats.deletions || 0;
-        }
-      });
-
-      const resultData = contributorsRes.data.map((c: any) => {
-        const weeksMap = userWeeklyStats[c.login] || {};
-        const weeks = Object.entries(weeksMap).map(([ts, stats]) => ({
-          w: parseInt(ts),
-          a: stats.a,
-          d: stats.d,
-          c: stats.c
-        })).sort((a, b) => a.w - b.w);
-
-        const totalCommitsForUser = weeks.reduce((sum, w) => sum + w.c, 0);
-
-        return {
-          author: { login: c.login, avatar_url: c.avatar_url },
-          total: totalCommitsForUser || c.contributions || 0,
-          weeks: weeks.length > 0 ? weeks : [{ w: Math.floor(Date.now() / 1000), a: 0, d: 0, c: c.contributions || 0 }]
-        };
-      });
-
-      const highReliabilityResult = {
-        status: 200,
-        data: resultData,
-        meta: { 
-          source: 'github-real-commits', 
-          pending: true, 
-          timestamp: Date.now(),
-          reliable: true 
-        }
-      };
-
-      try {
-        await redis.set(cacheKey, highReliabilityResult, { ex: 300 }); // Cache for 5 mins while pending
-        await redis.set(lastGoodCacheKey, highReliabilityResult, { ex: 86400 });
-      } catch (redisErr) {
-        console.warn(`[GitHub Service] Redis set error: ${redisErr}`);
-      }
-      return highReliabilityResult;
+      throw new Error("GitHub statistics are still being calculated by GitHub. Please refresh in a few moments.");
 
     } catch (error: any) {
-      console.warn(`[GitHub Service] Contributor stats warning for ${owner}/${repo}: ${error.message}`);
-      return { status: error.status || 500, data: [], meta: { source: 'error' } };
+      console.warn(`[GitHub Service] Stats error for ${owner}/${repo}: ${error.message}`);
+      // Try to return last known good data if available
+      try {
+        const lastGood = await redis.get<any>(lastGoodCacheKey);
+        if (lastGood) {
+          console.log(`[GitHub Service] Returning STALE official stats as fallback for ${owner}/${repo}`);
+          return { ...lastGood, meta: { ...lastGood.meta, stale: true } };
+        }
+      } catch (e) {}
+      
+      return { status: error.status || 500, data: [], meta: { source: 'error', message: error.message } };
     } finally {
       activeStatsRequests.delete(cacheKey);
     }
