@@ -530,13 +530,15 @@ const ProjectDashboard = () => {
     if (teamStatsData?.members) {
       return teamStatsData.members.map((m: any) => ({
         name: m.name,
-        contribution: m.commits
-      })).sort((a: any, b: any) => b.contribution - a.contribution);
+        percentage: m.contribPercentage,
+        commits: m.commits
+      })).sort((a: any, b: any) => b.percentage - a.percentage);
     }
     
     return teamMembersList.map((m: any) => ({
       name: m.name,
-      contribution: m.contribution
+      percentage: m.contribution || 0,
+      commits: 0
     }));
   }, [teamStatsData, teamMembersList]);
 
@@ -619,28 +621,33 @@ const ProjectDashboard = () => {
           Back to Projects
         </Button>
         
-        <div className="flex justify-between items-start">
-          <div className="flex-1">
-            <div className="flex items-center gap-3">
-              <h1 className="text-3xl font-bold tracking-tight">{project.title}</h1>
-              {project.name && (
-                <Badge variant="outline" className="bg-muted text-muted-foreground border-muted font-medium">
-                  {project.name}
-                </Badge>
-              )}
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
+          <div className="flex-1 space-y-4">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-3xl md:text-4xl lg:text-5xl font-black tracking-tighter leading-[1.1] text-foreground">
+                  {project.title}
+                </h1>
+                {project.name && (
+                  <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 font-bold uppercase tracking-widest text-[10px] px-3 py-1">
+                    {project.name}
+                  </Badge>
+                )}
+              </div>
+              <p className="text-sm md:text-base text-muted-foreground max-w-4xl leading-relaxed">
+                {project.description}
+              </p>
             </div>
-            <p className="text-muted-foreground mt-2 max-w-3xl line-clamp-3 leading-relaxed">
-              {project.description}
-            </p>
           </div>
 
           {(isLead && !isReadOnly) && (
-            <Dialog>
-              <DialogTrigger asChild>
-                <Button variant="outline" size="icon" className="h-10 w-10 shrink-0">
-                  <Settings size={18} />
-                </Button>
-              </DialogTrigger>
+            <div className="shrink-0">
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button variant="outline" size="icon" className="h-12 w-12 rounded-xl bg-card/50 border-border/50 hover:border-primary/50 transition-all shadow-sm">
+                    <Settings size={20} />
+                  </Button>
+                </DialogTrigger>
               <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
                 <DialogHeader className="p-6 pb-2">
                   <DialogTitle className="text-2xl font-bold">Project Settings</DialogTitle>
@@ -670,11 +677,12 @@ const ProjectDashboard = () => {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
-          )}
-        </div>
+          </div>
+        )}
       </div>
-      
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+    </div>
+
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
         {/* Project Progress */}
         <Card className="bg-card/40 border-primary/10 -md shadow-sm border border-border/50 overflow-hidden group hover:border-primary/30 transition-all duration-300">
           <CardContent className="p-3 sm:p-5 flex flex-col items-center justify-between h-[180px] sm:h-[210px] relative">
@@ -929,13 +937,16 @@ const ProjectDashboard = () => {
                         <PieChart margin={{ bottom: 20 }}>
                           <Pie
                             data={teamContribution}
-                            dataKey="contribution"
+                            dataKey="percentage"
                             nameKey="name"
                             cx="50%"
                             cy="50%"
                             innerRadius={45}
                             outerRadius={65}
-                            label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
+                            label={({ percent }) => {
+                              const val = percent * 100;
+                              return val > 0 && val < 1 ? `${val.toFixed(1)}%` : `${val.toFixed(0)}%`;
+                            }}
                             labelLine={true}
                             stroke="none"
                           >
@@ -944,7 +955,16 @@ const ProjectDashboard = () => {
                             ))}
                           </Pie>
                           <Tooltip 
-                            formatter={(value) => `${value} commits`}
+                            formatter={(value, name, props: any) => {
+                              const commits = props.payload.commits;
+                              return [
+                                <div key={name} className="flex flex-col gap-1">
+                                  <span className="text-white font-bold">{value}% overall impact</span>
+                                  <span className="text-muted-foreground text-[10px]">{commits} total commits</span>
+                                </div>,
+                                null
+                              ];
+                            }}
                             contentStyle={{ 
                               backgroundColor: '#111827', 
                               border: '1px solid rgba(139, 92, 246, 0.2)', 

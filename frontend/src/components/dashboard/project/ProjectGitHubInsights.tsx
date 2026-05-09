@@ -190,7 +190,7 @@ const ProjectGitHubInsights = ({ projectId, projectRepository, isGithubAppConnec
             </CardHeader>
             <CardContent className="h-[240px] pt-4">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={insights.activityData}>
+                <AreaChart data={insights.activityData} margin={{ top: 10, right: 30, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
@@ -204,8 +204,10 @@ const ProjectGitHubInsights = ({ projectId, projectRepository, isGithubAppConnec
                     tickFormatter={(val) => val.split('-').slice(1).join('/')}
                     stroke="hsl(var(--muted-foreground))"
                     interval={0}
+                    axisLine={false}
+                    tickLine={false}
                   />
-                  <YAxis fontSize={10} stroke="hsl(var(--muted-foreground))" />
+                  <YAxis fontSize={10} stroke="hsl(var(--muted-foreground))" axisLine={false} tickLine={false} />
                   <Tooltip 
                     contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', borderRadius: '8px', fontSize: '12px' }}
                     labelStyle={{ fontWeight: 'bold' }}
@@ -233,15 +235,17 @@ const ProjectGitHubInsights = ({ projectId, projectRepository, isGithubAppConnec
             </CardHeader>
             <CardContent className="h-[220px]">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
+                <PieChart margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
                   <Pie
                     data={languageData}
                     cx="50%"
-                    cy="45%"
-                    innerRadius={60}
+                    cy="50%"
+                    innerRadius={50}
                     outerRadius={80}
-                    paddingAngle={5}
+                    paddingAngle={2}
                     dataKey="value"
+                    minAngle={15}
+                    stroke="none"
                   >
                     {languageData.map((_entry, index) => (
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
@@ -249,12 +253,13 @@ const ProjectGitHubInsights = ({ projectId, projectRepository, isGithubAppConnec
                   </Pie>
                   <Tooltip 
                     formatter={(value: number) => [`${(value / 1024).toFixed(1)} KB`, 'Size']}
+                    contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', borderRadius: '8px', fontSize: '12px' }}
                   />
                   <Legend 
                     verticalAlign="bottom" 
                     align="center"
                     iconType="circle"
-                    wrapperStyle={{ fontSize: '10px', paddingTop: '10px' }}
+                    wrapperStyle={{ fontSize: '10px', paddingTop: '15px' }}
                   />
                 </PieChart>
               </ResponsiveContainer>

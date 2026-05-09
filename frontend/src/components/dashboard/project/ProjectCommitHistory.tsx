@@ -215,41 +215,44 @@ const ProjectCommitHistory = ({ repoUrl, projectId }: ProjectCommitHistoryProps)
             
             <div className="divide-y divide-muted/30">
               {dateCommits.map((commit: any) => (
-                <div key={commit.sha} className="p-4 px-6 hover:bg-primary/[0.03] transition-all group flex items-start justify-between gap-4">
-                  <div className="flex gap-4">
-                    <Avatar className="h-8 w-8 mt-1 border border-muted shadow-sm ring-1 ring-background">
-                      <AvatarImage src={commit.author.avatar} />
-                      <AvatarFallback className="bg-muted text-[10px] font-bold">{commit.author.login[0]}</AvatarFallback>
-                    </Avatar>
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                         <h4 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors cursor-pointer line-clamp-1">
-                           {commit.message}
-                         </h4>
-                         <div className="flex items-center gap-1 text-[10px] items-center text-green-500 bg-green-500/10 border border-green-500/20 px-2 py-0.5 rounded-full font-bold">
-                           <CheckCircle2 size={10} />
-                           <span>1/1</span>
-                         </div>
-                      </div>
-                      <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                        <span className="font-bold text-foreground/80 hover:text-primary transition-colors cursor-pointer">{commit.author.login}</span>
-                        <span className="opacity-60 font-medium">committed on {format(new Date(commit.date), 'MMM d, yyyy')}</span>
+                <div key={commit.sha} className="p-4 sm:p-6 hover:bg-primary/[0.03] transition-all group">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                    <div className="flex gap-3 sm:gap-4 flex-1 min-w-0">
+                      <Avatar className="h-8 w-8 sm:h-10 sm:w-10 mt-1 border border-muted shadow-sm ring-1 ring-background shrink-0">
+                        <AvatarImage src={commit.author.avatar} />
+                        <AvatarFallback className="bg-muted text-[10px] font-bold">{commit.author.login[0]}</AvatarFallback>
+                      </Avatar>
+                      <div className="space-y-1.5 flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                           <h4 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors cursor-pointer break-words leading-snug">
+                             {commit.message}
+                           </h4>
+                           <div className="flex items-center gap-1 text-[9px] text-green-500 bg-green-500/10 border border-green-500/20 px-1.5 py-0.5 rounded-full font-black uppercase tracking-tight">
+                             <CheckCircle2 size={10} />
+                             <span>Verified</span>
+                           </div>
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                          <span className="font-bold text-foreground/80 hover:text-primary transition-colors cursor-pointer">{commit.author.login}</span>
+                          <span className="opacity-60 font-medium">committed on {format(new Date(commit.date), 'MMM d, yyyy')}</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-2 shrink-0 opacity-80 group-hover:opacity-100 transition-opacity">
-                    <div className="flex items-center gap-1 bg-muted/50 hover:bg-muted/80 transition-colors px-2 py-1 rounded-md font-mono text-[11px] border border-muted/50">
-                       <span className="text-muted-foreground tracking-tight">{commit.sha.substring(0, 7)}</span>
-                       <Button variant="ghost" size="icon" className="h-4 w-4 hover:bg-background/80" onClick={() => copyToClipboard(commit.sha)}>
-                         <Copy size={10} />
-                       </Button>
+                    <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 mt-2 sm:mt-0 pt-2 sm:pt-0 border-t border-muted/20 sm:border-none">
+                      <div className="flex items-center gap-1 bg-muted/50 hover:bg-muted/80 transition-colors px-2 py-1 rounded-md font-mono text-[11px] border border-muted/50">
+                         <span className="text-muted-foreground tracking-tight">{commit.sha.substring(0, 7)}</span>
+                         <Button variant="ghost" size="icon" className="h-4 w-4 hover:bg-background/80" onClick={() => copyToClipboard(commit.sha)}>
+                           <Copy size={10} />
+                         </Button>
+                      </div>
+                      <Button variant="outline" size="sm" className="h-8 gap-2 bg-background/50 border-muted group-hover:bg-primary/10 group-hover:border-primary/30 transition-all text-xs" asChild>
+                        <a href={commit.url} target="_blank" rel="noreferrer">
+                          <span className="sm:hidden">View Detail</span>
+                          <ExternalLink size={14} />
+                        </a>
+                      </Button>
                     </div>
-                    <Button variant="outline" size="icon" className="h-8 w-8 bg-background/50 border-muted group-hover:bg-primary/10 group-hover:border-primary/30 transition-all" asChild>
-                      <a href={commit.url} target="_blank" rel="noreferrer" title="View on GitHub">
-                        <ExternalLink size={14} />
-                      </a>
-                    </Button>
                   </div>
                 </div>
               ))}

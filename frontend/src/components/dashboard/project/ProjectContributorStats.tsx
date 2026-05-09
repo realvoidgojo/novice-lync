@@ -64,6 +64,7 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
     refetchInterval: (query) => {
       const isPending = query.state.data?.meta?.pending;
       
+      if (isPending === false) return false;
       if (isPending) return 5000;
       if (query.state.data === null && !query.state.error) return 3000;
       
@@ -123,6 +124,24 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
     const data = Array.isArray(stats) ? stats : stats?.data;
     if (!data || !Array.isArray(data)) return 0;
     return data.reduce((acc, c: any) => acc + c.total, 0);
+  }, [stats]);
+
+  const totalAdditions = useMemo(() => {
+    const data = Array.isArray(stats) ? stats : stats?.data;
+    if (!data || !Array.isArray(data)) return 0;
+    return data.reduce((acc, c: any) => acc + (c.weeks?.reduce((wAcc: number, w: any) => wAcc + (w.a || 0), 0) || 0), 0);
+  }, [stats]);
+
+  const totalDeletions = useMemo(() => {
+    const data = Array.isArray(stats) ? stats : stats?.data;
+    if (!data || !Array.isArray(data)) return 0;
+    return data.reduce((acc, c: any) => acc + (c.weeks?.reduce((wAcc: number, w: any) => wAcc + (w.d || 0), 0) || 0), 0);
+  }, [stats]);
+
+  const totalContributors = useMemo(() => {
+    const data = Array.isArray(stats) ? stats : stats?.data;
+    if (!data || !Array.isArray(data)) return 0;
+    return data.length;
   }, [stats]);
 
   const isActuallyLoading = isLoading || (stats === null && !isError);
@@ -187,81 +206,77 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
   return (
     <div className="space-y-8 pb-8">
       {/* Quick Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card className="bg-gradient-to-br from-background/80 to-primary/5 border-primary/20">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="bg-card/40 border-primary/10 shadow-sm border border-border/50 hover:border-primary/30 transition-all duration-300">
           <CardContent className="pt-6">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Contributors</p>
-              <Users className="text-primary h-5 w-5" />
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70">Contributors</p>
+              <Users className="text-primary h-4 w-4" />
             </div>
-            <div className="text-3xl font-bold">{Array.isArray(stats) ? stats.length : 0}</div>
-            <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
+            <div className="text-2xl sm:text-3xl font-black tracking-tight">{totalContributors}</div>
+            <p className="text-[10px] text-muted-foreground mt-2 flex items-center gap-1 font-medium">
               <TrendingUp className="h-3 w-3 text-green-500" /> Active authors
             </p>
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-background/80 to-blue-500/5 border-blue-500/20">
+        <Card className="bg-card/40 border-blue-500/10 shadow-sm border border-border/50 hover:border-blue-500/30 transition-all duration-300">
           <CardContent className="pt-6">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Total Commits</p>
-              <GitCommit className="text-blue-500 h-5 w-5" />
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70">Total Commits</p>
+              <GitCommit className="text-blue-500 h-4 w-4" />
             </div>
-            <div className="text-3xl font-bold">{totalCommits}</div>
-            <p className="text-xs text-muted-foreground mt-2">Total development cycles</p>
+            <div className="text-2xl sm:text-3xl font-black tracking-tight">{totalCommits}</div>
+            <p className="text-[10px] text-muted-foreground mt-2 font-medium">Total development cycles</p>
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-background/80 to-green-500/5 border-green-500/20">
+        <Card className="bg-card/40 border-green-500/10 shadow-sm border border-border/50 hover:border-green-500/30 transition-all duration-300">
           <CardContent className="pt-6">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Additions</p>
-              <Plus className="text-green-500 h-5 w-5" />
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70">Additions</p>
+              <Plus className="text-green-500 h-4 w-4" />
             </div>
-            <div className="text-3xl font-bold text-green-500">
-              {Array.isArray(stats) 
-                ? stats.reduce((acc, c) => acc + (c.weeks?.reduce((wAcc: number, w: any) => wAcc + (w.a || 0), 0) || 0), 0).toLocaleString() 
-                : "0"}
+            <div className="text-2xl sm:text-3xl font-black tracking-tight text-green-500">
+              {totalAdditions.toLocaleString()}
             </div>
-            <p className="text-xs text-muted-foreground mt-2">Lines of code added</p>
+            <p className="text-[10px] text-muted-foreground mt-2 font-medium">Lines of code added</p>
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-background/80 to-red-500/5 border-red-500/20">
+        <Card className="bg-card/40 border-red-500/10 shadow-sm border border-border/50 hover:border-red-500/30 transition-all duration-300">
           <CardContent className="pt-6">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Deletions</p>
-              <Minus className="text-red-500 h-5 w-5" />
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70">Deletions</p>
+              <Minus className="text-red-500 h-4 w-4" />
             </div>
-            <div className="text-3xl font-bold text-red-500">
-              {Array.isArray(stats) 
-                ? stats.reduce((acc, c) => acc + (c.weeks?.reduce((wAcc: number, w: any) => wAcc + (w.d || 0), 0) || 0), 0).toLocaleString() 
-                : "0"}
+            <div className="text-2xl sm:text-3xl font-black tracking-tight text-red-500">
+              {totalDeletions.toLocaleString()}
             </div>
-            <p className="text-xs text-muted-foreground mt-2">Lines of code removed</p>
+            <p className="text-[10px] text-muted-foreground mt-2 font-medium">Lines of code removed</p>
           </CardContent>
         </Card>
       </div>
 
       {/* Main Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2 overflow-hidden border shadow-sm border border-border/40 bg-background/50 -md">
-          <CardHeader className="border-b border-muted/50 pb-4">
+        <Card className="lg:col-span-2 overflow-hidden border shadow-sm border-border/40 bg-card/30">
+          <CardHeader className="border-b border-muted/20 pb-4">
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-xl font-bold flex items-center gap-2">
+                <CardTitle className="text-lg font-bold flex items-center gap-2">
                   <Activity className="text-primary h-5 w-5" /> Development Velocity
                 </CardTitle>
-                <CardDescription>Lines of code and commit activity over active weeks</CardDescription>
+                <CardDescription className="text-xs">Lines of code and commit activity over active weeks</CardDescription>
               </div>
-              <Button variant="ghost" size="icon" onClick={() => refetch()} disabled={isRefetching}>
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => refetch()} disabled={isRefetching}>
                 <RefreshCw className={`h-4 w-4 ${isRefetching ? 'animate-spin' : ''}`} />
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="pt-8 h-[450px]">
+          <CardContent className="p-2 sm:p-6 h-[350px] sm:h-[450px]">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={aggregatedWeeklyData}>
+              <ComposedChart data={aggregatedWeeklyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                    <linearGradient id="colorAdd" x1="0" y1="0" x2="0" y2="1">
                      <stop offset="5%" stopColor="#22c55e" stopOpacity={0.1}/>
@@ -275,8 +290,8 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
                   tickFormatter={(val) => val.split(',')[0]}
                   stroke="hsl(var(--muted-foreground))"
                 />
-                <YAxis yAxisId="left" fontSize={10} stroke="hsl(var(--muted-foreground))" />
-                <YAxis yAxisId="right" orientation="right" fontSize={10} stroke="hsl(var(--muted-foreground))" />
+                <YAxis yAxisId="left" fontSize={10} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} />
+                <YAxis yAxisId="right" orientation="right" fontSize={10} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} />
                 <Tooltip 
                   contentStyle={{ 
                     backgroundColor: 'hsl(var(--background))', 
@@ -319,16 +334,16 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden border shadow-sm border border-border/40 bg-background/50 -md">
-          <CardHeader className="border-b border-muted/50 pb-4">
-            <CardTitle className="text-xl font-bold flex items-center gap-2">
+        <Card className="overflow-hidden border shadow-sm border-border/40 bg-card/30">
+          <CardHeader className="border-b border-muted/20 pb-4">
+            <CardTitle className="text-lg font-bold flex items-center gap-2">
               <TrendingUp className="text-blue-500 h-5 w-5" /> Top Contributors
             </CardTitle>
-            <CardDescription>Contribution leaderboard by total commits</CardDescription>
+            <CardDescription className="text-xs">Contribution leaderboard by total commits. Global repository contributions (including external contributors).</CardDescription>
           </CardHeader>
-          <CardContent className="pt-8 h-[450px]">
+          <CardContent className="p-2 sm:p-6 h-[350px] sm:h-[450px]">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart layout="vertical" data={topContributors}>
+              <BarChart layout="vertical" data={topContributors} margin={{ top: 5, right: 30, left: -20, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--muted))" />
                 <XAxis type="number" fontSize={10} stroke="hsl(var(--muted-foreground))" />
                 <YAxis 
@@ -360,16 +375,17 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
       </div>
 
       {/* Detailed Contributors Breakdown */}
-      <Card className="overflow-hidden border shadow-sm border border-border/40 bg-background/50 -md">
-        <CardHeader className="border-b border-muted/50">
-          <CardTitle className="text-xl font-bold flex items-center gap-2">
+      <Card className="overflow-hidden border shadow-sm border-border/40 bg-card/30">
+        <CardHeader className="border-b border-muted/20">
+          <CardTitle className="text-lg font-bold flex items-center gap-2">
             <Users className="text-primary h-5 w-5" /> Contributor Breakdown
           </CardTitle>
-          <CardDescription>Detailed contribution metrics per individual</CardDescription>
+          <CardDescription className="text-xs">Detailed contribution metrics per individual</CardDescription>
         </CardHeader>
         <CardContent className="p-0">
-          <Table>
-            <TableHeader className="bg-muted/50">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-muted/50">
               <TableRow>
                 <TableHead className="w-[300px]">Contributor</TableHead>
                 <TableHead className="text-center">Commits</TableHead>
@@ -417,6 +433,7 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
               ))}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
     </div>

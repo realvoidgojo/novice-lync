@@ -125,7 +125,7 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
             name: m.user.fullName,
             githubUsername: m.user.githubUsername,
             avatar: m.user.avatar,
-            contribPercentage: totalCommits > 0 ? Math.round((commits / totalCommits) * 100) : 0,
+            contribPercentage: totalCommits > 0 ? Number(((commits / totalCommits) * 100).toFixed(1)) : 0,
             additions: 0,
             deletions: 0,
             commits
@@ -168,7 +168,7 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
           name: m.user.fullName,
           githubUsername: m.user.githubUsername,
           avatar: m.user.avatar,
-          contribPercentage: totalLoc > 0 ? Math.round((loc / totalLoc) * 100) : 0,
+          contribPercentage: totalLoc > 0 ? Number(((loc / totalLoc) * 100).toFixed(1)) : 0,
           additions,
           deletions,
           commits
@@ -200,7 +200,7 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
             name: m.user.fullName,
             githubUsername: m.user.githubUsername,
             avatar: m.user.avatar,
-            contribPercentage: totalCommits > 0 ? Math.round((commits / totalCommits) * 100) : 0,
+            contribPercentage: totalCommits > 0 ? Number(((commits / totalCommits) * 100).toFixed(1)) : 0,
             additions: 0,
             deletions: 0,
             commits

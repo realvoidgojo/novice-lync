@@ -327,31 +327,45 @@ export async function getRepoContributorStats(installationId: string, owner: str
       // HIGH-RELIABILITY REAL DATA PATH
       console.log(`[GitHub Service] Async stats busy for ${owner}/${repo}. Synthesizing real activity from commit history...`);
       
-      // Fetch up to 300 commits to be more accurate (GitHub stats often busy for new/inactive repos)
-      const [contributorsRes, commitsPage1, commitsPage2, commitsPage3] = await Promise.all([
-        octokit.rest.repos.listContributors({ owner, repo, per_page: 100 }),
+      // Fetch up to 1000 commits for high accuracy (10 pages)
+      const commitPages = await Promise.all([
         octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 1 }),
         octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 2 }).catch(() => ({ data: [] })),
-        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 3 }).catch(() => ({ data: [] }))
+        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 3 }).catch(() => ({ data: [] })),
+        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 4 }).catch(() => ({ data: [] })),
+        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 5 }).catch(() => ({ data: [] })),
+        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 6 }).catch(() => ({ data: [] })),
+        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 7 }).catch(() => ({ data: [] })),
+        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 8 }).catch(() => ({ data: [] })),
+        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 9 }).catch(() => ({ data: [] })),
+        octokit.rest.repos.listCommits({ owner, repo, per_page: 100, page: 10 }).catch(() => ({ data: [] }))
+      ]);
+      
+      const [contributorsRes] = await Promise.all([
+        octokit.rest.repos.listContributors({ owner, repo, per_page: 100 })
       ]);
 
-      const allCommits = [...commitsPage1.data, ...commitsPage2.data, ...commitsPage3.data];
-      const commitShas = allCommits.slice(0, 200).map((c: any) => c.sha); // Detail max 200 to stay fast
-      const commitStatsList: any[] = [];
-      const chunkSize = 20;
+      const allCommits = commitPages.flatMap(p => p.data);
+      // Detail as many as we can without timing out, but prioritize the first 500 for LOC
+      const commitShas = allCommits.slice(0, 500).map((c: any) => c.sha); 
+      const commitStatsMap = new Map<string, any>();
+      const chunkSize = 40; // Increased chunk size for speed
+      
       for (let i = 0; i < commitShas.length; i += chunkSize) {
         const chunk = commitShas.slice(i, i + chunkSize);
         const chunkResults = await Promise.all(chunk.map((sha: string) => 
           octokit.rest.repos.getCommit({ owner, repo, ref: sha }).catch(() => null)
         ));
-        commitStatsList.push(...chunkResults);
+        chunkResults.forEach((res, idx) => {
+          if (res?.data) commitStatsMap.set(chunk[idx], res.data);
+        });
       }
 
       // Group real commits by author and week
       const userWeeklyStats: Record<string, Record<number, { c: number, a: number, d: number }>> = {};
       
-      allCommits.forEach((c: any, index: number) => {
-        const login = c.author?.login || c.commit?.author?.name; // Fallback to name if login missing
+      allCommits.forEach((c: any) => {
+        const login = c.author?.login || c.commit?.author?.name; 
         const dateStr = c.commit?.author?.date;
         if (!login || !dateStr) return;
         
@@ -367,26 +381,28 @@ export async function getRepoContributorStats(installationId: string, owner: str
         
         userWeeklyStats[login][weekTs].c += 1;
         
-        // Match detailed stats if available (only for the first 150 commits)
-        const detailedCommit = index < commitStatsList.length ? commitStatsList[index] : null;
-        if (detailedCommit?.data?.stats) {
-          userWeeklyStats[login][weekTs].a += detailedCommit.data.stats.additions || 0;
-          userWeeklyStats[login][weekTs].d += detailedCommit.data.stats.deletions || 0;
+        const detailedCommit = commitStatsMap.get(c.sha);
+        if (detailedCommit?.stats) {
+          userWeeklyStats[login][weekTs].a += detailedCommit.stats.additions || 0;
+          userWeeklyStats[login][weekTs].d += detailedCommit.stats.deletions || 0;
         }
       });
 
       const resultData = contributorsRes.data.map((c: any) => {
-        const weeks = Object.entries(userWeeklyStats[c.login] || {}).map(([ts, stats]) => ({
+        const weeksMap = userWeeklyStats[c.login] || {};
+        const weeks = Object.entries(weeksMap).map(([ts, stats]) => ({
           w: parseInt(ts),
-          a: stats.a, // LOC additions from detailed stats
-          d: stats.d, // LOC deletions from detailed stats
+          a: stats.a,
+          d: stats.d,
           c: stats.c
         })).sort((a, b) => a.w - b.w);
 
+        const totalCommitsForUser = weeks.reduce((sum, w) => sum + w.c, 0);
+
         return {
           author: { login: c.login, avatar_url: c.avatar_url },
-          total: c.contributions || 0,
-          weeks: weeks.length > 0 ? weeks : [{ w: Math.floor(Date.now() / 1000), a: 0, d: 0, c: c.contributions }]
+          total: totalCommitsForUser || c.contributions || 0,
+          weeks: weeks.length > 0 ? weeks : [{ w: Math.floor(Date.now() / 1000), a: 0, d: 0, c: c.contributions || 0 }]
         };
       });
 
@@ -402,7 +418,8 @@ export async function getRepoContributorStats(installationId: string, owner: str
       };
 
       try {
-        await redis.set(cacheKey, highReliabilityResult, { ex: 30 }); // Retry for full stats soon
+        await redis.set(cacheKey, highReliabilityResult, { ex: 300 }); // Cache for 5 mins while pending
+        await redis.set(lastGoodCacheKey, highReliabilityResult, { ex: 86400 });
       } catch (redisErr) {
         console.warn(`[GitHub Service] Redis set error: ${redisErr}`);
       }

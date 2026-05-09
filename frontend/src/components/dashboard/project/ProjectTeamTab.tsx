@@ -163,8 +163,8 @@ export function ProjectTeamTab({ projectId, repoUrl }: ProjectTeamTabProps) {
                           style={{ width: `${member.contribPercentage}%` }}
                         />
                       </div>
-                      <span className="text-[10px] font-black text-primary w-8 text-right">
-                        {isCompiling ? "..." : `${member.contribPercentage}%`}
+                      <span className="text-[10px] font-black text-primary w-10 text-right">
+                        {isCompiling ? "..." : (member.contribPercentage > 0 && member.contribPercentage < 1 ? `${member.contribPercentage}%` : `${Math.round(member.contribPercentage)}%`)}
                       </span>
                     </div>
                   </div>
@@ -183,7 +183,11 @@ export function ProjectTeamTab({ projectId, repoUrl }: ProjectTeamTabProps) {
                 <BarChart2 className="h-5 w-5 text-primary" />
                 Code Contributions
               </CardTitle>
-              <CardDescription>Lines of code and commit activity per member</CardDescription>
+              <CardDescription>
+                Lines of code and commit activity per member.
+                <br />
+                <span className="italic text-xs">Contributions from registered Novice Lync team members only.</span>
+              </CardDescription>
             </CardHeader>
             <CardContent>
               {isCompiling && !hasGithubData ? (
