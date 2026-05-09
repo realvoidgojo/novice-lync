@@ -7,26 +7,67 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-cert_validator 
-node_modules
-dist
-dist-ssr
-*.local
+# Custom
+cert_validator
 scratch*
 
-# Environment variables
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+.npm/
+.eslintcache
+.stylelintcache
+
+# Environment
 .env
 .env.*
 .env(1)
+env_example
 
+# Capacitor / Android
+frontend/android/app/build/
+frontend/android/.gradle/
+frontend/android/local.properties
+frontend/android/captures/
+frontend/android/*.iml
+frontend/android/.externalNativeBuild
+frontend/android/.cxx/
+frontend/android/release/
+*.apk
+*.aar
+*.jks
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
+# Capacitor / iOS
+frontend/ios/App/DerivedData/
+frontend/ios/App/build/
+frontend/ios/App/Pods/
+frontend/ios/App/.xcworkspace/
+frontend/ios/App/*.xcworkspace/
+!frontend/ios/App/*.xcworkspace/contents.xcworkspacedata
+frontend/ios/App/*.xcodeproj/project.xcworkspace/
+frontend/ios/App/*.xcodeproj/xcuserdata/
+frontend/ios/App/App/Assets.xcassets/AppIcon.appiconset/*.png
+!frontend/ios/App/App/Assets.xcassets/AppIcon.appiconset/Contents.json
+
+# System Files
 .DS_Store
+Thumbs.db
+desktop.ini
+
+# IDEs
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+.idea/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+
+# Temporary files
+*.tmp
+*.temp
