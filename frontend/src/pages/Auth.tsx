@@ -69,7 +69,7 @@ const Auth = () => {
       
       {/* Right side - Auth Form */}
       <div className="w-full lg:w-1/2 flex flex-col relative bg-background">
-        <div className="lg:hidden p-6 absolute top-0 left-0 w-full flex justify-between items-center z-10">
+        <div className="lg:hidden p-6 w-full flex justify-center items-center z-10">
           <Link to="/" className="flex items-center gap-2">
             <img src="/logo_title_dark.png" alt="Novice Lync" className="h-8 w-auto" />
           </Link>

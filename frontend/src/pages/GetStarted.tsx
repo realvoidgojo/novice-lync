@@ -199,25 +199,25 @@ const GetStarted = () => {
 
   if (!userType) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 relative">
+      <div className="min-h-screen flex flex-col items-center md:justify-center p-6 pt-12 md:pt-6 pb-12 relative">
         <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-secondary/10 -z-10" />
-        <Link to="/" className="absolute top-8 left-8 flex items-center gap-2">
+        <Link to="/" className="md:absolute top-8 md:left-8 flex items-center gap-2 mb-8 md:mb-0">
           <img src="/logo_title_dark.png" alt="Novice Lync" className="h-10 w-auto" />
         </Link>
 
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center max-w-lg mb-12">
-          <h1 className="text-4xl font-bold mb-4">Welcome aboard!</h1>
-          <p className="text-lg text-muted-foreground">To provide you with the best tailored experience, please select how you will be using Novice Lync.</p>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center max-w-lg mb-8 md:mb-12">
+          <h1 className="text-3xl md:text-4xl font-bold mb-4">Welcome aboard!</h1>
+          <p className="text-base md:text-lg text-muted-foreground px-4">To provide you with the best tailored experience, please select how you will be using Novice Lync.</p>
         </motion.div>
 
         <div className="grid md:grid-cols-2 gap-6 max-w-3xl w-full">
           <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
             <div 
               onClick={() => setUserType("student")}
-              className="glass p-8 rounded-xl cursor-pointer hover:border-primary/50 transition-all text-center h-full flex flex-col items-center justify-center"
+              className="glass p-6 md:p-8 rounded-xl cursor-pointer hover:border-primary/50 transition-all text-center h-full flex flex-col items-center justify-center"
             >
               <div className="w-20 h-20 bg-primary/20 rounded-full flex items-center justify-center mb-6">
-                <img src="/header_logo.png" alt="Student" className="w-12 h-12 object-contain" />
+                <GraduationCap size={40} className="text-primary" />
               </div>
               <h2 className="text-2xl font-bold mb-2">Student</h2>
               <p className="text-muted-foreground text-sm">Join to find teammates, display your projects, participate in hackathons, and expand your skills.</p>
@@ -227,7 +227,7 @@ const GetStarted = () => {
           <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
             <div 
               onClick={() => setUserType("mentor")}
-              className="glass p-8 rounded-xl cursor-pointer hover:border-primary/50 transition-all text-center h-full flex flex-col items-center justify-center"
+              className="glass p-6 md:p-8 rounded-xl cursor-pointer hover:border-primary/50 transition-all text-center h-full flex flex-col items-center justify-center"
             >
               <div className="w-20 h-20 bg-indigo-500/20 rounded-full flex items-center justify-center mb-6">
                 <Users size={40} className="text-indigo-500" />
@@ -243,7 +243,7 @@ const GetStarted = () => {
 
   const renderStudentWizard = () => {
     return (
-      <div className="w-full max-w-lg mx-auto glass p-8 rounded-xl relative overflow-hidden">
+      <div className="w-full max-w-lg mx-auto glass p-6 md:p-8 rounded-xl relative overflow-hidden">
         {/* Step Indicator */}
         <div className="flex justify-between items-center mb-8 relative">
           <div className="absolute top-1/2 left-0 right-0 h-1 bg-border -translate-y-1/2 -z-10" />
@@ -405,7 +405,7 @@ const GetStarted = () => {
 
   const renderStaffForm = () => {
     return (
-      <div className="w-full max-w-md mx-auto glass p-8 rounded-xl relative overflow-hidden">
+      <div className="w-full max-w-md mx-auto glass p-6 md:p-8 rounded-xl relative overflow-hidden">
         <h3 className="text-2xl font-bold mb-6 text-gradient-secondary">Staff Registration</h3>
         <form onSubmit={handleStaffSubmit} className="space-y-4">
           <div className="grid gap-2">
@@ -453,7 +453,7 @@ const GetStarted = () => {
 
   const renderMentorForm = () => {
     return (
-      <div className="w-full max-w-lg mx-auto glass p-8 rounded-xl relative overflow-hidden">
+      <div className="w-full max-w-lg mx-auto glass p-6 md:p-8 rounded-xl relative overflow-hidden">
         <h3 className="text-2xl font-bold mb-6 text-indigo-500">Mentor Registration</h3>
         <form onSubmit={handleMentorSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
@@ -515,6 +515,9 @@ const GetStarted = () => {
   return (
     <div className="min-h-screen flex flex-col relative w-full pt-20 pb-12">
       <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-secondary/5 -z-10" />
+      <Link to="/" className="absolute top-8 left-8 hidden md:flex items-center gap-2">
+        <img src="/logo_title_dark.png" alt="Novice Lync" className="h-10 w-auto" />
+      </Link>
       <div className="w-full flex items-center justify-center px-4">
         {userType === "student" ? renderStudentWizard() : 
          userType === "staff" ? renderStaffForm() : renderMentorForm()}
