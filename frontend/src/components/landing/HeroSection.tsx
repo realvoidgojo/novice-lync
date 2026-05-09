@@ -14,8 +14,8 @@ const HeroSection = () => {
 
   const checkBackendStatus = async () => {
     setIsLoadingStatus(true);
+    const backendUrl = import.meta.env.VITE_BACKEND || 'https://novice-lync.onrender.com';
     try {
-      const backendUrl = import.meta.env.VITE_BACKEND || 'http://localhost:5000';
       const response = await fetch(backendUrl);
       const data = await response.json();
       
@@ -25,7 +25,7 @@ const HeroSection = () => {
         setBackendStatus(`${response.status} - ${response.statusText}`);
       }
     } catch (error) {
-      setBackendStatus('Error: Could not connect to backend');
+      setBackendStatus(`Error: Could not connect to ${backendUrl}`);
     } finally {
       setIsLoadingStatus(false);
     }

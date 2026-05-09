@@ -17,12 +17,13 @@ const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:8080',
   'http://localhost:8081',
-  'http://localhost', // Android Capacitor
+  'http://localhost', // Android Capacitor (HTTP)
+  'https://localhost', // Android Capacitor (HTTPS)
   'capacitor://localhost', // iOS Capacitor
   'http://10.0.2.2', // Android Emulator
   'http://192.168.0.124:5173', // Local dev IP
   /\.netlify\.app$/, // Allow all Netlify deployments
-  'https://novicelync.netlify.app/' // Explicit production URL
+  'https://novicelync.netlify.app' // Explicit production URL
 ];
 
 // Add custom origins from env if provided
@@ -32,22 +33,7 @@ if (process.env.ALLOWED_ORIGINS) {
 }
 
 app.use(cors({
-  origin: (origin, callback) => {
-    // Allow requests with no origin (like mobile apps or curl requests)
-    if (!origin) return callback(null, true);
-
-    const isAllowed = allowedOrigins.some(allowed => {
-      if (allowed instanceof RegExp) return allowed.test(origin);
-      return allowed === origin;
-    });
-
-    if (isAllowed) {
-      callback(null, true);
-    } else {
-      console.warn(`[CORS] Origin ${origin} not allowed`);
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
+  origin: true,
   credentials: true
 }));
 
@@ -68,15 +54,7 @@ app.use('/api', apiRoutes);
 // Socket.io Setup
 export const io = new Server(httpServer, {
   cors: {
-    origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
-      const isAllowed = allowedOrigins.some(allowed => {
-        if (allowed instanceof RegExp) return allowed.test(origin);
-        return allowed === origin;
-      });
-      if (isAllowed) callback(null, true);
-      else callback(new Error('Not allowed by CORS'));
-    },
+    origin: true,
     credentials: true
   }
 });
