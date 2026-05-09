@@ -11,17 +11,43 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const httpServer = createServer(app);
 
+const FRONTEND_URL = process.env.FRONTEND_URL || 'https://novicelync.netlify.app';
 const allowedOrigins = [
+  FRONTEND_URL,
   'http://localhost:5173',
   'http://localhost:8080',
   'http://localhost:8081',
-  /\.vercel\.app$/, // Allow all Vercel deployments
+  'http://localhost', // Android Capacitor
+  'capacitor://localhost', // iOS Capacitor
+  'http://10.0.2.2', // Android Emulator
+  'http://192.168.0.124:5173', // Local dev IP
   /\.netlify\.app$/, // Allow all Netlify deployments
-  'https://lync-spark-connect.vercel.app' // Optional: explicit production URL
+  'https://novicelync.netlify.app/' // Explicit production URL
 ];
 
+// Add custom origins from env if provided
+if (process.env.ALLOWED_ORIGINS) {
+  const customOrigins = process.env.ALLOWED_ORIGINS.split(',');
+  allowedOrigins.push(...customOrigins);
+}
+
 app.use(cors({
-  origin: allowedOrigins,
+  origin: (origin, callback) => {
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) return callback(null, true);
+
+    const isAllowed = allowedOrigins.some(allowed => {
+      if (allowed instanceof RegExp) return allowed.test(origin);
+      return allowed === origin;
+    });
+
+    if (isAllowed) {
+      callback(null, true);
+    } else {
+      console.warn(`[CORS] Origin ${origin} not allowed`);
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   credentials: true
 }));
 
@@ -42,7 +68,15 @@ app.use('/api', apiRoutes);
 // Socket.io Setup
 export const io = new Server(httpServer, {
   cors: {
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      const isAllowed = allowedOrigins.some(allowed => {
+        if (allowed instanceof RegExp) return allowed.test(origin);
+        return allowed === origin;
+      });
+      if (isAllowed) callback(null, true);
+      else callback(new Error('Not allowed by CORS'));
+    },
     credentials: true
   }
 });
@@ -56,7 +90,7 @@ io.on('connection', (socket) => {
   if (userId && userId !== "undefined") {
     userSocketMap.set(userId, socket.id);
     console.log(`[Socket] User ${userId} connected (${socket.id})`);
-    
+
     // Broadcast updated online users list
     io.emit('online_users', Array.from(userSocketMap.keys()));
   }
@@ -69,7 +103,7 @@ io.on('connection', (socket) => {
       if (userSocketMap.get(userId) === socket.id) {
         userSocketMap.delete(userId);
         console.log(`[Socket] User ${userId} disconnected`);
-        
+
         // Broadcast updated online users list
         io.emit('online_users', Array.from(userSocketMap.keys()));
       }
@@ -93,5 +127,5 @@ app.get('/health', (req, res) => {
 httpServer.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
 });
- 
- 
+
+

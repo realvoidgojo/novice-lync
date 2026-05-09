@@ -52,11 +52,11 @@ const getInstallationIdForRepo = async (user: any, repoUrl: string, projectId?: 
 
 export const handleGithubCallback = async (req: Request, res: Response) => {
   const { installation_id, setup_action, code, state } = req.query;
-  const returnUrl = process.env.FRONTEND_URL || 'http://localhost:8080';
+  const returnUrl = process.env.FRONTEND_URL || 'https://novicelync.netlify.app';
 
   try {
     // If this was initiated from the student wizard (standard OAuth flow)
-    // The state contains the exact frontend origin (localhost or vercel) so we redirect perfectly back
+    // The state contains the exact frontend origin (localhost or netlify) so we redirect perfectly back
     if (state && typeof state === 'string' && state.startsWith('http') && code) {
       const parts = state.split('|');
       const origin = parts[0];
@@ -507,12 +507,12 @@ export const getProjectContributorStats = async (req: Request, res: Response): P
     }
 
     const [, owner, repo] = match;
-    
+
     // If not forcing fallback, try to get real stats first
     let stats = { status: 202, data: [] };
     if (fallback !== 'true') {
       stats = await getRepoContributorStats(installationId, owner as string, repo as string);
-      
+
       // If we got real data (200 OK), return it immediately
       if (stats.status === 200 && Array.isArray(stats.data) && stats.data.length > 0) {
         res.status(200).json(stats.data);
@@ -528,11 +528,11 @@ export const getProjectContributorStats = async (req: Request, res: Response): P
 
     // Fallback logic (triggered if fallback=true, or if GitHub returned empty 200, or if we gave up on 202)
     console.log(`[GitHub Controller] Triggering fallback for ${owner}/${repo} (forced: ${fallback === 'true'})...`);
-    
+
     try {
       const commitData = await getRepoCommits(installationId, owner as string, repo as string, {}, 100, 1);
       const collaborators = await getRepoCollaborators(installationId, owner as string, repo as string);
-      
+
       const commitsByLogin: Record<string, number> = {};
       commitData.commits.forEach((c: any) => {
         const login = c.author?.login;
