@@ -249,6 +249,8 @@ model Message {
   senderPublicKeyAtSend  String? @db.Text
   receiverPublicKeyAtSend String? @db.Text
   encryptionVersion     Int     @default(1)
+  isDeletedForEveryone Boolean  @default(false)
+  deletedBy            String[] @default([])
   receiver   User     @relation("ReceivedMessages", fields: [receiverId], references: [id])
   sender     User     @relation("SentMessages", fields: [senderId], references: [id])
 }

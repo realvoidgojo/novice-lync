@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
-import { getRepoInsights, getRepoCommits, getRepoContributorStats } from '../services/github.service.js';
-import { startOfWeek, endOfWeek, subWeeks, format, subMonths, startOfMonth } from 'date-fns';
+import { getRepoInsights, getRepoCommits, getRepoContributorStats, getRepoInfo } from '../services/github.service.js';
+import { startOfWeek, endOfWeek, subWeeks, format, subMonths, startOfMonth, differenceInWeeks } from 'date-fns';
 import { calculateProjectProgress } from '../utils/progress.js';
 import { NotificationService } from '../services/notification.service.js';
 
@@ -321,6 +321,9 @@ export const getTeamProjectOverview = async (req: any, res: Response): Promise<v
     if (!installationId || !match) {
       res.json({
         githubConnected: false,
+        projectTitle: team.projects.title,
+        teamName: team.name,
+        repoUrl: team.projects.githubRepo,
         insights: null,
         contributions: team.members.map(m => ({
           name: m.user.fullName,
@@ -375,6 +378,9 @@ export const getTeamProjectOverview = async (req: any, res: Response): Promise<v
 
     res.json({
       githubConnected: true,
+      projectTitle: team.projects.title,
+      teamName: team.name,
+      repoUrl: team.projects.githubRepo,
       insights,
       contributions,
       milestones: team.projects.milestones, 
@@ -406,13 +412,125 @@ export const getWeeklyLogs = async (req: any, res: Response): Promise<void> => {
       return;
     }
 
-    const repoUrl = team.projects.githubRepo;
+    const project = team.projects;
+    const repoUrl = project.githubRepo;
     const match = repoUrl?.match(/github\.com\/([^/]+)\/([^/.]+)/);
     const installationId = team.lead?.githubInstallationId;
 
+    if (!installationId || !match) {
+      res.json({
+        githubConnected: false,
+        logs: team.weeklyLogs
+      });
+      return;
+    }
+
+    const owner = match[1]!;
+    const repo = match[2]!;
+
+    // Dynamic week generation: Start from project start date
+    let projectStartDate = project.startDate;
+    if (!projectStartDate) {
+      try {
+        const repoInfo = await getRepoInfo(installationId, owner, repo);
+        projectStartDate = new Date(repoInfo.created_at);
+      } catch (e) {
+        projectStartDate = project.createdAt;
+      }
+    }
+
+    const currentWeekStart = startOfWeek(new Date(), { weekStartsOn: 0 });
+    const projectWeekStart = startOfWeek(new Date(projectStartDate!), { weekStartsOn: 0 });
+    
+    // Calculate total weeks since project started.
+    const totalWeeks = Math.min(Math.max(differenceInWeeks(currentWeekStart, projectWeekStart), 0), 156);
+    const weekOffsets = Array.from({ length: totalWeeks + 1 }, (_, i) => i);
+
+    const logPromises = weekOffsets.map(async (i) => {
+      const weekDate = subWeeks(new Date(), i);
+      const tempStart = startOfWeek(weekDate, { weekStartsOn: 0 });
+      const weekStart = new Date(Date.UTC(tempStart.getFullYear(), tempStart.getMonth(), tempStart.getDate()));
+      const weekStartStr = format(tempStart, 'yyyy-MM-dd');
+      const tempEnd = endOfWeek(weekDate, { weekStartsOn: 0 });
+      const weekEnd = new Date(Date.UTC(tempEnd.getFullYear(), tempEnd.getMonth(), tempEnd.getDate(), 23, 59, 59));
+
+      // Fuzzy matching: find log within 1.5 days of calculated weekStart to recover old Monday-start data
+      let log = (team.weeklyLogs as any[]).find(l => {
+        const logDate = new Date(l.weekStart);
+        const diffDays = Math.abs((logDate.getTime() - weekStart.getTime()) / (1000 * 60 * 60 * 24));
+        return diffDays < 1.5;
+      });
+
+      const isCurrentWeek = weekStartStr === format(currentWeekStart, 'yyyy-MM-dd');
+      
+      // If no log, or it's current week (so we refresh it), or it's "stale" (placeholder summary)
+      const isStale = !log || !log.summary || log.summary.includes("Analysis pending");
+
+      if (isStale || isCurrentWeek) {
+        try {
+          // Fetch specifically for this week's range with wide timezone coverage
+          const since = new Date(weekStart.getTime() - (12 * 60 * 60 * 1000)).toISOString();
+          const until = new Date(weekEnd.getTime() + (12 * 60 * 60 * 1000)).toISOString();
+          
+          const commitData = await getRepoCommits(installationId, owner, repo, { since, until }, 100);
+          const commits = commitData.commits || [];
+
+          if (commits.length > 0) {
+            const commitsByMember: Record<string, number> = {};
+            commits.forEach((c: any) => {
+              const author = (c.author?.login || c.author?.name || 'Unknown').trim();
+              commitsByMember[author] = (commitsByMember[author] || 0) + 1;
+            });
+
+            // We only upsert the data, keeping any existing notes/summary if it's not a fresh refresh
+            return await prisma.weeklyLog.upsert({
+              where: { teamId_weekStart: { teamId, weekStart } },
+              update: { commits: commitsByMember as any, updatedAt: new Date() },
+              create: { teamId, weekStart, summary: null, commits: commitsByMember as any, notes: "" }
+            });
+          } else {
+            // If zero commits, we return the existing log if it exists
+            if (log) return log;
+            
+            // If no existing log but it's the current week, return a placeholder
+            if (isCurrentWeek) {
+              return {
+                id: `placeholder-${weekStartStr}`,
+                teamId,
+                weekStart,
+                summary: null,
+                commits: {},
+                notes: "",
+                createdAt: new Date(),
+                updatedAt: new Date()
+              };
+            }
+            
+            return null;
+          }
+        } catch (error: any) {
+           console.error(`[Weekly Logs] Sync error for week ${weekStartStr}:`, error.message);
+           return log || null;
+        }
+      }
+      return log;
+    });
+
+    const syncedLogs = await Promise.all(logPromises);
+
+    const filteredLogs = syncedLogs.filter(l => {
+      if (!l) return false;
+      const hasCommits = Object.keys(l.commits || {}).length > 0;
+      const hasNotes = l.notes && l.notes.trim() !== "";
+      const hasSummary = l.summary && l.summary.trim() !== "";
+      
+      // Strict filter: only show if there is actually something to see (commits, notes, or summary)
+      return hasCommits || hasNotes || hasSummary;
+    }).sort((a, b) => new Date(b.weekStart).getTime() - new Date(a.weekStart).getTime());
+
     res.json({
-      githubConnected: !!(installationId && match),
-      logs: team.weeklyLogs
+      logs: filteredLogs,
+      githubConnected: true
     });
   } catch (error) {
     console.error('Get weekly logs error:', error);
@@ -479,10 +597,12 @@ export const generateWeeklySummaryForTeam = async (req: any, res: Response) => {
     const repo = match[2]!;
 
     const { endOfWeek } = await import('date-fns');
-    const targetWeekStart = new Date(weekStart);
-    const weekEnd = endOfWeek(targetWeekStart, { weekStartsOn: 1 });
-    const since = new Date(targetWeekStart.getTime() - (6 * 60 * 60 * 1000)).toISOString();
-    const until = weekEnd.toISOString();
+    const tempDate = new Date(weekStart);
+    const targetWeekStart = new Date(Date.UTC(tempDate.getUTCFullYear(), tempDate.getUTCMonth(), tempDate.getUTCDate()));
+    
+    const weekEnd = endOfWeek(targetWeekStart, { weekStartsOn: 0 });
+    const since = new Date(targetWeekStart.getTime() - (12 * 60 * 60 * 1000)).toISOString();
+    const until = new Date(weekEnd.getTime() + (12 * 60 * 60 * 1000)).toISOString();
     
     const { getRepoCommits } = await import('../services/github.service.js');
     const commitData = await getRepoCommits(installationId, owner, repo, { since, until });
@@ -544,10 +664,12 @@ export const generateMentorReviewForTeam = async (req: any, res: Response) => {
     const repo = match[2]!;
 
     const { endOfWeek } = await import('date-fns');
-    const targetWeekStart = new Date(weekStart);
-    const weekEnd = endOfWeek(targetWeekStart, { weekStartsOn: 1 });
-    const since = new Date(targetWeekStart.getTime() - (6 * 60 * 60 * 1000)).toISOString();
-    const until = weekEnd.toISOString();
+    const tempDate = new Date(weekStart);
+    const targetWeekStart = new Date(Date.UTC(tempDate.getUTCFullYear(), tempDate.getUTCMonth(), tempDate.getUTCDate()));
+    
+    const weekEnd = endOfWeek(targetWeekStart, { weekStartsOn: 0 });
+    const since = new Date(targetWeekStart.getTime() - (12 * 60 * 60 * 1000)).toISOString();
+    const until = new Date(weekEnd.getTime() + (12 * 60 * 60 * 1000)).toISOString();
     
     const { getRepoCommits } = await import('../services/github.service.js');
     const commitData = await getRepoCommits(installationId, owner, repo, { since, until });

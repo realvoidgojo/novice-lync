@@ -20,7 +20,7 @@ export const api = {
   post: async <T = any>(url: string, body: any): Promise<T> => request<T>(url, { method: 'POST', body: JSON.stringify(body) }),
   patch: async <T = any>(url: string, body: any): Promise<T> => request<T>(url, { method: 'PATCH', body: JSON.stringify(body) }),
   put: async <T = any>(url: string, body: any): Promise<T> => request<T>(url, { method: 'PUT', body: JSON.stringify(body) }),
-  delete: async <T = any>(url: string): Promise<T> => request<T>(url, { method: 'DELETE' }),
+  delete: async <T = any>(url: string, body?: any): Promise<T> => request<T>(url, { method: 'DELETE', ...(body ? { body: JSON.stringify(body) } : {}) }),
   raw: {
     get: async (url: string): Promise<{ status: number, data: any }> => {
       const token = localStorage.getItem('token');

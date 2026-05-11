@@ -2,8 +2,9 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { 
   Search, UserPlus, X, Users, Check, MapPin, Filter, Clock, 
-  UserCheck, MessageCircle, Send, GraduationCap, Github, Sparkles, Lock, Unlock, Eye
+  UserCheck, MessageCircle, Send, GraduationCap, Github, Sparkles, Lock, Unlock, Eye, Trash2, MoreHorizontal
 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { ViewOnceMessage } from "@/components/chat/ViewOnceMessage";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -91,10 +92,14 @@ const MessageContent = ({ message, isMe, friendPublicKey }: { message: any, isMe
   }, [message.content, isMe, friendPublicKey, message.senderPublicKey, message.receiverPublicKeyAtSend, message.encryptionVersion]);
 
   return (
-    <div className={`px-4 py-2.5 rounded-xl max-w-[85%] text-sm shadow-sm transition-all duration-300 break-words whitespace-pre-wrap overflow-wrap-anywhere ${
-      isMe ? 'bg-indigo-600 text-white rounded-br-none shadow-indigo-500/10' : 'bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 rounded-bl-none shadow-black/5'
-    }`}>
-      {decrypted === null ? (
+    <div className={`px-4 py-2.5 rounded-xl max-w-[85%] text-sm transition-all duration-300 break-words whitespace-pre-wrap overflow-wrap-anywhere ${
+      isMe ? 'bg-indigo-600 text-white rounded-br-none' : 'bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 rounded-bl-none'
+    } ${message.isDeletedForEveryone ? 'italic opacity-70' : ''}`}>
+      {message.isDeletedForEveryone ? (
+        <span className="flex items-center gap-2">
+          <Clock className="h-3.5 w-3.5" /> This message was deleted
+        </span>
+      ) : decrypted === null ? (
         <span className="flex items-center gap-2 opacity-50 italic">
           <Lock className="h-3 w-3 animate-pulse" /> Decrypting...
         </span>
@@ -125,6 +130,24 @@ const ConnectPage = () => {
   const [activeChat, setActiveChat] = useState<Student | null>(null);
   const [messageText, setMessageText] = useState("");
   const [isViewOnce, setIsViewOnce] = useState(false);
+  const [longPressedMessage, setLongPressedMessage] = useState<any>(null);
+  const longPressTimer = useRef<any>(null);
+
+  const startLongPress = (msg: any) => {
+    if (msg.isDeletedForEveryone) return;
+    longPressTimer.current = setTimeout(() => {
+      setLongPressedMessage(msg);
+      if (window.navigator.vibrate) {
+        window.navigator.vibrate(50);
+      }
+    }, 600);
+  };
+
+  const cancelLongPress = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+    }
+  };
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -180,11 +203,22 @@ const ConnectPage = () => {
       });
     };
 
+    const handleDeletedEveryone = ({ messageId }: { messageId: string }) => {
+      queryClient.setQueryData(['chatMessages', activeChat?.id], (old: any) => {
+        if (!old) return old;
+        return old.map((msg: any) => 
+          msg.id === messageId ? { ...msg, isDeletedForEveryone: true, content: "This message was deleted" } : msg
+        );
+      });
+    };
+
     socket.on('new_message', handleNewMessage);
+    socket.on('message_deleted_everyone', handleDeletedEveryone);
     return () => {
       socket.off('new_message', handleNewMessage);
+      socket.off('message_deleted_everyone', handleDeletedEveryone);
     };
-  }, [socket, activeChat?.id, queryClient]);
+  }, [socket, activeChat?.id, queryClient, debouncedSearchQuery, selectedSkills]);
 
   const { friendId } = useParams();
   const chatScrollRef = useRef<HTMLDivElement>(null);
@@ -386,6 +420,28 @@ const ConnectPage = () => {
           msg.id === variables ? { ...msg, isViewed: true, content: '[Deleted]' } : msg
         );
       });
+    }
+  });
+
+  const deleteMessageMutation = useMutation({
+    mutationFn: ({ messageId, type }: { messageId: string, type: 'me' | 'everyone' }) => 
+      api.delete(`/dashboard/connections/chat/message/${messageId}`, { type }),
+    onSuccess: (_, { messageId, type }) => {
+      queryClient.setQueryData(['chatMessages', activeChat?.id], (old: any) => {
+        if (!old) return old;
+        if (type === 'everyone') {
+          return old.map((msg: any) => 
+            msg.id === messageId ? { ...msg, isDeletedForEveryone: true, content: "This message was deleted" } : msg
+          );
+        } else {
+          return old.filter((msg: any) => msg.id !== messageId);
+        }
+      });
+      setLongPressedMessage(null);
+      toast.success(type === 'everyone' ? "Message deleted for everyone" : "Message deleted for you");
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.error || "Failed to delete message");
     }
   });
 
@@ -793,35 +849,25 @@ const ConnectPage = () => {
           }
         }
       }}>
-        <SheetContent className="w-full sm:max-w-md p-0 flex flex-col border-l shadow-md border border-border/50 h-[100dvh]">
-          <SheetHeader className="p-4 border-b bg-card flex-row justify-between items-center space-y-0 text-left shrink-0">
-            <div className="flex items-center gap-3">
-              <Button 
-                variant="ghost" 
-                size="icon" 
-                className="h-8 w-8 sm:hidden -ml-2" 
-                onClick={() => setActiveChat(null)}
-              >
-                <X className="h-5 w-5" />
-              </Button>
-              <Avatar className="h-10 w-10 border shadow-sm">
-                <AvatarImage src={activeChat?.avatar} />
-                <AvatarFallback>{activeChat?.name.substring(0, 2).toUpperCase()}</AvatarFallback>
-              </Avatar>
-              <div>
-                <SheetTitle className="text-base truncate max-w-[150px] sm:max-w-none">{activeChat?.name}</SheetTitle>
-                {activeChat && onlineUsers.includes(activeChat.id) ? (
-                  <div className="flex items-center text-xs text-green-500 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 mr-1.5 -ml-0.5 animate-pulse"></span>
-                    Online
-                  </div>
-                ) : (
-                  <div className="flex items-center text-xs text-muted-foreground font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground mr-1.5 -ml-0.5"></span>
-                    Offline
-                  </div>
-                )}
-              </div>
+        <SheetContent className="w-full sm:max-w-md p-0 flex flex-col border-l shadow-xl border-border h-[100dvh] overflow-hidden">
+          <SheetHeader className="p-3 border-b bg-card flex-row items-center gap-3 space-y-0 text-left shrink-0 pr-12 relative">
+            <Avatar className="h-10 w-10 border shadow-sm shrink-0">
+              <AvatarImage src={activeChat?.avatar} />
+              <AvatarFallback>{activeChat?.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+            </Avatar>
+            <div className="flex-1 min-w-0">
+              <SheetTitle className="text-base font-bold truncate leading-tight">{activeChat?.name}</SheetTitle>
+              {activeChat && onlineUsers.includes(activeChat.id) ? (
+                <div className="flex items-center text-[10px] text-green-500 font-bold uppercase tracking-wider mt-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-500 mr-1.5 animate-pulse"></span>
+                  Online
+                </div>
+              ) : (
+                <div className="flex items-center text-[10px] text-muted-foreground font-bold uppercase tracking-wider mt-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground mr-1.5"></span>
+                  Offline
+                </div>
+              )}
             </div>
           </SheetHeader>
           
@@ -835,7 +881,15 @@ const ConnectPage = () => {
               }
 
               return (
-                <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} animate-in slide-in-from-bottom-2`}>
+                <div 
+                  key={msg.id} 
+                  className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} animate-in slide-in-from-bottom-2 relative group cursor-pointer active:scale-[0.99] transition-transform`}
+                  onMouseDown={() => startLongPress(msg)}
+                  onMouseUp={cancelLongPress}
+                  onMouseLeave={cancelLongPress}
+                  onTouchStart={() => startLongPress(msg)}
+                  onTouchEnd={cancelLongPress}
+                >
                   {msg.isViewOnce ? (
                     <ViewOnceMessage
                       message={msg}
@@ -868,21 +922,94 @@ const ConnectPage = () => {
               </div>
             )}
           </div>
-          
-          <div className="p-4 border-t bg-background">
-            <div className="flex items-end gap-2 relative">
-              <Button
-                variant={isViewOnce ? "default" : "outline"}
-                size="icon"
-                className={`shrink-0 rounded-full h-11 w-11 transition-all ${isViewOnce ? 'bg-amber-500 hover:bg-amber-600 border-amber-500' : ''}`}
-                onClick={() => setIsViewOnce(!isViewOnce)}
-                title="Toggle View Once (Always E2E Encrypted)"
+
+          <AnimatePresence>
+            {longPressedMessage && (
+              <motion.div 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+                onClick={() => setLongPressedMessage(null)}
               >
-                {isViewOnce ? <Eye className="h-4 w-4" /> : <Eye className="h-4 w-4 text-muted-foreground opacity-50" />}
+                <motion.div 
+                  initial={{ scale: 0.9, opacity: 0, y: 20 }}
+                  animate={{ scale: 1, opacity: 1, y: 0 }}
+                  exit={{ scale: 0.9, opacity: 0, y: 20 }}
+                  className="bg-card border border-border shadow-2xl rounded-2xl overflow-hidden w-full max-w-[280px]"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="p-3 border-b bg-muted/30">
+                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest text-center">Message Actions</p>
+                  </div>
+                  <div className="p-2 space-y-1">
+                    <button 
+                      className="w-full flex items-center justify-between px-3 py-3 hover:bg-red-500/10 dark:hover:bg-red-500/20 transition-all rounded-xl text-sm group"
+                      onClick={() => deleteMessageMutation.mutate({ messageId: longPressedMessage.id, type: 'me' })}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="h-8 w-8 rounded-lg bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-600 dark:text-red-400 group-hover:scale-110 transition-transform">
+                          <Trash2 className="h-4.5 w-4.5" />
+                        </div>
+                        <span className="font-semibold text-foreground">Delete for me</span>
+                      </div>
+                    </button>
+                    
+                    {longPressedMessage.senderId === user?.id && (
+                      <button 
+                        className={`w-full flex items-center justify-between px-3 py-3 transition-all rounded-xl text-sm group ${
+                          (new Date().getTime() - new Date(longPressedMessage.createdAt).getTime()) / (1000 * 60) < 60 
+                          ? 'hover:bg-primary/10 dark:hover:bg-primary/20' 
+                          : 'opacity-50 cursor-not-allowed'
+                        }`}
+                        onClick={() => {
+                          const diff = (new Date().getTime() - new Date(longPressedMessage.createdAt).getTime()) / (1000 * 60);
+                          if (diff < 60) {
+                            deleteMessageMutation.mutate({ messageId: longPressedMessage.id, type: 'everyone' });
+                          } else {
+                            toast.error("Time limit exceeded (60 min) for deleting for everyone");
+                          }
+                        }}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="h-8 w-8 rounded-lg bg-primary/10 dark:bg-primary/900/30 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
+                            <Users className="h-4.5 w-4.5" />
+                          </div>
+                          <span className="font-semibold text-foreground">Delete for everyone</span>
+                        </div>
+                        <div className="text-[10px] bg-muted px-2 py-0.5 rounded-full text-muted-foreground font-bold">
+                          {Math.max(0, Math.floor(60 - (new Date().getTime() - new Date(longPressedMessage.createdAt).getTime()) / (1000 * 60)))}m left
+                        </div>
+                      </button>
+                    )}
+                  </div>
+                  <div className="p-2 border-t bg-muted/10">
+                    <button 
+                      className="w-full py-2 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors uppercase tracking-widest"
+                      onClick={() => setLongPressedMessage(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+          
+          <div className="p-3 border-t bg-background shrink-0">
+            <div className="flex items-center gap-2 bg-muted/40 dark:bg-zinc-800/50 rounded-2xl p-1.5 border border-border/50">
+              <Button
+                variant="ghost"
+                size="icon"
+                className={`shrink-0 rounded-xl h-9 w-9 transition-all duration-300 ${isViewOnce ? 'bg-amber-500 text-white hover:bg-amber-600' : 'text-muted-foreground hover:bg-muted'}`}
+                onClick={() => setIsViewOnce(!isViewOnce)}
+                title="Toggle View Once"
+              >
+                <Eye className="h-5 w-5" />
               </Button>
               <Textarea 
                 autoResize
-                placeholder={isViewOnce ? "Type a secure message..." : "Type a message..."} 
+                placeholder={isViewOnce ? "Secret message..." : "Message..."} 
                 value={messageText}
                 onChange={(e) => setMessageText(e.target.value)}
                 onKeyDown={(e) => {
@@ -891,28 +1018,30 @@ const ConnectPage = () => {
                     handleSendMessage();
                   }
                 }}
-                className={`rounded-xl pr-12 py-3 focus-visible:ring-primary shadow-inner min-h-[44px] max-h-[120px] resize-none overflow-y-auto ${isViewOnce ? 'bg-amber-500/10 border-amber-500/50 placeholder:text-amber-500/50' : 'bg-muted/40'}`}
+                className="flex-1 bg-transparent border-none focus-visible:ring-0 focus-visible:ring-offset-0 min-h-[40px] py-2 px-1 text-sm resize-none shadow-none placeholder:text-muted-foreground/60"
               />
               <Button 
                 size="icon" 
-                className="absolute right-1.5 bottom-1.5 h-9 w-9 rounded-full shadow-md"
+                className={`h-9 w-9 rounded-xl shrink-0 transition-all duration-300 ${messageText.trim() ? 'bg-indigo-600 text-white shadow-sm scale-100 opacity-100' : 'bg-muted text-muted-foreground/40 scale-90 opacity-50 cursor-not-allowed'}`}
                 onClick={handleSendMessage} 
                 disabled={!messageText.trim() || (isViewOnce && !activeChat?.publicKey)}
               >
-                <Send className="h-4 w-4 ml-0.5" />
+                <Send className="h-4 w-4" />
               </Button>
             </div>
-            {activeChat?.publicKey ? (
-              <p className="text-xs text-green-500 mt-2 ml-14 flex items-center gap-1">
-                <Lock className="h-3 w-3" />
-                This conversation is end-to-end encrypted.
-              </p>
-            ) : (
-              <p className="text-xs text-red-500 mt-2 ml-14 flex items-center gap-1">
-                <X className="h-3 w-3" />
-                Peer hasn't set up E2E keys. Messages are sent in plaintext.
-              </p>
-            )}
+            <div className="mt-2 flex items-center justify-center gap-1.5 opacity-40 hover:opacity-100 transition-opacity duration-300">
+              {activeChat?.publicKey ? (
+                <>
+                  <Lock className="h-2.5 w-2.5 text-green-500" />
+                  <span className="text-[9px] font-bold text-green-600 uppercase tracking-widest">End-to-End Encrypted</span>
+                </>
+              ) : (
+                <>
+                  <Unlock className="h-2.5 w-2.5 text-red-500" />
+                  <span className="text-[9px] font-bold text-red-600 uppercase tracking-widest">Plaintext Conversation</span>
+                </>
+              )}
+            </div>
           </div>
         </SheetContent>
       </Sheet>

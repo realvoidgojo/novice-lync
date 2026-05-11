@@ -85,7 +85,7 @@ const DashboardHome = () => {
         ) : (
           <>
             <StatCard 
-              title="Active Collaborations" 
+              title="Friends" 
               value={stats?.connectedStudents?.toString() || "0"} 
               icon={Users}
             />
@@ -93,6 +93,7 @@ const DashboardHome = () => {
               title="Active Projects" 
               value={stats?.activeProjects?.toString() || "0"} 
               icon={Briefcase}
+              subtitle={`${stats?.academicProjects || 0} Academic • ${stats?.tempProjects || 0} Hackathon`}
             />
             <StatCard 
               title="Pending Tasks" 

@@ -24,6 +24,7 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
     const userId = req.user.id;
 
     const cacheKey = `dashboard-stats:${userId}`;
+    /* Temporarily bypassing cache to show fresh stats 
     try {
       const cached = await redis.get(cacheKey);
       if (cached) {
@@ -35,6 +36,7 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
     } catch (error) {
       console.warn(`[Dashboard Cache] Redis get error: ${error}`);
     }
+    */
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -60,39 +62,46 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
     });
 
     // 2. Find projects the user is involved in
-    let projectWhere: any = {
-      OR: [
-        { team: { leadId: userId } },
-        { team: { mentorId: userId } },
-        { team: { members: { some: { userId: userId, status: 'ACCEPTED' } } } }
-      ]
-    };
+    let projectWhere: any = {};
 
-    // Admins see all projects to find their tasks
-    if (user.role === 'ADMIN' || user.role === 'INSTITUTION') {
+    if (user.role === 'ADMIN' || user.role === 'INSTITUTION' || user.role === 'STAFF') {
       projectWhere = {};
+    } else {
+      // Be very permissive: if you are lead, mentor, or any member (even pending), it's your project
+      projectWhere = {
+        OR: [
+          { team: { leadId: userId } },
+          { team: { mentorId: userId } },
+          { team: { members: { some: { userId: userId } } } }
+        ]
+      };
     }
 
     const userProjects = await prisma.project.findMany({
       where: projectWhere,
       include: {
-        team: {
-          include: {
-            lead: true
-          }
-        },
-        milestones: {
-          include: {
-            subTasks: true
-          }
-        }
+        team: true,
+        milestones: { include: { subTasks: true } }
       }
     });
 
-    console.log(`[Dashboard Stats] Found ${userProjects.length} projects for user ${user.fullName}: ${userProjects.map(p => p.title).join(', ')}`);
+    console.log(`[Dashboard Stats] Found ${userProjects.length} projects for user ${user.fullName}`);
+    userProjects.forEach(p => console.log(` - Project: "${p.title}", Type: "${p.type}", TeamType: "${p.team?.type}", Status: "${p.status}"`));
 
     // 3. Filter for Active count based on user's projects
-    const activeProjectsCount = (userProjects as any[]).filter((p: any) => p.status !== 'Completed').length;
+    // Including all projects the user is part of to avoid missing "Completed" ones that still have tasks
+    const activeProjectsCount = userProjects.length;
+    
+    // Support both ACADEMIC and any other hackathon-related types, check both Project and Team type
+    const academicProjectsCount = userProjects.filter((p: any) => {
+      const typeStr = (p.type || p.team?.type || "").toString().toUpperCase();
+      return typeStr === 'ACADEMIC';
+    }).length;
+
+    const tempProjectsCount = userProjects.filter((p: any) => {
+      const typeStr = (p.type || p.team?.type || "").toString().toUpperCase();
+      return typeStr === 'TEMPORARY' || typeStr === 'HACKATHON';
+    }).length;
 
     // 4. Parallelize GitHub API calls and Milestone Calculations
     const projectDataResults = await Promise.allSettled((userProjects as any[]).map(async (project) => {
@@ -186,6 +195,8 @@ export const getStats = async (req: any, res: Response): Promise<void> => {
     const responseData = {
       connectedStudents,
       activeProjects: activeProjectsCount,
+      academicProjects: academicProjectsCount,
+      tempProjects: tempProjectsCount,
       pendingTasks,
       githubCommits,
       projectProgress

@@ -20,11 +20,16 @@ dist-ssr/
 .eslintcache
 .stylelintcache
 
-# Environment
+# Ignore actual environment files
 .env
-.env.*
-.env(1)
-env_example
+.env.development
+.env.production
+.env.local
+.env.*.local
+
+# Keep example file
+!.env.example
+
 
 # Capacitor / Android
 frontend/android/app/build/

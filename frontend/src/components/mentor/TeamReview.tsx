@@ -168,7 +168,7 @@ const TeamReview = () => {
         </Button>
         <div className="flex items-center justify-between sm:justify-end gap-3 px-2 sm:px-0">
            <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 font-black uppercase tracking-widest text-[9px] sm:text-[10px]">
-             Team {teamId?.split('-')[0]}
+             {overview.teamName || `Team ${teamId?.split('-')[0]}`}
            </Badge>
           {overview.insights?.commitsUrl && (
             <Button variant="secondary" size="sm" className="h-8 bg-primary/10 text-primary border-primary/10 hover:bg-primary/20 font-bold text-[11px]" asChild>
@@ -184,17 +184,33 @@ const TeamReview = () => {
       <div className="relative group overflow-hidden rounded-[1.5rem] sm:rounded-[2.5rem] bg-card p-1 shadow-sm border border-border/50 transition-all duration-700 hover:border-primary/30">
         <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-cyan-500/5 opacity-50" />
         <div className="relative flex flex-col md:flex-row justify-between items-center gap-6 sm:gap-8 p-6 sm:p-10 md:p-14 z-10">
-          <div className="space-y-3 sm:space-y-4 text-center md:text-left max-w-2xl">
-            <h1 className="text-xl sm:text-2xl md:text-4xl font-bold text-foreground leading-tight">
-              {String(overview.insights?.repoMetadata?.description || "Project Overview")}
-            </h1>
-            <p className="text-sm sm:text-base text-muted-foreground mt-2">
-              Project progress and team activity for <span className="text-foreground font-medium">Team {teamId?.split('-')[0]}</span>.
-            </p>
+          <div className="space-y-4 text-center md:text-left max-w-2xl">
+            <div className="space-y-1">
+              <h1 className="text-xl sm:text-2xl md:text-4xl font-bold text-foreground leading-tight">
+                {overview.projectTitle || overview.insights?.repoMetadata?.description || "Project Overview"}
+              </h1>
+              <p className="text-sm sm:text-base text-muted-foreground">
+                Project progress and team activity for <span className="text-foreground font-semibold">{overview.teamName || `Team ${teamId?.split('-')[0]}`}</span>
+              </p>
+            </div>
+            
+            {overview.repoUrl && (
+              <div className="flex items-center justify-center md:justify-start gap-3 mt-4">
+                <a 
+                  href={overview.repoUrl} 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-muted/50 border border-border/50 text-xs font-bold text-muted-foreground hover:text-primary hover:border-primary/30 transition-all group/repo"
+                >
+                  <Github size={14} className="group-hover/repo:scale-110 transition-transform" />
+                  <span>{overview.repoUrl.replace('https://github.com/', '')}</span>
+                </a>
+              </div>
+            )}
           </div>
           <div className="flex flex-col items-center justify-center p-6 sm:p-8 rounded-full bg-muted/50 border border-border/50 ring-4 ring-primary/10 shadow-sm group-hover:scale-105 transition-transform duration-700 shrink-0">
              <span className="text-[10px] sm:text-xs font-medium uppercase tracking-wider text-primary mb-0.5 sm:mb-1">Health</span>
-             <span className="text-2xl sm:text-4xl font-bold text-foreground leading-none">{overview.insights?.integrityScore}%</span>
+             <span className="text-2xl sm:text-4xl font-bold text-foreground leading-none">{overview.insights?.integrityScore || 0}%</span>
              <span className="text-[10px] sm:text-xs font-medium uppercase text-muted-foreground mt-0.5 sm:mt-1">Score</span>
           </div>
         </div>
@@ -431,7 +447,7 @@ const TeamReview = () => {
           </div>
 
           <div className="grid gap-12">
-            {weeklyLogs.filter(log => Object.keys(log.commits || {}).length > 0 || (log.notes && log.notes.trim() !== "")).map((log, index) => {
+            {weeklyLogs.map((log, index) => {
               const totalCommits = Object.values(log.commits || {}).reduce((a: any, b: any) => a + b, 0) as number;
               const isReviewed = log.notes && log.notes.trim() !== "";
               const isLowActivity = totalCommits < 2 && index < 2;
@@ -510,18 +526,22 @@ const TeamReview = () => {
                                      <div className="p-4 rounded-full bg-primary/5 text-primary/30">
                                        <AlertCircle size={32} />
                                      </div>
-                                     <p className="text-muted-foreground text-xs sm:text-sm font-bold uppercase tracking-tight opacity-50">Analysis pending generation</p>
-                                     <Button 
-                                       onClick={() => generateSummaryMutation.mutate(log.weekStart)}
-                                       disabled={generatingWeek === log.weekStart}
-                                       className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm border border-border/50 shadow-primary/20 transition-all font-bold px-6 rounded-xl"
-                                     >
-                                       {generatingWeek === log.weekStart ? (
-                                         <><Activity className="mr-2 h-4 w-4 animate-spin" /> Generating...</>
-                                       ) : (
-                                         <><Activity className="mr-2 h-4 w-4" /> Generate AI Summary</>
-                                       )}
-                                     </Button>
+                                     <p className="text-muted-foreground text-xs sm:text-sm font-bold uppercase tracking-tight opacity-50">
+                                        {Object.keys(log.commits || {}).length > 0 ? "Analysis pending generation" : "No activity to analyze"}
+                                      </p>
+                                      {Object.keys(log.commits || {}).length > 0 && (
+                                        <Button 
+                                          onClick={() => generateSummaryMutation.mutate(log.weekStart)}
+                                          disabled={generatingWeek === log.weekStart}
+                                          className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm border border-border/50 shadow-primary/20 transition-all font-bold px-6 rounded-xl"
+                                        >
+                                          {generatingWeek === log.weekStart ? (
+                                            <><Activity className="mr-2 h-4 w-4 animate-spin" /> Generating...</>
+                                          ) : (
+                                            <><Activity className="mr-2 h-4 w-4" /> Generate AI Summary</>
+                                          )}
+                                        </Button>
+                                      )}
                                    </div>
                                  )}
                               </div>
@@ -529,16 +549,16 @@ const TeamReview = () => {
                          </div>
 
                          <div className="pt-6 border-t border-border/50">
-                            <h4 className="text-sm font-medium text-muted-foreground mb-5">Contributor Metrics</h4>
+                            <h4 className="text-xs font-black uppercase tracking-widest text-primary/40 mb-5">Team Activity Metrics</h4>
                             <div className="flex flex-wrap gap-3">
                               {Object.entries(log.commits || {}).length > 0 ? Object.entries(log.commits).map(([author, count]: [string, any]) => (
-                                <div key={author} className="flex items-center gap-3 bg-muted/50 px-4 py-2 rounded-xl border border-border/50 hover:bg-primary/5 transition-all duration-300 group/author">
-                                  <div className="h-7 w-7 rounded-xl bg-primary/10 flex items-center justify-center text-xs font-semibold text-primary ring-1 ring-primary/20">
+                                <div key={author} className="flex items-center gap-3 bg-muted/40 px-3.5 py-1.5 rounded-full border border-border/50 hover:bg-primary/5 transition-all duration-300 group/author">
+                                  <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-black text-primary ring-1 ring-primary/20">
                                     {author[0].toUpperCase()}
                                   </div>
-                                  <span className="text-sm font-medium text-muted-foreground group-hover/author:text-foreground transition-colors">{author}</span>
-                                  <div className="h-1 w-1 rounded-full bg-border/50" />
-                                  <span className="text-sm font-bold text-primary">{count}</span>
+                                  <span className="text-xs font-bold text-muted-foreground group-hover/author:text-foreground transition-colors">{author}</span>
+                                  <div className="h-4 w-[1px] bg-border/50" />
+                                  <span className="text-xs font-black text-primary">{count}</span>
                                 </div>
                               )) : <p className="text-xs italic text-muted-foreground font-medium opacity-30">No recorded activity for this period.</p>}
                             </div>

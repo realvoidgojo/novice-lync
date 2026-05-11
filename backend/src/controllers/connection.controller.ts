@@ -524,10 +524,12 @@ export const getMessages = async (req: any, res: Response) => {
       orderBy: { createdAt: 'asc' }
     });
     
-    const formattedMessages = messages.map((msg: any) => ({
-      ...msg,
-      senderPublicKey: msg.senderPublicKeyAtSend || msg.sender?.publicKey
-    }));
+    const formattedMessages = messages
+      .filter((msg: any) => !msg.deletedBy.includes(userId)) // Filter out messages deleted for this user
+      .map((msg: any) => ({
+        ...msg,
+        senderPublicKey: msg.senderPublicKeyAtSend || msg.sender?.publicKey
+      }));
     
     res.json(formattedMessages);
   } catch (error) {
@@ -730,6 +732,72 @@ export const getUserById = async (req: any, res: Response) => {
     res.json(formattedUser);
   } catch (error) {
     console.error('GetUserById Error:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+export const deleteMessage = async (req: any, res: Response) => {
+  try {
+    const userId = req.user.id;
+    const { messageId } = req.params;
+    const { type } = req.body; // 'me' or 'everyone'
+
+    const message = await prisma.message.findUnique({
+      where: { id: messageId }
+    });
+
+    if (!message) {
+      res.status(404).json({ error: "Message not found" });
+      return;
+    }
+
+    if (message.senderId !== userId && message.receiverId !== userId) {
+      res.status(403).json({ error: "Unauthorized" });
+      return;
+    }
+
+    if (type === 'everyone') {
+      if (message.senderId !== userId) {
+        res.status(403).json({ error: "Only sender can delete for everyone" });
+        return;
+      }
+
+      // Time limit check (recently sent) - e.g. 1 hour
+      const now = new Date();
+      const messageDate = new Date(message.createdAt);
+      const diffMinutes = (now.getTime() - messageDate.getTime()) / (1000 * 60);
+      
+      if (diffMinutes > 60) {
+        res.status(400).json({ error: "Time limit exceeded for deleting for everyone (limit: 60 mins)" });
+        return;
+      }
+      
+      await (prisma.message as any).update({
+        where: { id: messageId },
+        data: { isDeletedForEveryone: true, content: "This message was deleted" }
+      });
+
+      // Notify the receiver via socket
+      const receiverSocketId = userSocketMap.get(message.receiverId);
+      if (receiverSocketId) {
+        io.to(receiverSocketId).emit('message_deleted_everyone', { messageId });
+      }
+      
+      res.json({ success: true, messageId, isDeletedForEveryone: true });
+    } else {
+      // Delete for me
+      await (prisma.message as any).update({
+        where: { id: messageId },
+        data: {
+          deletedBy: {
+            push: userId
+          }
+        }
+      });
+      res.json({ success: true, messageId, deletedForMe: true });
+    }
+  } catch (error) {
+    console.error('DeleteMessage Error:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };

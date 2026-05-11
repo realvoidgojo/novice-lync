@@ -5,14 +5,14 @@ import { login, registerStudent, registerStaff, registerMentor, verifyGithub, ge
 import { getStats, getActivity } from './controllers/dashboard.controller.js';
 import { getProjects, getProjectById, updateProject, createProject, deleteProject, updateProjectMilestones, updateProjectTasks, getProjectTeamStats, getProjectWeeklyLogs } from './controllers/project.controller.js';
 import { getAllEvents, createEvent, deleteEvent, joinEvent } from './controllers/event.controller.js';
-import { getRecommendedConnections, getPendingRequests, getAllUsers, getFriends, getMessages, sendMessage, markViewOnceRead, markMessagesAsRead } from './controllers/connection.controller.js';
+import { getRecommendedConnections, getPendingRequests, getAllUsers, getFriends, getMessages, sendMessage, markViewOnceRead, markMessagesAsRead, deleteMessage } from './controllers/connection.controller.js';
 import { getMyCommunities, getExploreCommunities, joinCommunity, submitCommunity, updateCommunityStatus, getCommunityById } from './controllers/community.controller.js';
 import { getAchievements, createCertification, createAchievement, getRankings, deleteCertification, deleteAchievement, updateCertification, updateAchievement } from './controllers/achievement.controller.js';
 import { getMyTeams, getAllTeams, createTeam, deleteTeam, acceptInvite, getMentors } from './controllers/team.controller.js';
 import { requestConnection, acceptConnection, declineConnection, getUserById } from './controllers/connection.controller.js';
 import { updateProfile, changePassword, verifyAndUpdateGithub, getPublicProfile, updatePublicKey } from './controllers/user.controller.js';
 import { handleGithubCallback, saveGithubInstallation, deleteGithubInstallation, getStudentInsights, handleGithubWebhook, syncGithubInstallation, getProjectCommits, getProjectBranches, getProjectCollaborators, getProjectContributorStats } from './controllers/github.controller.js';
-import { getMentees, submitReview, getMentorAnalytics, getMentorRecommendations, getTeamProjectOverview, getWeeklyLogs, updateWeeklyLogNote } from './controllers/mentor.controller.js';
+import { getMentees, submitReview, getMentorAnalytics, getMentorRecommendations, getTeamProjectOverview, getWeeklyLogs, updateWeeklyLogNote, generateWeeklySummaryForTeam, generateMentorReviewForTeam } from './controllers/mentor.controller.js';
 import { changeUserRole, approveCommunity, bulkImportUsers, getDashboardAnalytics, getUserStatistics, getDepartmentDashboard, manageDomains, getDomains, verifyUser, getCertifications, getCommunities, getAchievements as adminGetAchievements, createCommunity, updateCommunity, deleteCommunity, getCommunityMembers, getEventAttendees, getStudentDetails } from './controllers/admin.controller.js';
 import { getMilestones, createMilestone, toggleMilestone, toggleSubMilestone, deleteMilestone } from './controllers/milestone.controller.js';
 import { validateCertificateHandler } from './controllers/certificationValidator.controller.js';
@@ -64,6 +64,7 @@ router.get('/dashboard/connections/chat/:friendId', authMiddleware, getMessages)
 router.post('/dashboard/connections/chat/:friendId', authMiddleware, sendMessage);
 router.patch('/dashboard/connections/chat/message/:id/view', authMiddleware, markViewOnceRead);
 router.patch('/dashboard/connections/chat/:friendId/read', authMiddleware, markMessagesAsRead);
+router.delete('/dashboard/connections/chat/message/:messageId', authMiddleware, deleteMessage);
 router.post('/dashboard/connections/request', authMiddleware, requestConnection);
 router.post('/dashboard/connections/accept', authMiddleware, acceptConnection);
 router.post('/dashboard/connections/decline', authMiddleware, declineConnection);
@@ -129,6 +130,8 @@ router.get('/mentor/analytics', authMiddleware, roleMiddleware(['MENTOR', 'ADMIN
 router.get('/mentor/recommendations', authMiddleware, roleMiddleware(['MENTOR', 'ADMIN']), getMentorRecommendations);
 router.get('/mentor/team/:teamId/overview', authMiddleware, roleMiddleware(['MENTOR', 'ADMIN']), getTeamProjectOverview);
 router.get('/mentor/team/:teamId/weekly-logs', authMiddleware, roleMiddleware(['MENTOR', 'ADMIN']), getWeeklyLogs);
+router.post('/mentor/team/:teamId/weekly-logs/generate', authMiddleware, roleMiddleware(['MENTOR', 'ADMIN']), generateWeeklySummaryForTeam);
+router.post('/mentor/team/:teamId/weekly-logs/generate-review', authMiddleware, roleMiddleware(['MENTOR', 'ADMIN']), generateMentorReviewForTeam);
 router.patch('/mentor/weekly-logs/:logId/notes', authMiddleware, roleMiddleware(['MENTOR', 'ADMIN']), updateWeeklyLogNote);
 // Mentor routes cleaned up to remove redundant approval system
 

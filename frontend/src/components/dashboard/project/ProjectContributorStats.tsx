@@ -274,7 +274,7 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="p-2 sm:p-6 h-[350px] sm:h-[450px]">
+          <CardContent className="p-2 sm:p-6 h-[240px] sm:h-[450px]">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={aggregatedWeeklyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
@@ -290,8 +290,22 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
                   tickFormatter={(val) => val.split(',')[0]}
                   stroke="hsl(var(--muted-foreground))"
                 />
-                <YAxis yAxisId="left" fontSize={10} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} />
-                <YAxis yAxisId="right" orientation="right" fontSize={10} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} />
+                <YAxis 
+                  yAxisId="left" 
+                  fontSize={10} 
+                  stroke="hsl(var(--muted-foreground))" 
+                  tickLine={false} 
+                  axisLine={false} 
+                  tickFormatter={(val) => val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val}
+                />
+                <YAxis 
+                  yAxisId="right" 
+                  orientation="right" 
+                  fontSize={10} 
+                  stroke="hsl(var(--muted-foreground))" 
+                  tickLine={false} 
+                  axisLine={false} 
+                />
                 <Tooltip 
                   contentStyle={{ 
                     backgroundColor: 'hsl(var(--background))', 
@@ -327,7 +341,7 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
                   name="Commits"
                   stroke="hsl(var(--primary))" 
                   strokeWidth={3}
-                  dot={{ r: 4, fill: "hsl(var(--primary))", strokeWidth: 2, stroke: "hsl(var(--background))" }}
+                  dot={{ r: 3, fill: "hsl(var(--primary))", strokeWidth: 1, stroke: "hsl(var(--background))" }}
                 />
               </ComposedChart>
             </ResponsiveContainer>
@@ -341,17 +355,24 @@ const ProjectContributorStats = ({ repoUrl, projectId }: ProjectContributorStats
             </CardTitle>
             <CardDescription className="text-xs">Contribution leaderboard by total commits. Global repository contributions (including external contributors).</CardDescription>
           </CardHeader>
-          <CardContent className="p-2 sm:p-6 h-[350px] sm:h-[450px]">
+          <CardContent className="p-2 sm:p-6 h-[260px] sm:h-[450px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart layout="vertical" data={topContributors} margin={{ top: 5, right: 30, left: -20, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--muted))" />
-                <XAxis type="number" fontSize={10} stroke="hsl(var(--muted-foreground))" />
+                <XAxis 
+                  type="number" 
+                  fontSize={10} 
+                  stroke="hsl(var(--muted-foreground))" 
+                  tickFormatter={(val) => val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val}
+                />
                 <YAxis 
                   type="category" 
                   dataKey="name" 
                   fontSize={10} 
                   stroke="hsl(var(--muted-foreground))"
-                  width={80}
+                  width={60}
+                  tickLine={false}
+                  axisLine={false}
                 />
                 <Tooltip 
                   cursor={{ fill: 'hsl(var(--muted))', opacity: 0.1 }}
