@@ -303,20 +303,27 @@ export async function getRepoContributorStats(installationId: string, owner: str
       const maxAttempts = 15; // Wait up to 30 seconds
 
       while (attempts < maxAttempts) {
-        response = await octokit.rest.repos.getContributorsStats({ owner, repo });
-        
-        if (response.status === 200 && Array.isArray(response.data) && response.data.length > 0) {
-          console.log(`[GitHub Service] SUCCESS: Official stats received for ${owner}/${repo}`);
-          break;
-        }
+        try {
+          response = await octokit.rest.repos.getContributorsStats({ owner, repo });
+          
+          if (response.status === 200 && Array.isArray(response.data) && response.data.length > 0) {
+            console.log(`[GitHub Service] SUCCESS: Official stats received for ${owner}/${repo} on attempt ${attempts + 1}`);
+            break;
+          }
 
-        // Wait if explicitly 202 or if it's 200 but data is completely empty
-        if (response.status === 202 || (response.status === 200 && (!Array.isArray(response.data) || response.data.length === 0))) {
-          console.log(`[GitHub Service] GitHub is calculating... attempt ${attempts + 1}/${maxAttempts}`);
-          await new Promise(r => setTimeout(r, 2000));
-          attempts++;
-        } else {
-          break;
+          // Log exactly what GitHub returned to understand why it's failing
+          console.log(`[GitHub Service] [DEBUG] Attempt ${attempts + 1}/${maxAttempts} for ${owner}/${repo}. Status: ${response.status}, Data:`, JSON.stringify(response.data));
+
+          // Wait if explicitly 202 or if it's 200 but data is completely empty
+          if (response.status === 202 || (response.status === 200 && (!Array.isArray(response.data) || response.data.length === 0))) {
+            await new Promise(r => setTimeout(r, 2000));
+            attempts++;
+          } else {
+            break;
+          }
+        } catch (apiError: any) {
+          console.error(`[GitHub Service] [API ERROR] Attempt ${attempts + 1} failed for ${owner}/${repo}:`, apiError.status, apiError.message);
+          throw apiError; // Throw out to the outer catch block
         }
       }
 
