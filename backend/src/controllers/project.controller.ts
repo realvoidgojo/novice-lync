@@ -81,30 +81,11 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
     try {
       const stats = await getRepoContributorStats(installationId as string, owner as string, repo as string);
       
-      // If GitHub is still compiling (202), and we have NO data (not even reliable fallback), inform the frontend
-      const isPending = stats.status === 202 || stats.meta?.pending;
-      const isReliable = stats.meta?.reliable;
-      const hasData = stats.data && Array.isArray(stats.data) && stats.data.length > 0;
+      // Trigger Fallback Algorithm if stats.meta.fallbackRequired is true OR stats.data is empty
+      const fallbackRequired = stats.meta?.fallbackRequired || !stats.data || !Array.isArray(stats.data) || stats.data.length === 0;
 
-      if (isPending && !isReliable && !hasData) {
-        return res.status(202).json({ 
-          pending: true,
-          stale: stats.meta?.stale || false,
-          members: allTeamMembers.map(m => ({
-            name: m.user.fullName,
-            githubUsername: m.user.githubUsername,
-            avatar: m.user.avatar,
-            contribPercentage: 0,
-            additions: 0,
-            deletions: 0,
-            commits: 0
-          })) 
-        });
-      }
-
-      // Fallback Algorithm: Only if GitHub explicitly returns 200 but with empty or invalid data (truly empty repo)
-      if (!stats.data || !Array.isArray(stats.data) || stats.data.length === 0) {
-        console.log(`[Project Service] Empty or invalid data for ${owner}/${repo}, triggering fallback to /commits`);
+      if (fallbackRequired) {
+        console.log(`[Project Service] Fallback required or empty data for ${owner}/${repo}, triggering fallback to /commits`);
         const { getRepoCommits } = await import('../services/github.service.js');
         const commitData = await getRepoCommits(installationId as string, owner as string, repo as string, {}, 100, 1);
         

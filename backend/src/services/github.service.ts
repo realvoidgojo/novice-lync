@@ -300,7 +300,7 @@ export async function getRepoContributorStats(installationId: string, owner: str
 
       let response;
       let attempts = 0;
-      const maxAttempts = 15; // Wait up to 30 seconds
+      const maxAttempts = 3; // Wait up to ~6 seconds
 
       while (attempts < maxAttempts) {
         try {
@@ -346,9 +346,45 @@ export async function getRepoContributorStats(installationId: string, owner: str
         return result;
       }
 
-      const error = new Error("GitHub statistics are still being calculated by GitHub. Please refresh in a few moments.") as any;
-      error.status = 202;
-      throw error;
+      console.log(`[GitHub Service] Official stats not ready after ${maxAttempts} attempts for ${owner}/${repo}. Initiating background polling.`);
+      
+      // Fire-and-forget background promise
+      (async () => {
+        let bgAttempts = 0;
+        const maxBgAttempts = 20;
+        while (bgAttempts < maxBgAttempts) {
+          await new Promise(r => setTimeout(r, 5000)); // wait 5 seconds between bg attempts
+          try {
+            const githubApp = getGithubApp();
+            const bgOctokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
+            const bgResponse = await bgOctokit.rest.repos.getContributorsStats({ owner, repo });
+            
+            if (bgResponse.status === 200 && Array.isArray(bgResponse.data) && bgResponse.data.length > 0) {
+              console.log(`[GitHub Service] Background polling SUCCESS for ${owner}/${repo} on attempt ${bgAttempts + 1}`);
+              const result = {
+                status: 200,
+                data: bgResponse.data,
+                meta: { source: 'github-official', timestamp: Date.now() }
+              };
+              await redis.set(cacheKey, result, { ex: 600 });
+              await redis.set(lastGoodCacheKey, result, { ex: 86400 });
+              break;
+            }
+          } catch (e: any) {
+            console.error(`[GitHub Service] Background polling error for ${owner}/${repo}: ${e.message}`);
+          }
+          bgAttempts++;
+        }
+      })();
+
+      return { 
+        status: 202, 
+        data: [], 
+        meta: { 
+          pending: true, 
+          fallbackRequired: true 
+        } 
+      };
 
     } catch (error: any) {
       console.warn(`[GitHub Service] Stats error for ${owner}/${repo}: ${error.message}`);
