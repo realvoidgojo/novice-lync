@@ -455,7 +455,8 @@ export const getTeamProjectOverview = async (req: any, res: Response): Promise<v
       insights,
       contributions,
       milestones: team.projects.milestones, 
-      members: contributions
+      members: contributions,
+      isPending: contributorStats.meta?.pending || false
     };
 
     if (!isOfficialStatsReady && contributorStats.status === 202) {

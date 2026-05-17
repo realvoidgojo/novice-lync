@@ -352,7 +352,15 @@ export async function getRepoContributorStats(installationId: string, owner: str
 
       console.log(`[GitHub Service] Official stats not ready after ${maxAttempts} attempts for ${owner}/${repo}. Returning 202 for client polling.`);
       
-
+      // Try to return last known good data if available to prevent UI charts from disappearing during 202 wait
+      try {
+        const lastGood = await redis.get<any>(lastGoodCacheKey);
+        if (lastGood && lastGood.status === 200 && Array.isArray(lastGood.data) && lastGood.data.length > 0) {
+          console.log(`[GitHub Service] Returning STALE official stats as fallback for ${owner}/${repo} during 202 pending state.`);
+          // Return as 200 so UI doesn't drop into 202 loading state, but set pending: true so client polling continues quietly
+          return { ...lastGood, status: 200, meta: { ...lastGood.meta, stale: true, pending: true } };
+        }
+      } catch (e) {}
 
       return { 
         status: 202, 

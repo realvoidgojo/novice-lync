@@ -144,7 +144,7 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
           };
         });
         
-        return res.json({ members });
+        return res.json({ members, isPending: stats.meta?.pending || false });
       } else {
         // Fallback to getRepoCollaborators if stats are missing or failed
         const collabs = await getRepoCollaborators(installationId as string, owner as string, repo as string);

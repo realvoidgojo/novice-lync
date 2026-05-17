@@ -515,7 +515,7 @@ export const getProjectContributorStats = async (req: Request, res: Response): P
 
       // If we got real data (200 OK), return it immediately
       if (stats.status === 200 && Array.isArray(stats.data) && stats.data.length > 0) {
-        res.status(200).json(stats.data);
+        res.status(200).json(stats);
         return;
       }
 
