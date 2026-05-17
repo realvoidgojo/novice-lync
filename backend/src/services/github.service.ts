@@ -310,7 +310,8 @@ export async function getRepoContributorStats(installationId: string, owner: str
           break;
         }
 
-        if (response.status === 202) {
+        // Wait if explicitly 202 or if it's 200 but data is completely empty
+        if (response.status === 202 || (response.status === 200 && (!Array.isArray(response.data) || response.data.length === 0))) {
           console.log(`[GitHub Service] GitHub is calculating... attempt ${attempts + 1}/${maxAttempts}`);
           await new Promise(r => setTimeout(r, 2000));
           attempts++;
@@ -338,7 +339,9 @@ export async function getRepoContributorStats(installationId: string, owner: str
         return result;
       }
 
-      throw new Error("GitHub statistics are still being calculated by GitHub. Please refresh in a few moments.");
+      const error = new Error("GitHub statistics are still being calculated by GitHub. Please refresh in a few moments.") as any;
+      error.status = 202;
+      throw error;
 
     } catch (error: any) {
       console.warn(`[GitHub Service] Stats error for ${owner}/${repo}: ${error.message}`);
@@ -351,7 +354,15 @@ export async function getRepoContributorStats(installationId: string, owner: str
         }
       } catch (e) {}
       
-      return { status: error.status || 500, data: [], meta: { source: 'error', message: error.message } };
+      return { 
+        status: error.status || 500, 
+        data: [], 
+        meta: { 
+          source: 'error', 
+          message: error.message,
+          pending: error.status === 202 
+        } 
+      };
     } finally {
       activeStatsRequests.delete(cacheKey);
     }
