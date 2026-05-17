@@ -264,6 +264,7 @@ export async function getRepoCollaborators(installationId: string, owner: string
     return contributors.data.map((c: any) => ({
       login: c.login,
       avatar: c.avatar_url,
+      contributions: c.contributions
     }));
   } catch (error: any) {
     return handleGithubError(error, owner, repo, installationId, "Collaborators");
@@ -300,7 +301,7 @@ export async function getRepoContributorStats(installationId: string, owner: str
 
       let response;
       let attempts = 0;
-      const maxAttempts = 3; // Wait up to ~6 seconds
+      const maxAttempts = 2;
 
       while (attempts < maxAttempts) {
         try {
@@ -314,10 +315,13 @@ export async function getRepoContributorStats(installationId: string, owner: str
           // Log exactly what GitHub returned to understand why it's failing
           console.log(`[GitHub Service] [DEBUG] Attempt ${attempts + 1}/${maxAttempts} for ${owner}/${repo}. Status: ${response.status}, Data:`, JSON.stringify(response.data));
 
+          attempts++;
+          
+          if (attempts >= maxAttempts) break;
+
           // Wait if explicitly 202 or if it's 200 but data is completely empty
           if (response.status === 202 || (response.status === 200 && (!Array.isArray(response.data) || response.data.length === 0))) {
             await new Promise(r => setTimeout(r, 2000));
-            attempts++;
           } else {
             break;
           }
@@ -346,36 +350,9 @@ export async function getRepoContributorStats(installationId: string, owner: str
         return result;
       }
 
-      console.log(`[GitHub Service] Official stats not ready after ${maxAttempts} attempts for ${owner}/${repo}. Initiating background polling.`);
+      console.log(`[GitHub Service] Official stats not ready after ${maxAttempts} attempts for ${owner}/${repo}. Returning 202 for client polling.`);
       
-      // Fire-and-forget background promise
-      (async () => {
-        let bgAttempts = 0;
-        const maxBgAttempts = 20;
-        while (bgAttempts < maxBgAttempts) {
-          await new Promise(r => setTimeout(r, 5000)); // wait 5 seconds between bg attempts
-          try {
-            const githubApp = getGithubApp();
-            const bgOctokit = await githubApp.getInstallationOctokit(Number(installationId)) as any;
-            const bgResponse = await bgOctokit.rest.repos.getContributorsStats({ owner, repo });
-            
-            if (bgResponse.status === 200 && Array.isArray(bgResponse.data) && bgResponse.data.length > 0) {
-              console.log(`[GitHub Service] Background polling SUCCESS for ${owner}/${repo} on attempt ${bgAttempts + 1}`);
-              const result = {
-                status: 200,
-                data: bgResponse.data,
-                meta: { source: 'github-official', timestamp: Date.now() }
-              };
-              await redis.set(cacheKey, result, { ex: 600 });
-              await redis.set(lastGoodCacheKey, result, { ex: 86400 });
-              break;
-            }
-          } catch (e: any) {
-            console.error(`[GitHub Service] Background polling error for ${owner}/${repo}: ${e.message}`);
-          }
-          bgAttempts++;
-        }
-      })();
+
 
       return { 
         status: 202, 

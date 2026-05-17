@@ -33,6 +33,7 @@ interface TeamStatsMember {
 
 interface TeamStatsResponse {
   members: TeamStatsMember[];
+  isPending?: boolean;
 }
 
 interface ProjectTeamTabProps {
@@ -47,14 +48,20 @@ export function ProjectTeamTab({ projectId, repoUrl }: ProjectTeamTabProps) {
     queryKey: ['project-team-stats', projectId],
     queryFn: async () => {
       const response = await api.raw.get(`/projects/${projectId}/team-stats`);
-      if (response.status === 202) return null;
+      
       if (response.status >= 400) {
         throw new Error(response.data?.error || `Error (${response.status})`);
       }
-      return response.data;
+      
+      const data = response.data || {};
+      if (response.status === 202) {
+        data.isPending = true;
+      }
+      
+      return data;
     },
     refetchInterval: (query) => {
-      return (query.state.data === null && !query.state.error) ? 3000 : false;
+      return (query.state.data?.isPending || query.state.data === null) && !query.state.error ? 3000 : false;
     },
     staleTime: 5 * 60 * 1000,
   });
@@ -118,8 +125,8 @@ export function ProjectTeamTab({ projectId, repoUrl }: ProjectTeamTabProps) {
   }
 
   const members = data?.members || dbMembers;
-  const isCompiling = data === null;
-  const hasGithubData = members.some(m => m.commits > 0);
+  const isCompiling = data?.isPending || data === null;
+  const hasGithubData = members.some((m: any) => m.commits > 0);
 
   return (
     <div className="space-y-6">

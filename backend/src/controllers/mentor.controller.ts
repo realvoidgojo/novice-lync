@@ -345,38 +345,109 @@ export const getTeamProjectOverview = async (req: any, res: Response): Promise<v
     const owner = match[1]!;
     const repo = match[2]!;
 
+    const { getRepoCollaborators } = await import('../services/github.service.js');
+
     const [insights, contributorStats] = await Promise.all([
       getRepoInsights(installationId, owner, repo),
       getRepoContributorStats(installationId, owner, repo)
     ]);
 
-    const statsData = Array.isArray(contributorStats.data) ? contributorStats.data as any[] : [];
+    const isOfficialStatsReady = contributorStats.status === 200 && Array.isArray(contributorStats.data) && contributorStats.data.length > 0;
     
-    // Calculate total LOC (Lines of Code) for all members across the repo
-    const totalLoc = statsData.reduce((sum: number, ghUser: any) => {
-      const a = ghUser?.weeks?.reduce((s: number, w: any) => s + (w.a || 0), 0) || 0;
-      const d = ghUser?.weeks?.reduce((s: number, w: any) => s + (w.d || 0), 0) || 0;
-      return sum + a + d;
-    }, 0);
+    let contributions: any[] = [];
     
-    const contributions = team.members.map(member => {
-      const dbUsername = (member.user.githubUsername || "").trim().toLowerCase().replace(/^@/, '');
-      const userStats = statsData.find(s => (s.author?.login || "").toLowerCase() === dbUsername && dbUsername !== "");
+    if (isOfficialStatsReady) {
+      const statsData = contributorStats.data;
       
-      const additions = userStats?.weeks?.reduce((sum: number, w: any) => sum + (w.a || 0), 0) || 0;
-      const deletions = userStats?.weeks?.reduce((sum: number, w: any) => sum + (w.d || 0), 0) || 0;
-      const loc = additions + deletions;
+      let totalNetLines = 0;
+      let teamTotalCommits = 0;
       
-      return {
-        name: member.user.fullName,
-        username: member.user.githubUsername,
-        commits: userStats?.total || 0,
-        percentage: totalLoc > 0 ? Math.round((loc / totalLoc) * 100) : 0,
-        isActive: (userStats?.total || 0) > 0
-      };
-    });
+      let membersData = team.members.map(member => {
+        const dbUsername = (member.user.githubUsername || "").trim().toLowerCase().replace(/^@/, '');
+        const userStats = statsData.find((s: any) => (s.author?.login || "").toLowerCase() === dbUsername && dbUsername !== "");
+        
+        const additions = userStats?.weeks?.reduce((sum: number, w: any) => sum + (w.a || 0), 0) || 0;
+        const deletions = userStats?.weeks?.reduce((sum: number, w: any) => sum + (w.d || 0), 0) || 0;
+        const commits = userStats?.total || 0;
+        
+        const netLines = Math.max(0, additions - deletions);
+        totalNetLines += netLines;
+        teamTotalCommits += commits;
+        
+        return {
+          name: member.user.fullName,
+          username: member.user.githubUsername,
+          commits,
+          isActive: commits > 0,
+          _netLines: netLines
+        };
+      });
+      
+      contributions = membersData.map((m: any) => {
+        let percentage = 0;
+        if (totalNetLines > 0) {
+          percentage = Math.round((m._netLines / totalNetLines) * 100);
+        } else if (teamTotalCommits > 0) {
+          percentage = Math.round((m.commits / teamTotalCommits) * 100);
+        }
+        
+        const { _netLines, ...rest } = m;
+        return {
+          ...rest,
+          percentage
+        };
+      });
+      
+    } else {
+      // Fallback
+      const collabs = await getRepoCollaborators(installationId as string, owner as string, repo as string);
+      
+      // Secondary fallback: if collabs is empty due to GitHub caching, fetch recent commits
+      let recentCommitCounts: Record<string, number> = {};
+      if (!collabs || collabs.length === 0) {
+        try {
+          const { getRepoCommits } = await import('../services/github.service.js');
+          const commitData = await getRepoCommits(installationId as string, owner as string, repo as string, {}, 100, 1);
+          if (commitData && Array.isArray(commitData.commits)) {
+            commitData.commits.forEach((c: any) => {
+              const login = (c.author?.login || c.author?.name || "").trim().toLowerCase();
+              if (login) {
+                recentCommitCounts[login] = (recentCommitCounts[login] || 0) + 1;
+              }
+            });
+          }
+        } catch (e) {
+          console.warn('[Mentor Controller] Secondary fallback (commits) failed', e);
+        }
+      }
+      
+      let teamTotalCommits = 0;
+      let membersData = team.members.map(member => {
+        const dbUsername = (member.user.githubUsername || "").trim().toLowerCase().replace(/^@/, '');
+        const userStats = collabs.find((c: any) => (c.login || "").toLowerCase() === dbUsername && dbUsername !== "");
+        
+        let commits = userStats?.contributions || 0;
+        if (commits === 0 && recentCommitCounts[dbUsername]) {
+          commits = recentCommitCounts[dbUsername];
+        }
+        
+        teamTotalCommits += commits;
+        
+        return {
+          name: member.user.fullName,
+          username: member.user.githubUsername,
+          commits,
+          isActive: commits > 0
+        };
+      });
+      
+      contributions = membersData.map((m: any) => ({
+        ...m,
+        percentage: teamTotalCommits > 0 ? Math.round((m.commits / teamTotalCommits) * 100) : 0
+      }));
+    }
 
-    res.json({
+    const responsePayload = {
       githubConnected: true,
       projectTitle: team.projects.title,
       teamName: team.name,
@@ -385,7 +456,15 @@ export const getTeamProjectOverview = async (req: any, res: Response): Promise<v
       contributions,
       milestones: team.projects.milestones, 
       members: contributions
-    });
+    };
+
+    if (!isOfficialStatsReady && contributorStats.status === 202) {
+      res.status(202).json(responsePayload);
+      return;
+    }
+    
+    res.json(responsePayload);
+    return;
   } catch (error) {
     console.error('Get team project overview error:', error);
     res.status(500).json({ error: 'Internal Server Error' });

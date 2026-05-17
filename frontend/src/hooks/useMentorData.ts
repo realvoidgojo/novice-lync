@@ -18,7 +18,21 @@ export const useMentorAnalytics = () => {
 export const useTeamOverview = (teamId: string | undefined) => {
   return useQuery({
     queryKey: ['mentor', 'team', teamId, 'overview'],
-    queryFn: () => api.get(`/mentor/team/${teamId}/overview`),
+    queryFn: async () => {
+      const response = await api.raw.get(`/mentor/team/${teamId}/overview`);
+      if (response.status >= 400) {
+        throw new Error(response.data?.error || `Error (${response.status})`);
+      }
+      
+      const data = response.data || {};
+      if (response.status === 202) {
+        data.isPending = true;
+      }
+      return data;
+    },
+    refetchInterval: (query) => {
+      return (query.state.data?.isPending) ? 3000 : false;
+    },
     enabled: !!teamId,
   });
 };

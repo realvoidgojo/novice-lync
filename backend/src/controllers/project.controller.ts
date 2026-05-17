@@ -79,119 +79,146 @@ export const getProjectTeamStats = async (req: any, res: Response) => {
     }
 
     try {
+      const { getRepoCollaborators, getRepoContributorStats } = await import('../services/github.service.js');
+      
       const stats = await getRepoContributorStats(installationId as string, owner as string, repo as string);
       
-      // Trigger Fallback Algorithm if stats.meta.fallbackRequired is true OR stats.data is empty
-      const fallbackRequired = stats.meta?.fallbackRequired || !stats.data || !Array.isArray(stats.data) || stats.data.length === 0;
-
-      if (fallbackRequired) {
-        console.log(`[Project Service] Fallback required or empty data for ${owner}/${repo}, triggering fallback to /commits`);
-        const { getRepoCommits } = await import('../services/github.service.js');
-        const commitData = await getRepoCommits(installationId as string, owner as string, repo as string, {}, 100, 1);
+      let contributors: any[] = [];
+      let members: any[] = [];
+      
+      if (stats.status === 200 && Array.isArray(stats.data) && stats.data.length > 0) {
+        contributors = stats.data;
         
-        const commitsByUsername: Record<string, number> = {};
-        commitData.commits.forEach((c: any) => {
-          const username = (c.author?.login || '').trim().toLowerCase();
-          if (username) {
-            commitsByUsername[username] = (commitsByUsername[username] || 0) + 1;
-          }
-        });
-
-        const totalCommits = commitData.commits.length;
-
-        const members = allTeamMembers.map((m: any) => {
+        console.log(`[Project Stats] Matching ${allTeamMembers.length} team members against ${contributors.length} GitHub contributors (from Stats API) for ${owner}/${repo}`);
+        
+        let totalNetLines = 0;
+        let teamTotalCommits = 0;
+        
+        let membersData = allTeamMembers.map((m: any) => {
           const dbUsername = (m.user.githubUsername || "").trim().toLowerCase().replace(/^@/, '');
-          const commits = commitsByUsername[dbUsername] || 0;
+          
+          const ghUser = contributors.find((c: any) => {
+            const ghLogin = (c.author?.login || "").trim().toLowerCase();
+            return ghLogin === dbUsername && dbUsername !== "";
+          });
+          
+          let commits = 0;
+          let additions = 0;
+          let deletions = 0;
+
+          if (ghUser) {
+            commits = ghUser.total || 0;
+            if (Array.isArray(ghUser.weeks)) {
+              additions = ghUser.weeks.reduce((acc: number, w: any) => acc + (w.a || 0), 0);
+              deletions = ghUser.weeks.reduce((acc: number, w: any) => acc + (w.d || 0), 0);
+            }
+          }
+          
+          const netLines = Math.max(0, additions - deletions);
+          totalNetLines += netLines;
+          teamTotalCommits += commits;
+          
           return {
             name: m.user.fullName,
             githubUsername: m.user.githubUsername,
             avatar: m.user.avatar,
-            contribPercentage: totalCommits > 0 ? Number(((commits / totalCommits) * 100).toFixed(1)) : 0,
+            additions,
+            deletions,
+            commits,
+            _netLines: netLines
+          };
+        });
+        
+        members = membersData.map((m: any) => {
+          let percentage = 0;
+          if (totalNetLines > 0) {
+            percentage = Number(((m._netLines / totalNetLines) * 100).toFixed(1));
+          } else if (teamTotalCommits > 0) {
+            percentage = Number(((m.commits / teamTotalCommits) * 100).toFixed(1));
+          }
+          
+          const { _netLines, ...rest } = m;
+          return {
+            ...rest,
+            contribPercentage: percentage
+          };
+        });
+        
+        return res.json({ members });
+      } else {
+        // Fallback to getRepoCollaborators if stats are missing or failed
+        const collabs = await getRepoCollaborators(installationId as string, owner as string, repo as string);
+        
+        // Secondary fallback: if collabs is empty due to GitHub caching, fetch recent commits
+        let recentCommitCounts: Record<string, number> = {};
+        if (!collabs || collabs.length === 0) {
+          try {
+            const { getRepoCommits } = await import('../services/github.service.js');
+            const commitData = await getRepoCommits(installationId as string, owner as string, repo as string, {}, 100, 1);
+            if (commitData && Array.isArray(commitData.commits)) {
+              commitData.commits.forEach((c: any) => {
+                const login = (c.author?.login || c.author?.name || "").trim().toLowerCase();
+                if (login) {
+                  recentCommitCounts[login] = (recentCommitCounts[login] || 0) + 1;
+                }
+              });
+            }
+          } catch (e) {
+            console.warn('[Project Stats] Secondary fallback (commits) failed', e);
+          }
+        }
+        
+        let teamTotalCommits = 0;
+        let membersData = allTeamMembers.map((m: any) => {
+          const dbUsername = (m.user.githubUsername || "").trim().toLowerCase().replace(/^@/, '');
+          
+          const ghUser = collabs.find((c: any) => {
+            const ghLogin = (c.login || "").trim().toLowerCase();
+            return ghLogin === dbUsername && dbUsername !== "";
+          });
+          
+          let commits = ghUser?.contributions || 0;
+          if (commits === 0 && recentCommitCounts[dbUsername]) {
+             commits = recentCommitCounts[dbUsername];
+          }
+          
+          teamTotalCommits += commits;
+          
+          return {
+            name: m.user.fullName,
+            githubUsername: m.user.githubUsername,
+            avatar: m.user.avatar,
             additions: 0,
             deletions: 0,
             commits
           };
         });
-
-        const result = { members };
-        return res.json(result);
-      }
-
-      // Calculate total LOC (Lines of Code) for all members across the repo
-      const totalLoc = stats.data.reduce((sum: number, ghUser: any) => {
-        const a = ghUser?.weeks?.reduce((s: number, w: any) => s + (w.a || 0), 0) || 0;
-        const d = ghUser?.weeks?.reduce((s: number, w: any) => s + (w.d || 0), 0) || 0;
-        return sum + a + d;
-      }, 0);
-      
-      console.log(`[Project Stats] Matching ${allTeamMembers.length} team members against ${stats.data.length} GitHub contributors for ${owner}/${repo}`);
-      
-      const members = allTeamMembers.map((m: any) => {
-        const dbUsername = (m.user.githubUsername || "").trim().toLowerCase().replace(/^@/, '');
         
-        const ghUser = stats.data.find((c: any) => {
-          const ghLogin = (c.author?.login || "").trim().toLowerCase();
-          return ghLogin === dbUsername && dbUsername !== "";
-        });
+        members = membersData.map((m: any) => ({
+          ...m,
+          contribPercentage: teamTotalCommits > 0 ? Number(((m.commits / teamTotalCommits) * 100).toFixed(1)) : 0
+        }));
         
-        if (ghUser) {
-          console.log(`[Project Stats] Match found for ${m.user.fullName} (${dbUsername})`);
-        } else {
-          console.log(`[Project Stats] No match for ${m.user.fullName} (${dbUsername})`);
+        if (stats.status === 202) {
+          return res.status(202).json({ members });
         }
-
-        const commits = ghUser?.total || 0;
-        const additions = ghUser?.weeks?.reduce((sum: number, w: any) => sum + (w.a || 0), 0) || 0;
-        const deletions = ghUser?.weeks?.reduce((sum: number, w: any) => sum + (w.d || 0), 0) || 0;
-        const loc = additions + deletions;
         
-        return {
+        return res.json({ members });
+      }
+    } catch (err: any) {
+      console.error('Get Team Stats Error (Inner):', err);
+      // Fallback in case of error
+      return res.json({ 
+        members: allTeamMembers.map((m: any) => ({
           name: m.user.fullName,
           githubUsername: m.user.githubUsername,
           avatar: m.user.avatar,
-          contribPercentage: totalLoc > 0 ? Number(((loc / totalLoc) * 100).toFixed(1)) : 0,
-          additions,
-          deletions,
-          commits
-        };
+          contribPercentage: 0,
+          additions: 0,
+          deletions: 0,
+          commits: 0
+        })) 
       });
-
-      const result = { members };
-      res.json(result);
-    } catch (err: any) {
-      if (err.message?.includes('compiling stats') || err.message?.includes('202')) {
-        console.log(`[Project Service] GitHub still compiling stats for ${owner}/${repo}, triggering fallback to /commits`);
-        const { getRepoCommits } = await import('../services/github.service.js');
-        const commitData = await getRepoCommits(installationId as string, owner as string, repo as string, {}, 100, 1);
-        
-        const commitsByUsername: Record<string, number> = {};
-        commitData.commits.forEach((c: any) => {
-          const username = (c.author?.login || '').trim().toLowerCase();
-          if (username) {
-            commitsByUsername[username] = (commitsByUsername[username] || 0) + 1;
-          }
-        });
-
-        const totalCommits = commitData.commits.length;
-
-        const members = allTeamMembers.map((m: any) => {
-          const dbUsername = (m.user.githubUsername || "").trim().toLowerCase().replace(/^@/, '');
-          const commits = commitsByUsername[dbUsername] || 0;
-          return {
-            name: m.user.fullName,
-            githubUsername: m.user.githubUsername,
-            avatar: m.user.avatar,
-            contribPercentage: totalCommits > 0 ? Number(((commits / totalCommits) * 100).toFixed(1)) : 0,
-            additions: 0,
-            deletions: 0,
-            commits
-          };
-        });
-
-        const result = { members };
-        return res.json(result);
-      }
-      throw err;
     }
   } catch (error: any) {
     console.error('Get Team Stats Error:', error);
@@ -381,8 +408,8 @@ export const updateProject = async (req: any, res: Response) => {
     
     if (!project) return res.status(404).json({ error: 'Project not found' });
     
-    if (project.team.leadId !== userId) {
-      return res.status(403).json({ error: 'Only the Team Lead can edit project details.' });
+    if (project.team.leadId !== userId && req.user.role !== 'ADMIN' && req.user.role !== 'INSTITUTION') {
+      return res.status(403).json({ error: 'Only the Team Lead or an Admin can edit project details.' });
     }
     
     // Build update data - only include fields that are explicitly provided
@@ -495,8 +522,8 @@ export const deleteProject = async (req: any, res: Response) => {
     
     if (!project) return res.status(404).json({ error: 'Project not found' });
     
-    if (project.team.leadId !== userId) {
-      return res.status(403).json({ error: 'Only the Team Lead can delete this project.' });
+    if (project.team.leadId !== userId && req.user.role !== 'ADMIN' && req.user.role !== 'INSTITUTION') {
+      return res.status(403).json({ error: 'Only the Team Lead or an Admin can delete this project.' });
     }
     
     if (project.type === 'ACADEMIC') {
@@ -523,8 +550,8 @@ export const updateProjectMilestones = async (req: any, res: Response) => {
     });
 
     if (!project) return res.status(404).json({ error: 'Project not found' });
-    if (project.team.leadId !== userId) {
-      return res.status(403).json({ error: 'Only the Team Lead can update milestones.' });
+    if (project.team.leadId !== userId && req.user.role !== 'ADMIN' && req.user.role !== 'INSTITUTION') {
+      return res.status(403).json({ error: 'Only the Team Lead or an Admin can update milestones.' });
     }
 
     const currentAnalytics: any = project.analytics || {};
@@ -577,9 +604,10 @@ export const updateProjectTasks = async (req: any, res: Response) => {
     const isLead = project.team.leadId === userId;
     const isMentor = project.team.mentorId === userId;
     const isMember = project.team.members.some((m: any) => m.userId === userId && m.status === 'ACCEPTED');
+    const isAdmin = req.user.role === 'ADMIN' || req.user.role === 'INSTITUTION';
 
-    if (!isLead && !isMentor && !isMember) {
-      return res.status(403).json({ error: 'Only team members, the Lead, or the Mentor can update tasks.' });
+    if (!isLead && !isMentor && !isMember && !isAdmin) {
+      return res.status(403).json({ error: 'Only team members, the Lead, the Mentor, or an Admin can update tasks.' });
     }
 
     const currentAnalytics: any = project.analytics || {};

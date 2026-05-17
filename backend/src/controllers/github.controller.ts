@@ -533,19 +533,53 @@ export const getProjectContributorStats = async (req: Request, res: Response): P
       const commitData = await getRepoCommits(installationId, owner as string, repo as string, {}, 100, 1);
       const collaborators = await getRepoCollaborators(installationId, owner as string, repo as string);
 
-      const commitsByLogin: Record<string, number> = {};
+      const weeklyActivityByAuthor: Record<string, Record<number, number>> = {};
+      
       commitData.commits.forEach((c: any) => {
         const login = c.author?.login;
-        if (login) commitsByLogin[login] = (commitsByLogin[login] || 0) + 1;
+        if (login) {
+          if (!weeklyActivityByAuthor[login]) weeklyActivityByAuthor[login] = {};
+          
+          const commitDate = new Date(c.date || Date.now());
+          // GitHub weeks in stats API start on Sunday midnight GMT
+          commitDate.setUTCDate(commitDate.getUTCDate() - commitDate.getUTCDay());
+          commitDate.setUTCHours(0, 0, 0, 0);
+          
+          const weekTimestamp = Math.floor(commitDate.getTime() / 1000);
+          weeklyActivityByAuthor[login][weekTimestamp] = (weeklyActivityByAuthor[login][weekTimestamp] || 0) + 1;
+        }
       });
 
-      const fallbackStats = collaborators.map((collab: any) => ({
-        author: { login: collab.login, avatar_url: collab.avatar },
-        total: commitsByLogin[collab.login] || 0,
-        weeks: [
-          { w: Math.floor(Date.now() / 1000), a: 0, d: 0, c: commitsByLogin[collab.login] || 0 }
-        ]
-      })).filter((c: any) => c.total > 0);
+      const fallbackStats = collaborators.map((collab: any) => {
+        const login = collab.login;
+        const total = collab.contributions || 0;
+        
+        const userWeeks = weeklyActivityByAuthor[login] || {};
+        const weeksArray = Object.keys(userWeeks).map((timestampStr) => ({
+          w: parseInt(timestampStr, 10),
+          a: 0, 
+          d: 0,
+          c: userWeeks[parseInt(timestampStr, 10)]
+        }));
+
+        if (weeksArray.length === 0) {
+          const now = new Date();
+          now.setUTCDate(now.getUTCDate() - now.getUTCDay());
+          now.setUTCHours(0, 0, 0, 0);
+          weeksArray.push({
+            w: Math.floor(now.getTime() / 1000),
+            a: 0,
+            d: 0,
+            c: 0
+          });
+        }
+
+        return {
+          author: { login, avatar_url: collab.avatar },
+          total: total,
+          weeks: weeksArray.sort((w1, w2) => w1.w - w2.w)
+        };
+      }).filter((c: any) => c.total > 0);
 
       if (fallbackStats.length > 0) {
         res.status(200).json(fallbackStats);
