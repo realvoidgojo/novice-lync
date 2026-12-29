@@ -285,7 +285,6 @@ async function extractWithVision(imageBase64: string): Promise<ExtractedCertific
 async function extractTextFromPdf(pdfBuffer: Buffer): Promise<string> {
   const loadingTask = getDocument({
     data: new Uint8Array(pdfBuffer),
-    isEvalSupported: false,
     standardFontDataUrl: fileURLToPath(new URL('../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url)),
   });
 
