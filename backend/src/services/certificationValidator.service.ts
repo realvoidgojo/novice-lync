@@ -142,7 +142,7 @@ async function matchNamesLLM(extracted: string | null, claimed: string): Promise
   try {
     const prompt = `Compare extracted "${extracted}" and claimed "${claimed}". Are they the same person? Handle initials, reordering, phonetic shifts, and middle names. Reject course titles immediately. Return ONLY JSON: {"isMatch": boolean, "confidence": number, "reason": "short explanation"}`;
     const response = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
+      model: process.env.GROQ_TEXT_MODEL || process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b',
       messages: [{ role: "user", content: prompt }],
       temperature: 0,
       response_format: { type: "json_object" },
