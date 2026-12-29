@@ -34,6 +34,7 @@
     "jsonwebtoken": "^9.0.3",
     "octokit": "^5.0.5",
     "pg": "^8.20.0",
+    "pdfjs-dist": "^6.5.438",
     "socket.io": "^4.8.3"
   },
   "devDependencies": {
