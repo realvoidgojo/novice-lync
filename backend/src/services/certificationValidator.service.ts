@@ -235,9 +235,10 @@ async function extractWithVision(imageBase64: string): Promise<ExtractedCertific
     console.log(`[DEBUG] Sending image to Groq Vision for extraction`);
     
     const response = await groq.chat.completions.create({
-      model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+      model: process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b',
       max_tokens: 512,
       temperature: 0,
+      response_format: { type: 'json_object' },
       messages: [
         {
           role: 'user',
